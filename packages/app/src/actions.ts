@@ -297,7 +297,8 @@ export async function deleteNote(client: NotesClient, qc: QueryClient, path: str
     const id = await client.remove(path);
     const ui = useUI.getState();
     const open = ui.route.kind === "note" && ui.route.path === path;
-    if (open) ui.navigate({ kind: "home" });
+    // The note is gone: Back must not lead to it.
+    if (open) ui.navigate({ kind: "home" }, { replace: true });
     qc.removeQueries({ queryKey: keys.note(path) });
     void qc.invalidateQueries();
     toast("Moved to the trash", {
@@ -327,7 +328,8 @@ export async function restoreFromTrash(
     const path = await client.restoreTrash(id);
     void qc.invalidateQueries();
     const open = () => useUI.getState().navigate({ kind: "note", path });
-    if (opts.reopen) open();
+    // Undo puts the note back in the entry its delete took.
+    if (opts.reopen) useUI.getState().navigate({ kind: "note", path }, { replace: true });
     if (!opts.quiet)
       toast(`Restored “${noteName(path)}”`, {
         description: path.includes("/") ? `In ${path.slice(0, path.lastIndexOf("/"))}` : undefined,

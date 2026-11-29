@@ -164,7 +164,8 @@ function OpenRecent() {
     if (done.current || route.kind !== "home" || !data?.length) return;
     done.current = true;
     const newest = [...data].sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? ""))[0];
-    if (newest) navigate({ kind: "note", path: newest.path });
+    // In place of the empty start, not on top of it: Back leaves.
+    if (newest) navigate({ kind: "note", path: newest.path }, { replace: true });
   }, [data, route, navigate, checked]);
   return null;
 }
