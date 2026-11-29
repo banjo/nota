@@ -111,6 +111,7 @@ export function createHistoryAdapter(win: HistoryWindow = window): NavHistory {
     push: (e) => write("pushState", e),
     replace: (e) => write("replaceState", e),
     back: () => win.history.back(),
+    href: (route) => href(routeToPath(route)),
     subscribe(cb) {
       const onPop = () => cb(read());
       win.addEventListener("popstate", onPop);

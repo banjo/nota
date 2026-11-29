@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Route } from "../state.ts";
 import { routeToPath } from "./routeUrl.ts";
 
@@ -24,6 +25,8 @@ export interface NavHistory {
   push(entry: NavEntry): void;
   replace(entry: NavEntry): void;
   back(): void;
+  /** The URL of a screen, for links (⌘-click opens it in a new tab). */
+  href(route: Route): string;
   /** Back/Forward moved to another entry (null: one naming no screen). */
   subscribe(cb: (entry: NavEntry | null) => void): () => void;
 }
@@ -44,6 +47,11 @@ let bound: {
 } | null = null;
 /** Set while a Back/Forward is being applied: navigations then don't push. */
 let applying = false;
+/** Hears history being connected and disconnected (for useRouteHref). */
+const watchers = new Set<() => void>();
+const changed = () => {
+  for (const w of watchers) w();
+};
 
 const apply = (store: NavStore, e: NavEntry) => {
   applying = true;
@@ -72,6 +80,7 @@ export function connectHistory(history: NavHistory, store: NavStore): () => void
     bound = { history, store, ...at(first) };
     history.replace(first);
   }
+  changed();
   const off = history.subscribe((entry) => {
     if (!entry || !bound) return;
     Object.assign(bound, at(entry));
@@ -80,7 +89,10 @@ export function connectHistory(history: NavHistory, store: NavStore): () => void
   const me = bound;
   return () => {
     off();
-    if (bound === me) bound = null;
+    if (bound === me) {
+      bound = null;
+      changed();
+    }
   };
 }
 
@@ -130,8 +142,38 @@ export function showNav(): boolean {
   return true;
 }
 
-/** Whether the app runs with browser history (the web). */
-export const hasHistory = () => bound !== null;
+/** The URL of a screen, or null without history (the desktop app). */
+export const routeHref = (route: Route): string | null => bound?.history.href(route) ?? null;
+
+const watch = (cb: () => void) => {
+  watchers.add(cb);
+  return () => watchers.delete(cb);
+};
+const currentHistory = () => bound?.history ?? null;
+
+/**
+ * Links for rows: the URL of a screen, or undefined on the desktop,
+ * which has no URLs (rows stay buttons there).
+ */
+export function useRouteHref(): ((route: Route) => string) | undefined {
+  const h = useSyncExternalStore(watch, currentHistory, () => null);
+  return h ? (route) => h.href(route) : undefined;
+}
+
+/**
+ * A click the app handles itself: the main button with no modifier.
+ * Others (⌘/Ctrl, Shift, Alt, the middle button) go to the browser,
+ * which opens the link in a new tab or window.
+ */
+export function isPlainClick(e: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
 
 /** The default pane for an entry the browser has no state for. */
 export const paneFor = (route: Route): Pane => (route.kind === "home" ? "nav" : "main");

@@ -544,9 +544,25 @@ export function toDecorations(specs: DecoSpec[], ctx: MediaContext = {}): Decora
   return Decoration.set(ranges, true);
 }
 
+/**
+ * Whether a click on a wikilink asks for a new tab: the middle button,
+ * or ⌘/Ctrl where the link is rendered (on the line being edited,
+ * ⌘/Ctrl-click is how a link opens at all).
+ */
+export function wikilinkNewTab(
+  e: { button: number; metaKey: boolean; ctrlKey: boolean },
+  onSourceLine: boolean,
+): boolean {
+  return e.button === 1 || (!onSourceLine && e.button === 0 && (e.metaKey || e.ctrlKey));
+}
+
 export interface PreviewHandlers {
-  /** A click on a rendered [[wikilink]]. */
-  onWikilink?: (target: string, heading?: string) => void;
+  /**
+   * A click on a rendered [[wikilink]]. `newTab`: ⌘/Ctrl-click on a
+   * rendered line, or the middle button; a host with URLs (the web) opens
+   * the note in a new tab, others open it as usual.
+   */
+  onWikilink?: (target: string, heading?: string, opts?: { newTab: boolean }) => void;
   /** A click on a rendered #tag. */
   onTag?: (tag: string) => void;
   /** A click on a rendered link or URL. */
@@ -759,7 +775,8 @@ export function livePreview(
         return true;
       }
       if (wl && handlers.onWikilink) {
-        handlers.onWikilink(wl.dataset.wikilink!, wl.dataset.heading);
+        const newTab = wikilinkNewTab(event, onSourceLine);
+        handlers.onWikilink(wl.dataset.wikilink!, wl.dataset.heading, { newTab });
         event.preventDefault();
         return true;
       }

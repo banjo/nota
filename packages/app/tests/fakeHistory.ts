@@ -38,6 +38,7 @@ export function fakeHistory(start: NavEntry | null = null) {
       if (at > 0) go(-1);
     },
     forward: () => go(1),
+    href: (r) => `/app${routeToPath(r)}`,
     subscribe: (cb) => {
       subs.add(cb);
       return () => subs.delete(cb);
