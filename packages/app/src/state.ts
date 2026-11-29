@@ -19,6 +19,7 @@ import {
   watchNoteMode,
 } from "./lib/noteMode.ts";
 import { settingsSync } from "./settings/index.ts";
+import { historyBack, recordNavigation } from "./lib/history.ts";
 
 // UI state: what is on screen. Data lives in TanStack Query.
 
@@ -91,7 +92,9 @@ interface UIState {
   toggleProperties: () => void;
   setBacklinks: (pref: ShowPref) => void;
   toggleBacklinks: () => void;
-  navigate: (route: Route) => void;
+  /** Opens a screen: a new history entry on the web, unless `replace`. */
+  navigate: (route: Route, opts?: { replace?: boolean }) => void;
+  /** The page's back arrow: the previous screen, or the sidebar (phones). */
   back: () => void;
   toggleSidebar: () => void;
   openPalette: (mode?: PaletteMode, path?: string) => void;
@@ -158,11 +161,14 @@ export const useUI = create<UIState>()(
       },
       toggleBacklinks: () => get().setBacklinks(toggledShowPref(get().backlinks)),
 
-      navigate: (route) => {
+      navigate: (route, opts) => {
         set({ route, pane: "main" });
         if (route.kind === "note") get().reveal(route.path);
+        recordNavigation(route, "main", opts);
       },
-      back: () => set({ pane: "nav" }),
+      back: () => {
+        if (!historyBack()) set({ pane: "nav" });
+      },
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
       openPalette: (mode = "all", path) => set({ palette: { open: true, mode, path } }),
       closePalette: () => set((s) => ({ palette: { ...s.palette, open: false } })),
@@ -184,7 +190,9 @@ export const useUI = create<UIState>()(
         }),
       moved: (from, to) => {
         const r = get().route;
-        if (r.kind === "note" && r.path === from) get().navigate({ kind: "note", path: to });
+        // The old path is gone: it must not stay behind in the history.
+        if (r.kind === "note" && r.path === from)
+          get().navigate({ kind: "note", path: to }, { replace: true });
       },
     }),
     {

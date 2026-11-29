@@ -34,6 +34,8 @@ export {
   type NoteMode,
 } from "./lib/noteMode.ts";
 export { useUI, type ListSpec, type Route } from "./state.ts";
+export { paneFor, type NavEntry, type NavHistory, type Pane } from "./lib/history.ts";
+export { pathToRoute, routeToPath } from "./lib/routeUrl.ts";
 export {
   createThemeStore,
   DEFAULT_PALETTE,

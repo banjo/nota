@@ -3,11 +3,12 @@ import { Toaster } from "@nota/ui/sonner";
 import { TooltipProvider } from "@nota/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { registerBuiltins } from "./builtins/index.tsx";
 import { Shell } from "./components/Shell.tsx";
 import { Onboarding } from "./components/lazy.tsx";
 import { ClientContext } from "./context.ts";
+import { connectHistory, type NavHistory } from "./lib/history.ts";
 import { isMac } from "./lib/shortcuts.ts";
 import { useChangeSubscription } from "./queries.ts";
 import { useNarrow, useViewport } from "./lib/viewport.ts";
@@ -118,13 +119,29 @@ function Gate({ client }: { client: NotesClient }) {
   return needs.data ? <Onboarding flow="setup" /> : <Shell />;
 }
 
+/** Screens follow the browser's history, before the first paint. */
+function HistorySync({ history }: { history: NavHistory }) {
+  useLayoutEffect(() => connectHistory(history, useUI), [history]);
+  return null;
+}
+
 /**
  * The whole Nota UI over a NotesClient. The desktop app passes the MyGo
- * client, the web app the HTTP one; nothing in here knows which.
+ * client, the web app the HTTP one; nothing in here knows which. The web
+ * also passes `history`, which gives every screen a URL.
  */
-export function NotaApp({ client, registry }: { client: NotesClient; registry?: Registry }) {
+export function NotaApp({
+  client,
+  registry,
+  history,
+}: {
+  client: NotesClient;
+  registry?: Registry;
+  history?: NavHistory;
+}) {
   return (
     <NotaProviders client={client} registry={registry}>
+      {history ? <HistorySync history={history} /> : null}
       <Gate client={client} />
     </NotaProviders>
   );
