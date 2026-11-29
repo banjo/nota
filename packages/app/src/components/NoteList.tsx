@@ -4,7 +4,7 @@ import { Clock, Folder, Hash, Layers } from "lucide-react";
 import { useRef } from "react";
 import { relativeTime } from "../lib/format.ts";
 import { folderLabel } from "../lib/notes.ts";
-import { useList } from "../queries.ts";
+import { useList, useViews } from "../queries.ts";
 import { type ListSpec, useUI } from "../state.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { TopBar } from "./TopBar.tsx";
@@ -49,7 +49,12 @@ export function NoteList({ list }: { list: ListSpec }) {
     estimateSize: () => 58,
     overscan: 10,
   });
-  const title = heading(list);
+  const views = useViews();
+  // A view opened from its URL knows only its id.
+  const title =
+    list.type === "view" && !list.name
+      ? (views.data?.find((v) => v.id === list.id)?.name ?? list.id)
+      : heading(list);
 
   return (
     <div ref={scroller} className="h-full overflow-y-auto">
