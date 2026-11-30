@@ -10,7 +10,7 @@ import {
 } from "@nota/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@nota/ui/dialog";
 import { cn } from "@nota/ui/utils";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Folder, FolderPlus, FolderRoot, Inbox, Plus } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
@@ -22,6 +22,8 @@ import {
   fileNote,
 } from "../actions.ts";
 import { useClient } from "../context.ts";
+import { sharesQuery } from "./Share.tsx";
+import { rankCommands } from "../lib/commands.ts";
 import { confirmMove, saveToVault, useOpened } from "../external.ts";
 import {
   choiceLabel,
@@ -111,16 +113,19 @@ function SearchMode({ query, close }: { query: string; close: () => void }) {
   const debounced = useDebounced(query.trim(), 120);
   const search = useSearch(debounced);
   const commands = useContributions("command");
+  // The share commands read it: whether the note on screen is shared.
+  const shares = useQuery(sharesQuery(client)).data;
   const navigate = useUI((s) => s.navigate);
   const route = useUI((s) => s.route);
   const q = fold(query.trim());
 
   // Stable between keystrokes, so the memoised rows skip re-rendering.
   // Spelled out rather than left to the React Compiler: measured, the rows
-  // re-rendered on every keystroke without it.
+  // re-rendered on every keystroke without it. A new one when the shares
+  // load, so the share commands' `when` (read from the cache) runs again.
   const ctx = useMemo<CommandContext>(
     () => ({ client, queryClient: qc, route, notePath: currentPath(route), navigate }),
-    [client, qc, route, navigate],
+    [client, qc, route, navigate, shares],
   );
   const open = useCallback(
     (path: string) => {
@@ -146,14 +151,23 @@ function SearchMode({ query, close }: { query: string; close: () => void }) {
     return pinnedFirst([...byTitle, ...fromIndex]).slice(0, 12);
   }, [q, recent.data, tree.data, search.data, debounced, pinned]);
 
-  const cmds = commands.filter(
-    (c) =>
-      (!c.when || c.when(ctx)) &&
-      (!q || fold(c.title).includes(q) || (c.keywords ?? []).some((k) => fold(k).includes(q))),
+  const cmds = rankCommands(
+    commands.filter((c) => !c.when || c.when(ctx)),
+    q,
   );
+  const commandGroup = cmds.length ? (
+    <CommandGroup heading="Commands">
+      {cmds.map((c) => (
+        <CommandRow key={c.id} command={c} ctx={ctx} close={close} />
+      ))}
+    </CommandGroup>
+  ) : null;
 
+  // Typing, the matching commands come first: "share" is an action, not
+  // a search for notes about sharing.
   return (
     <>
+      {q ? commandGroup : null}
       {!q && pinned.length ? (
         <CommandGroup heading="Pinned">
           {pinned.map((n) => (
@@ -168,13 +182,7 @@ function SearchMode({ query, close }: { query: string; close: () => void }) {
           ))}
         </CommandGroup>
       ) : null}
-      {cmds.length ? (
-        <CommandGroup heading="Commands">
-          {cmds.map((c) => (
-            <CommandRow key={c.id} command={c} ctx={ctx} close={close} />
-          ))}
-        </CommandGroup>
-      ) : null}
+      {q ? null : commandGroup}
       {q ? (
         <CommandGroup heading={notes.length || cmds.length ? undefined : "Nothing found"}>
           <CommandItem

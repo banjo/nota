@@ -37,6 +37,16 @@ describe("contribution registry", () => {
     // Pin and Unpin share ⌘⇧P; only one applies to a note at a time.
     expect(r.command("note.pin")?.shortcut).toBe("mod+shift+p");
     expect(r.command("note.unpin")?.shortcut).toBe("mod+shift+p");
+    // ⌘K shares, copies, opens and stops a share without the dialog.
+    for (const id of [
+      "share",
+      "share.copyNew",
+      "share.status",
+      "share.copy",
+      "share.open",
+      "share.stop",
+    ])
+      expect(r.command(`note.${id}`)).toBeDefined();
     // The tree ships without decorations: status lives on the page.
     expect(r.get("treeDecorator")).toEqual([]);
     off();
