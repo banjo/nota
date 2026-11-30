@@ -1,5 +1,13 @@
 # @nota/desktop
 
+## 0.1.8
+
+### Patch Changes
+
+- [#78](https://github.com/banjo/nota/pull/78) [`2af83d7`](https://github.com/banjo/nota/commit/2af83d7306357d0a33faa3a610980bc8543a6edd) - ⌘K lists matching commands before notes, and copies, opens and stops a note's share without opening the share dialog.
+
+- [#76](https://github.com/banjo/nota/pull/76) [`7d5760e`](https://github.com/banjo/nota/commit/7d5760ee3cd35ab8767470f879da90cbec31bc4d) - The web app gives every screen its own URL (`/app/n/<note>`, `/app/f/<folder>`, `/app/inbox`, …), so the browser's Back and Forward move between notes and screens, a reload keeps the note you were on, and you can link to a note. On a phone, Back from a note goes to the sidebar, and once more leaves the app. Notes in the tree and wikilinks open in a new tab with ⌘/Ctrl-click or the middle button.
+
 ## 0.1.7
 
 ### Patch Changes
