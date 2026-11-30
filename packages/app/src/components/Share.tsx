@@ -1,4 +1,4 @@
-import type { Share, ShareRequest } from "@nota/client";
+import type { NotesClient, Share, ShareRequest } from "@nota/client";
 import { Button } from "@nota/ui/button";
 import {
   Dialog,
@@ -9,7 +9,13 @@ import {
 } from "@nota/ui/dialog";
 import { Input } from "@nota/ui/input";
 import { toast } from "@nota/ui/sonner";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Globe, LoaderCircle, Lock, Palette } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { create } from "zustand";
@@ -21,11 +27,67 @@ import { useUI } from "../state.ts";
 
 // Sharing a note: a link to a web page of the note on the sync server,
 // live, optionally behind a password, in the sharer's theme. ⌘K "Share
-// note…" and the note's "…" menu open it.
+// note…" and the note's "…" menu open it; ⌘K also copies, opens and stops
+// a share without the dialog.
 
 export const useShareDialog = create<{ path: string | null }>(() => ({ path: null }));
 export const openShare = (path: string) => useShareDialog.setState({ path });
 const close = () => useShareDialog.setState({ path: null });
+
+export const sharesQuery = (client: NotesClient) =>
+  queryOptions({
+    queryKey: keys.shares,
+    queryFn: () => client.shares!.list(),
+    enabled: !!client.shares,
+    retry: false,
+  });
+
+/** The share of a note, from the cached list (undefined before it loads). */
+export const shareOf = (qc: QueryClient, path: string) =>
+  qc.getQueryData<Share[]>(keys.shares)?.find((s) => s.path === path);
+
+const cacheShare = (qc: QueryClient, s: Share) =>
+  qc.setQueryData<Share[]>(keys.shares, (list = []) => [
+    ...list.filter((x) => x.path !== s.path),
+    s,
+  ]);
+
+export async function copyShareLink(url: string) {
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("Link copied");
+  } catch (e) {
+    fail("Couldn't copy the link", e);
+  }
+}
+
+/** Shares a note with no password, in the current theme, and copies its link. */
+export async function shareAndCopy(client: NotesClient, qc: QueryClient, path: string) {
+  try {
+    const s = await client.shares!.put(path, { theme: currentShareTheme() });
+    cacheShare(qc, s);
+    await copyShareLink(s.url);
+  } catch (e) {
+    fail("Couldn't share the note", e);
+  }
+}
+
+/** Whether it stopped: a failure is shown as a toast. */
+export async function stopSharing(
+  client: NotesClient,
+  qc: QueryClient,
+  path: string,
+): Promise<boolean> {
+  try {
+    await client.shares!.remove(path);
+    qc.setQueryData<Share[]>(keys.shares, (list = []) => list.filter((x) => x.path !== path));
+    toast("Stopped sharing", { description: "The link no longer opens the note." });
+    return true;
+  } catch (e) {
+    fail("Couldn't stop sharing", e);
+    return false;
+  }
+}
 
 export function ShareDialog() {
   const path = useShareDialog((s) => s.path);
@@ -45,33 +107,18 @@ function ShareBody({ path }: { path: string }) {
   const client = useClient();
   const qc = useQueryClient();
   const note = useNote(path);
-  const shares = useQuery({
-    queryKey: keys.shares,
-    queryFn: () => client.shares!.list(),
-    enabled: !!client.shares,
-    retry: false,
-  });
+  const shares = useQuery(sharesQuery(client));
   const share = shares.data?.find((s) => s.path === path);
   const title = note.data?.title || path.split("/").pop()?.replace(/\.md$/, "") || path;
 
   const put = useMutation({
     mutationFn: (req: ShareRequest) => client.shares!.put(path, req),
-    onSuccess: (s) => {
-      qc.setQueryData<Share[]>(keys.shares, (list = []) => [
-        ...list.filter((x) => x.path !== s.path),
-        s,
-      ]);
-    },
+    onSuccess: (s) => cacheShare(qc, s),
     onError: (e) => fail("Couldn't share the note", e),
   });
   const remove = useMutation({
-    mutationFn: () => client.shares!.remove(path),
-    onSuccess: () => {
-      qc.setQueryData<Share[]>(keys.shares, (list = []) => list.filter((x) => x.path !== path));
-      toast("Stopped sharing", { description: "The link no longer opens the note." });
-      close();
-    },
-    onError: (e) => fail("Couldn't stop sharing", e),
+    mutationFn: () => stopSharing(client, qc, path),
+    onSuccess: (stopped) => stopped && close(),
   });
 
   const header = (

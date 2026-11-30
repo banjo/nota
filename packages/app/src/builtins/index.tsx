@@ -2,6 +2,7 @@ import {
   ArchiveRestore,
   BookOpen,
   Code2,
+  ExternalLink,
   FileDown,
   FileInput,
   FileOutput,
@@ -13,6 +14,7 @@ import {
   FolderOpen,
   FolderPlus,
   Globe,
+  GlobeLock,
   History,
   Inbox,
   Link2,
@@ -43,14 +45,27 @@ import {
   isDirty,
   revertDraft,
 } from "../external.ts";
-import { createNote, deleteNote, newNoteFolder, openVaultFlow, setPinned } from "../actions.ts";
+import {
+  createNote,
+  deleteNote,
+  newNoteFolder,
+  openExternal,
+  openVaultFlow,
+  setPinned,
+} from "../actions.ts";
 import { isPinned } from "../lib/pinned.ts";
 import { requestFind } from "../lib/find.ts";
 import { baseFolder } from "../lib/folders.ts";
 import { focusNoteTitle } from "../components/RowMenu.tsx";
 import { openHistory } from "../components/History.tsx";
 import { openIconPicker } from "../components/IconPicker.tsx";
-import { openShare } from "../components/Share.tsx";
+import {
+  copyShareLink,
+  openShare,
+  shareAndCopy,
+  shareOf,
+  stopSharing,
+} from "../components/Share.tsx";
 import { openExport, printNote } from "../components/Export.tsx";
 import { openImport } from "../components/Import.tsx";
 import { startRename } from "../components/Rename.tsx";
@@ -247,14 +262,68 @@ export function registerBuiltins(r: Registry): () => void {
       when: (ctx) => !!ctx.notePath,
       run: (ctx) => openHistory(ctx.notePath!),
     }),
+    // Sharing: until the list of shares has loaded, "Share note…" is the
+    // one command, and its dialog says what's what.
     r.register("command", {
       id: "note.share",
       title: "Share note…",
       group: "Notes",
       keywords: ["publish", "link", "web", "page", "password", "dela", "publicera"],
       icon: Globe,
-      when: (ctx) => !!ctx.notePath && !!ctx.client.shares,
+      when: (ctx) =>
+        !!ctx.notePath && !!ctx.client.shares && !shareOf(ctx.queryClient, ctx.notePath),
       run: (ctx) => openShare(ctx.notePath!),
+    }),
+    r.register("command", {
+      id: "note.share.copyNew",
+      title: "Share note and copy link",
+      group: "Notes",
+      keywords: ["publish", "link", "web", "url", "dela", "kopiera", "länk"],
+      icon: Link2,
+      when: (ctx) =>
+        !!ctx.notePath &&
+        !!ctx.client.shares &&
+        !!ctx.queryClient.getQueryData(keys.shares) &&
+        !shareOf(ctx.queryClient, ctx.notePath),
+      run: (ctx) => shareAndCopy(ctx.client, ctx.queryClient, ctx.notePath!),
+    }),
+    r.register("command", {
+      id: "note.share.status",
+      title: "Sharing: status and settings…",
+      group: "Notes",
+      keywords: ["share", "shared", "password", "theme", "link", "dela", "delad", "lösenord"],
+      icon: Globe,
+      when: (ctx) => !!ctx.notePath && !!shareOf(ctx.queryClient, ctx.notePath),
+      run: (ctx) => openShare(ctx.notePath!),
+    }),
+    r.register("command", {
+      id: "note.share.copy",
+      title: "Copy share link",
+      group: "Notes",
+      keywords: ["url", "link", "shared", "kopiera", "länk", "dela"],
+      icon: Link2,
+      when: (ctx) => !!ctx.notePath && !!shareOf(ctx.queryClient, ctx.notePath),
+      run: (ctx) => copyShareLink(shareOf(ctx.queryClient, ctx.notePath!)!.url),
+    }),
+    r.register("command", {
+      id: "note.share.open",
+      title: "Open shared page",
+      group: "Notes",
+      keywords: ["share", "shared", "web", "browser", "view", "öppna", "dela"],
+      icon: ExternalLink,
+      when: (ctx) => !!ctx.notePath && !!shareOf(ctx.queryClient, ctx.notePath),
+      run: (ctx) => openExternal(shareOf(ctx.queryClient, ctx.notePath!)!.url),
+    }),
+    r.register("command", {
+      id: "note.share.stop",
+      title: "Stop sharing",
+      group: "Notes",
+      keywords: ["share", "unshare", "unpublish", "remove", "link", "private", "sluta dela"],
+      icon: GlobeLock,
+      when: (ctx) => !!ctx.notePath && !!shareOf(ctx.queryClient, ctx.notePath),
+      run: async (ctx) => {
+        await stopSharing(ctx.client, ctx.queryClient, ctx.notePath!);
+      },
     }),
     r.register("command", {
       id: "note.export",
