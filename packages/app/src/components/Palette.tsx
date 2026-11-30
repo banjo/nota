@@ -114,17 +114,18 @@ function SearchMode({ query, close }: { query: string; close: () => void }) {
   const search = useSearch(debounced);
   const commands = useContributions("command");
   // The share commands read it: whether the note on screen is shared.
-  useQuery(sharesQuery(client));
+  const shares = useQuery(sharesQuery(client)).data;
   const navigate = useUI((s) => s.navigate);
   const route = useUI((s) => s.route);
   const q = fold(query.trim());
 
   // Stable between keystrokes, so the memoised rows skip re-rendering.
   // Spelled out rather than left to the React Compiler: measured, the rows
-  // re-rendered on every keystroke without it.
+  // re-rendered on every keystroke without it. A new one when the shares
+  // load, so the share commands' `when` (read from the cache) runs again.
   const ctx = useMemo<CommandContext>(
     () => ({ client, queryClient: qc, route, notePath: currentPath(route), navigate }),
-    [client, qc, route, navigate],
+    [client, qc, route, navigate, shares],
   );
   const open = useCallback(
     (path: string) => {

@@ -289,7 +289,7 @@ export function registerBuiltins(r: Registry): () => void {
     }),
     r.register("command", {
       id: "note.share.status",
-      title: "Sharing: status and settings…",
+      title: "Share status and settings…",
       group: "Notes",
       keywords: ["share", "shared", "password", "theme", "link", "dela", "delad", "lösenord"],
       icon: Globe,
