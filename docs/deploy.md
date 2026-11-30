@@ -222,18 +222,37 @@ bun install
 VITE_NOTA_API=https://api.notes.example.com bunx vp run @nota/web#build   # dist/app/
 ```
 
-Serve `dist/` from the web app's origin (`NOTA_SERVER_WEB_ORIGIN`) with one rule: every
-extensionless path under `/app` answers with `app/index.html`, so deep links such as
-`/app/connect` and `/app/signup` work, while `/app/assets/*` are served as files. Passkeys work
+Serve `dist/` from the web app's origin (`NOTA_SERVER_WEB_ORIGIN`) with one rule: every path
+under `/app` answers with `app/index.html`, dots and all, except the app's own files
+`/app/assets/*` and `/app/favicon.svg`, which are served as they are. Passkeys work
 because the API's `NOTA_SERVER_RP_ID` is the web app's domain, not the API's; keep it that way,
 or every passkey is invalidated.
 
 `bunx vp run site:build` builds the landing page and the web app together into `dist/` (run it
 without extra flags, after `rm -rf dist`). On Cloudflare Pages, `apps/landing/public/_worker.js`
 (copied to `dist/_worker.js`) does the fallback: a `_redirects` rule for `/app/*` would also
-swallow `/app/assets/*` and serve HTML as JavaScript. Check `test -f dist/app/index.html` before
+swallow `/app/assets/*` and serve HTML as JavaScript. If you add a file to `apps/web/public`,
+add it to the worker's exceptions too, or it is answered with the app. Check `test -f dist/app/index.html` before
 you deploy. nota.banjoanton.com is the Cloudflare Pages project `nota-web`, which builds `main`
 on every push (see [release.md](release.md#the-landing-page)).
+
+## The web app's URLs
+
+Every screen has a path under `/app`, so Back, Forward, reload and links work:
+
+| Path | Screen |
+| --- | --- |
+| `/app/` | home (a bare `/app/` opened from outside shows the screen you had last) |
+| `/app/n/<path>` | a note, by its path without `.md`, each segment percent-encoded (`/app/n/Projects/M%C3%B6te%20v1.2`) |
+| `/app/f/<folder>` | a folder's notes |
+| `/app/tag/<tag>` | a tag's notes |
+| `/app/view/<id>` | a saved view |
+| `/app/recent`, `/app/inbox`, `/app/trash`, `/app/attachments`, `/app/replace`, `/app/settings` | those screens |
+| `/app/signup`, `/app/connect`, `/app/devices` | the account pages around the app |
+
+A path that names nothing (or has `..` in it) opens the last screen instead. On a phone, Back
+from a note opened in the sidebar shows the sidebar again. Paths are a note's identity, so a
+link to a note stops working when the note is renamed or moved.
 
 The landing page (`apps/landing`) is Astro, prerendered to `dist/index.html` and
 `dist/llms.txt`. Its build reads the latest GitHub release of `banjo/nota`

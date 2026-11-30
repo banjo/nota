@@ -83,7 +83,7 @@ function forget(id: string) {
   useOpened.setState({ previews: s.previews.filter((x) => x.id !== id) });
   const ui = useUI.getState();
   if (ui.route.kind === "external" && ui.route.id === id)
-    ui.navigate(after ? { kind: "external", id: after } : { kind: "home" });
+    ui.navigate(after ? { kind: "external", id: after } : { kind: "home" }, { replace: true });
 }
 
 /** Closes a preview; a draft with changes asks first. */

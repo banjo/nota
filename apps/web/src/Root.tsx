@@ -19,18 +19,30 @@ import {
 import { CloudOff, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { connection } from "./connection.ts";
-import { href, navigate, usePath } from "./router.ts";
+import { createHistoryAdapter, href, navigate, pageOf, readPath, usePage } from "./router.ts";
 
 /** The API is its own origin; override with VITE_NOTA_API for a local server. */
 export const API =
   (import.meta.env.VITE_NOTA_API as string | undefined) ?? "https://nota.app.banjoanton.com";
 
-/** One account API for the whole session; the gate re-checks it on 401s. */
-export const auth: AuthApi = createHttpAuth({
+const httpAuth: AuthApi = createHttpAuth({
   baseUrl: API,
   onExpired: () => auth.invalidate(),
   onStatus: (up) => connection.set(up),
 });
+
+/**
+ * One account API for the whole session; the gate re-checks it on 401s.
+ * Signing out forgets the screen in the URL: the next account starts at
+ * /app/. (A session that only expired keeps it, to come back to.)
+ */
+export const auth: AuthApi = {
+  ...httpAuth,
+  logout: async () => {
+    await httpAuth.logout();
+    if (pageOf(readPath()) === "app") navigate("/", true);
+  },
+};
 
 function makeQueryClient() {
   return new QueryClient({
@@ -106,6 +118,8 @@ function ConnectionBanner() {
 function openVault(key: string, vault: string | null) {
   if (vault) localStorage.setItem(key, vault);
   else localStorage.removeItem(key);
+  // The screen in the URL was the old vault's.
+  window.history.replaceState(null, "", href("/"));
   window.location.reload();
 }
 
@@ -268,9 +282,10 @@ function Notes({
       }),
     [vault, onOpenVault],
   );
+  const [history] = useState(createHistoryAdapter);
   return (
     <>
-      <NotaApp client={client} />
+      <NotaApp client={client} history={history} />
       <ConnectionBanner />
     </>
   );
@@ -294,23 +309,23 @@ function AppRoute({ signup }: { signup: boolean }) {
 }
 
 export function Root() {
-  const path = usePath();
+  const page = usePage();
   const [qc] = useState(makeQueryClient);
-  const accountPage = path === "/connect" || path === "/devices";
+  const accountPage = page === "connect" || page === "devices";
 
   return (
     <QueryClientProvider client={qc}>
       {!accountPage ? <Toaster /> : null}
-      {path === "/connect" ? (
+      {page === "connect" ? (
         <AuthPage title="Approve a sign-in · Nota">
           <ConnectRoute />
         </AuthPage>
-      ) : path === "/devices" ? (
+      ) : page === "devices" ? (
         <AuthPage title="Devices · Nota">
           <DevicesRoute />
         </AuthPage>
       ) : (
-        <AppRoute signup={path === "/signup"} />
+        <AppRoute signup={page === "signup"} />
       )}
     </QueryClientProvider>
   );

@@ -23,6 +23,7 @@ import { memo } from "react";
 import { deleteNote, setPinned } from "../actions.ts";
 import { useClient } from "../context.ts";
 import { useArmed } from "../lib/armed.ts";
+import { isPlainClick, useRouteHref } from "../lib/history.ts";
 import { useLongPress } from "../lib/longPress.ts";
 import { isPinned } from "../lib/pinned.ts";
 import { useNarrow } from "../lib/viewport.ts";
@@ -54,6 +55,7 @@ export const NoteRow = memo(function NoteRow({
   // two rows it changes, not the whole tree.
   const active = useUI((s) => s.route.kind === "note" && s.route.path === note.path);
   const navigate = useUI((s) => s.navigate);
+  const routeHref = useRouteHref();
   const decorators = useContributions("treeDecorator");
   const decos = decorators
     .map((d) => d.decorate({ kind: "note", path: note.path, note }))
@@ -84,7 +86,13 @@ export const NoteRow = memo(function NoteRow({
         active={active}
         muted
         className="pr-8 pointer-coarse:pr-2"
-        onClick={() => navigate({ kind: "note", path: note.path })}
+        href={routeHref?.({ kind: "note", path: note.path })}
+        onClick={(e) => {
+          // ⌘-click, Shift-click: the browser opens the link.
+          if (routeHref && !isPlainClick(e)) return;
+          e.preventDefault();
+          navigate({ kind: "note", path: note.path });
+        }}
         {...longPress}
         trailing={decos.map((d, i) =>
           d.dot ? (

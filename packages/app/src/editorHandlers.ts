@@ -2,7 +2,7 @@ import type { NotesClient } from "@nota/client";
 import type { PreviewHandlers } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import type { QueryClient } from "@tanstack/react-query";
-import { fail, openLink, openWikilink } from "./actions.ts";
+import { fail, openLink, openWikilink, openWikilinkInTab } from "./actions.ts";
 import { attachmentName, relativeHref, resolveLink, splitTitle, vaultPath } from "./lib/notes.ts";
 import { keys } from "./queries.ts";
 import { useUI } from "./state.ts";
@@ -24,7 +24,10 @@ export function noteHandlers(
   const fileUrl = client.fileUrl?.bind(client);
   const attach = client.attach?.bind(client);
   return {
-    onWikilink: (target, heading) => void openWikilink(client, qc, target, path, heading),
+    onWikilink: (target, heading, o) => {
+      if (o?.newTab && openWikilinkInTab(qc, target, path)) return;
+      void openWikilink(client, qc, target, path, heading);
+    },
     onTag: (tag) => useUI.getState().navigate({ kind: "list", list: { type: "tag", tag } }),
     onLink: (href) => void openLink(client, qc, href, path),
     ...(fileUrl && {

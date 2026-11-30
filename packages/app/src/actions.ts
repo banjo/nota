@@ -13,6 +13,7 @@ import {
 import { toast } from "@nota/ui/sonner";
 import type { QueryClient } from "@tanstack/react-query";
 import { rememberFolder } from "./lib/folders.ts";
+import { routeHref } from "./lib/history.ts";
 import { type IconTarget, withLook } from "./lib/icons.ts";
 import {
   folderLabel,
@@ -297,7 +298,8 @@ export async function deleteNote(client: NotesClient, qc: QueryClient, path: str
     const id = await client.remove(path);
     const ui = useUI.getState();
     const open = ui.route.kind === "note" && ui.route.path === path;
-    if (open) ui.navigate({ kind: "home" });
+    // The note is gone: Back must not lead to it.
+    if (open) ui.navigate({ kind: "home" }, { replace: true });
     qc.removeQueries({ queryKey: keys.note(path) });
     void qc.invalidateQueries();
     toast("Moved to the trash", {
@@ -327,7 +329,8 @@ export async function restoreFromTrash(
     const path = await client.restoreTrash(id);
     void qc.invalidateQueries();
     const open = () => useUI.getState().navigate({ kind: "note", path });
-    if (opts.reopen) open();
+    // Undo puts the note back in the entry its delete took.
+    if (opts.reopen) useUI.getState().navigate({ kind: "note", path }, { replace: true });
     if (!opts.quiet)
       toast(`Restored “${noteName(path)}”`, {
         description: path.includes("/") ? `In ${path.slice(0, path.lastIndexOf("/"))}` : undefined,
@@ -364,6 +367,26 @@ export async function emptyTrash(client: NotesClient, qc: QueryClient) {
   } catch (e) {
     fail("Couldn't empty the trash", e);
   }
+}
+
+/**
+ * A [[wikilink]] in a new browser tab (⌘-click, middle button), when
+ * the app has URLs and the note exists. False otherwise: then it opens
+ * here as usual. Synchronous, from the tree already loaded, so the
+ * browser still counts the click as the reason for the tab.
+ */
+export function openWikilinkInTab(
+  qc: QueryClient,
+  target: string,
+  from?: string,
+  open: (url: string) => void = (url) => void window.open(url, "_blank", "noopener"),
+): boolean {
+  const tree = qc.getQueryData<Tree>(keys.tree);
+  const hit = tree && resolveLink(target, tree.notes, from);
+  const url = hit ? routeHref({ kind: "note", path: hit.path }) : null;
+  if (!url) return false;
+  open(url);
+  return true;
 }
 
 /** Opens the note a [[wikilink]] names, creating it when there is none. */

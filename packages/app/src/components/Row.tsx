@@ -3,6 +3,8 @@ import { ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 // A sidebar row: 28px on a desk, 44px under a finger (decision 10).
+// With `href` (the web) it is a link, so ⌘-click and the middle button
+// open it in a new tab; its onClick handles the plain clicks.
 
 export function Row({
   icon,
@@ -15,6 +17,7 @@ export function Row({
   trailing,
   className,
   muted,
+  href,
   ...props
 }: Omit<ComponentProps<"button">, "children"> & {
   icon?: ReactNode;
@@ -28,24 +31,26 @@ export function Row({
   chevronEnd?: boolean;
   trailing?: ReactNode;
   muted?: boolean;
+  href?: string;
 }) {
-  return (
-    <button
-      type="button"
-      aria-current={active ? "page" : undefined}
-      aria-expanded={chevron}
-      style={{ paddingLeft: 8 + depth * 16 }}
-      className={cn(
-        "group/row flex h-7 w-full min-w-0 items-center gap-[7px] rounded-sm pr-2 text-left text-ui text-text-soft outline-none select-none",
-        "hover:bg-hover focus-visible:bg-hover focus-visible:outline-none pointer-coarse:h-11 pointer-coarse:text-[15px]",
-        // A finger gets its feedback on touch-down; there is no hover.
-        "active:bg-hover",
-        active && "bg-selected font-medium text-foreground hover:bg-selected",
-        muted && !active && "text-file",
-        className,
-      )}
-      {...props}
-    >
+  const shared = {
+    "aria-current": active ? ("page" as const) : undefined,
+    "aria-expanded": chevron,
+    style: { paddingLeft: 8 + depth * 16 },
+    className: cn(
+      "group/row flex h-7 w-full min-w-0 items-center gap-[7px] rounded-sm pr-2 text-left text-ui text-text-soft outline-none select-none",
+      "hover:bg-hover focus-visible:bg-hover focus-visible:outline-none pointer-coarse:h-11 pointer-coarse:text-[15px]",
+      // A finger gets its feedback on touch-down; there is no hover.
+      "active:bg-hover",
+      active && "bg-selected font-medium text-foreground hover:bg-selected",
+      muted && !active && "text-file",
+      // A long press opens the row's sheet, not the browser's link preview.
+      href && "[-webkit-touch-callout:none]",
+      className,
+    ),
+  };
+  const inner = (
+    <>
       {chevron !== undefined && !chevronEnd ? (
         <span className="grid size-4 shrink-0 place-items-center text-faint">
           <ChevronRight
@@ -76,6 +81,17 @@ export function Row({
       {count !== undefined && count !== null && count !== 0 ? (
         <span className="shrink-0 text-small text-faint tabular-nums">{count}</span>
       ) : null}
+    </>
+  );
+  if (href)
+    return (
+      <a href={href} draggable={false} {...shared} {...(props as ComponentProps<"a">)}>
+        {inner}
+      </a>
+    );
+  return (
+    <button type="button" {...shared} {...props}>
+      {inner}
     </button>
   );
 }
