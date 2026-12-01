@@ -229,6 +229,7 @@ type Vault struct {
 	hooks   *hooks.Runner          // nil without .nota/hooks.toml
 	syn     atomic.Pointer[syncer] // background sync; "off" without .nota/sync.toml
 	changes *notifier              // tells the frontend about changes
+	shell   fileShell              // OpenFile's OS calls; zero = mygo.Shell
 }
 
 // openVault opens the vault and its persistent index (.nota/index.db),
