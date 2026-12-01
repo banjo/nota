@@ -1,0 +1,189 @@
+import type { NotesClient, PluginInfo } from "@nota/client";
+import { BOOTSTRAP_SOURCE } from "@nota/plugin-api/bootstrap";
+import { createRpc, PluginError, type PortLike, type Rpc, RPC_TIMEOUT } from "./rpc.ts";
+import { createSandbox } from "./sandbox.ts";
+
+// Loads, boots and stops plugins (docs/plugins.md). Lazy all the way:
+// this module is imported the first time a plugin command runs, and a
+// plugin's sandbox is made the first time one of its commands runs.
+//
+// Before anything runs the host reads the code and its hash in one call
+// and compares the hash with the one enabled on this device, so files
+// swapped between the check and the run can't slip through.
+
+/** What a call of a plugin knows about the moment it is made. */
+export interface CallInfo {
+  /** One of the plugin's commands is running (pick and input need one). */
+  active: boolean;
+  /** The note on screen when that command started. */
+  notePath?: string;
+}
+
+/** Makes a sandbox for code; the default is the real iframe + Worker one. */
+export type SandboxFactory = (
+  code: string,
+  opts: { network: boolean },
+  onFail: (message: string) => void,
+) => { port: PortLike; destroy(): void };
+
+export interface HostOptions {
+  client: Pick<NotesClient, "pluginCode">;
+  /** The hash enabled for a plugin on this device, if any. */
+  trusted(id: string): string | undefined;
+  /** Answers an API call of a plugin (permission checks live there). */
+  handle(plugin: PluginInfo, method: string, args: unknown[], call: CallInfo): Promise<unknown>;
+  /** A plugin crashed, hung, threw or sent garbage: it has been stopped. */
+  onError(plugin: PluginInfo, message: string): void;
+  sandbox?: SandboxFactory;
+  /** For a call or run, and for the code to start. */
+  timeout?: number;
+  rate?: number;
+}
+
+interface Running {
+  plugin: PluginInfo;
+  hash: string;
+  rpc: Rpc;
+  destroy(): void;
+  /** Commands running now, with the note each started on. */
+  runs: (string | undefined)[];
+}
+
+const defaultSandbox: SandboxFactory = (code, opts, onFail) => createSandbox(code, opts, onFail);
+
+export class PluginHost {
+  private running = new Map<string, Running>();
+  private booting = new Map<string, Promise<Running>>();
+  private readonly o: HostOptions;
+
+  constructor(o: HostOptions) {
+    this.o = o;
+  }
+
+  /** Runs one of a plugin's commands, booting the plugin first if needed. */
+  async run(plugin: PluginInfo, cmd: string, ctx: { notePath?: string }): Promise<unknown> {
+    const r = await this.boot(plugin);
+    r.runs.push(ctx.notePath);
+    try {
+      return await r.rpc.run(cmd, ctx);
+    } catch (err) {
+      const e = err as PluginError;
+      // A plugin that throws is stopped like one that crashes (AC8);
+      // "Stopped" means it already was, and has been reported.
+      if (e?.code !== "Stopped") this.fail(r, `${cmd}: ${e?.message ?? String(err)}`);
+      throw err;
+    } finally {
+      r.runs.splice(r.runs.indexOf(ctx.notePath), 1);
+    }
+  }
+
+  isRunning(id: string): boolean {
+    return this.running.has(id);
+  }
+
+  /** Stops a plugin (its sandbox goes away); the next command boots it again. */
+  stop(id: string, reason = "the plugin was stopped") {
+    const r = this.running.get(id);
+    if (!r) return;
+    this.running.delete(id);
+    r.rpc.close(reason);
+    r.destroy();
+  }
+
+  stopAll(reason?: string) {
+    for (const id of this.running.keys()) this.stop(id, reason);
+  }
+
+  /**
+   * Stops every running plugin that is gone, whose files changed, or
+   * that is no longer enabled here (also from another window). Call it
+   * whenever the plugin list or the trust store changes.
+   */
+  sync(plugins: PluginInfo[]) {
+    for (const [id, r] of this.running) {
+      const p = plugins.find((x) => x.id === id);
+      if (!p || p.error || p.hash !== r.hash || this.o.trusted(id) !== r.hash)
+        this.stop(id, "the plugin changed or was disabled");
+    }
+  }
+
+  private boot(plugin: PluginInfo): Promise<Running> {
+    const r = this.running.get(plugin.id);
+    if (r) return Promise.resolve(r);
+    let b = this.booting.get(plugin.id);
+    if (!b) {
+      b = this.start(plugin).finally(() => this.booting.delete(plugin.id));
+      this.booting.set(plugin.id, b);
+    }
+    return b;
+  }
+
+  private async start(plugin: PluginInfo): Promise<Running> {
+    if (plugin.error) throw new PluginError("Broken", plugin.error);
+    const code = await this.o.client.pluginCode(plugin.id);
+    const enabled = this.o.trusted(plugin.id);
+    if (!enabled || enabled !== code.hash)
+      throw new PluginError(
+        "NotEnabled",
+        enabled ? `${plugin.name} changed since you enabled it` : `${plugin.name} is not enabled`,
+      );
+    const timeout = this.o.timeout ?? RPC_TIMEOUT;
+    let ready!: () => void;
+    let failed!: (e: PluginError) => void;
+    const started = new Promise<void>((res, rej) => {
+      ready = res;
+      failed = rej;
+    });
+    let r: Running | null = null;
+    const onFail = (message: string) => {
+      failed(new PluginError("Crashed", message));
+      if (r) this.fail(r, message);
+    };
+    // Phase 1 has no `network`: every sandbox gets connect-src 'none'.
+    const sb = (this.o.sandbox ?? defaultSandbox)(
+      `${BOOTSTRAP_SOURCE}\n;${code.code}\n`,
+      { network: false },
+      onFail,
+    );
+    const rpc = createRpc(sb.port, {
+      handle: (m, a) => {
+        const runs = r?.runs ?? [];
+        return this.o.handle(plugin, m, a, {
+          active: runs.length > 0,
+          notePath: runs[runs.length - 1],
+        });
+      },
+      onFatal: (e) => {
+        failed(e);
+        if (r) this.fail(r, e.message);
+      },
+      onReady: () => ready(),
+      timeout,
+      rate: this.o.rate,
+    });
+    r = { plugin, hash: code.hash, rpc, destroy: () => sb.destroy(), runs: [] };
+    const timer = setTimeout(
+      () =>
+        failed(new PluginError("Timeout", `did not start within ${Math.round(timeout / 1000)} s`)),
+      timeout,
+    );
+    try {
+      await started;
+    } catch (err) {
+      rpc.close("the plugin did not start");
+      sb.destroy();
+      this.o.onError(plugin, (err as Error).message);
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+    this.running.set(plugin.id, r);
+    return r;
+  }
+
+  private fail(r: Running, message: string) {
+    if (this.running.get(r.plugin.id) !== r) return;
+    this.stop(r.plugin.id, message);
+    this.o.onError(r.plugin, message);
+  }
+}

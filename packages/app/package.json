@@ -13,6 +13,7 @@
   "dependencies": {
     "@nota/client": "workspace:*",
     "@nota/editor": "workspace:*",
+    "@nota/plugin-api": "workspace:*",
     "@nota/ui": "workspace:*",
     "@tanstack/react-query": "^5.90.11",
     "@tanstack/react-virtual": "^3.13.12",

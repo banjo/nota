@@ -1,0 +1,106 @@
+// Nota's UI plugin API v1, for plugin authors (docs/plugins.md).
+//
+// A plugin's main.js runs in a sandboxed Worker with a global `nota`.
+// Plain JavaScript can use it directly; TypeScript authors can bundle
+// this package and write:
+//
+//   import { definePlugin } from "@nota/plugin-api";
+//   definePlugin((nota) => {
+//     nota.command("today", async ({ notePath }) => { … });
+//   });
+
+export type { ErrorCode } from "./protocol.ts";
+
+export type Properties = Record<string, unknown>;
+
+/** A note in lists and search results (no content). */
+export interface NoteInfo {
+  path: string;
+  folder: string;
+  title: string;
+  tags: string[];
+  properties: Properties;
+  created?: string;
+  updated?: string;
+  modified: string;
+  snippet?: string;
+}
+
+/** One note with its content. */
+export interface Note extends NoteInfo {
+  /** The markdown after the frontmatter. */
+  body: string;
+  /** The whole file. */
+  content: string;
+}
+
+export interface ListQuery {
+  folder?: string;
+  tag?: string;
+  /** "key=value" or "key!=value". */
+  where?: string[];
+  /** "path|title|created|updated|modified [asc|desc]". */
+  sort?: string;
+  limit?: number;
+}
+
+export interface CreateInput {
+  title?: string;
+  body?: string;
+  /** Defaults to the inbox; "/" is the vault root. */
+  folder?: string;
+  tags?: string[];
+  properties?: Properties;
+}
+
+export interface PropertyPatch {
+  set?: Properties;
+  unset?: string[];
+  tags?: { add?: string[]; remove?: string[] };
+}
+
+export interface PickItem {
+  /** What the pick resolves with. */
+  value: string;
+  label: string;
+  /** Shown to the right, dimmed. */
+  detail?: string;
+}
+
+/** What a command gets when it runs. */
+export interface CommandContext {
+  /** The note on screen, if any. */
+  notePath?: string;
+}
+
+export interface Nota {
+  readonly apiVersion: 1;
+  /** Handles a command declared in the manifest's contributes.commands. */
+  command(id: string, run: (ctx: CommandContext) => unknown): void;
+  /** Needs notes:read (list, search, get, tags) or notes:write (the rest). No delete. */
+  notes: {
+    list(query?: ListQuery): Promise<NoteInfo[]>;
+    search(q: string, query?: ListQuery): Promise<NoteInfo[]>;
+    get(path: string): Promise<Note>;
+    tags(): Promise<{ tag: string; count: number }[]>;
+    create(input: CreateInput): Promise<Note>;
+    save(path: string, body: string): Promise<Note>;
+    setProperties(path: string, patch: PropertyPatch): Promise<Note>;
+    /** Into a folder ("/" is the root); resolves to the new path. */
+    move(path: string, folder: string): Promise<string>;
+  };
+  ui: {
+    /** Turns ⌘K into a list; the chosen value, or null on Esc. Only while a command runs. */
+    pick(opts: { items: PickItem[]; placeholder?: string }): Promise<string | null>;
+    /** Turns ⌘K into a text field; the text, or null on Esc. Only while a command runs. */
+    input(opts: { placeholder?: string; value?: string }): Promise<string | null>;
+    toast(text: string): Promise<void>;
+    /** Opens a note. */
+    open(path: string): Promise<void>;
+  };
+}
+
+/** Runs setup with the sandbox's `nota`. */
+export function definePlugin(setup: (nota: Nota) => void): void {
+  setup((globalThis as unknown as { nota: Nota }).nota);
+}
