@@ -11,7 +11,6 @@ import {
   FileText,
   FileWarning,
   FolderInput,
-  Eye,
   FolderSearch,
   FolderOpen,
   FolderPlus,
@@ -274,7 +273,7 @@ export function registerBuiltins(r: Registry): () => void {
         "förhandsvisning",
         "länk",
       ],
-      icon: Eye,
+      icon: Link2,
       when: (ctx) => ctx.route.kind === "note",
       run: () => {
         if (!requestToggleEmbed()) toast("Put the cursor on an embedded or linked file first.");
