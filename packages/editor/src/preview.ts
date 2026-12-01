@@ -807,6 +807,17 @@ export function droppedFiles(data: DataTransfer | null, kind: "paste" | "drop"):
   return other.length ? [] : files;
 }
 
+/**
+ * Puts inserted file markdown on a line of its own: a newline before it
+ * when text precedes pos on its line, and after it when text follows, so
+ * a link never runs into the words around it.
+ */
+export function ownLine(doc: string, pos: number, text: string): string {
+  const before = pos > 0 && doc[pos - 1] !== "\n" ? "\n" : "";
+  const after = pos < doc.length && doc[pos] !== "\n" ? "\n" : "";
+  return before + text + after;
+}
+
 /** Uploads files and inserts their markdown where they were put, one per line. */
 async function insertFiles(
   view: EditorView,
@@ -824,9 +835,13 @@ async function insertFiles(
   const results: (string | null)[] = [];
   for (const f of files) results.push(await attach(f).catch(() => null));
   const joined = results.filter(Boolean).join("\n");
-  const text = joined ? lead + joined : "";
   if (!view.dom.isConnected) return;
   const pos = view.state.field(pending, false)?.get(id) ?? view.state.selection.main.head;
+  const text = joined
+    ? lead
+      ? lead + joined
+      : ownLine(view.state.doc.toString(), pos, joined)
+    : "";
   view.dispatch({
     ...(text
       ? { changes: { from: pos, insert: text }, selection: { anchor: pos + text.length } }

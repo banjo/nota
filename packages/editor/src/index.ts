@@ -60,6 +60,7 @@ export {
   attachFiles,
   attachments,
   droppedFiles,
+  ownLine,
   fileKind,
   formatSize,
   livePreview,

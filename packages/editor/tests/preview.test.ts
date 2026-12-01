@@ -18,6 +18,7 @@ import {
   toggleTaskAt,
   type DecoSpec,
   droppedFiles,
+  ownLine,
   fileKind,
   formatSize,
   isVaultFile,
@@ -1081,5 +1082,17 @@ describe("droppedFiles", () => {
     expect(droppedFiles(data([file("a.pdf")], "Some copied text"), "paste")).toEqual([]);
     const img = [file("image.png", "image/png")];
     expect(droppedFiles(data(img, "Some copied text"), "paste")).toEqual(img);
+  });
+});
+
+describe("ownLine", () => {
+  test("keeps a file link off the words around it", () => {
+    expect(ownLine("Signed contract.", 0, "[a.pdf](a.pdf)")).toBe("[a.pdf](a.pdf)\n");
+    expect(ownLine("Signed contract.", 16, "[a.pdf](a.pdf)")).toBe("\n[a.pdf](a.pdf)");
+    expect(ownLine("ab", 1, "x")).toBe("\nx\n");
+  });
+  test("adds nothing on an empty line or at the edges of an empty doc", () => {
+    expect(ownLine("", 0, "x")).toBe("x");
+    expect(ownLine("a\n\nb", 2, "x")).toBe("x");
   });
 });
