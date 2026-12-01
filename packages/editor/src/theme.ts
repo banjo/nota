@@ -403,6 +403,9 @@ export const notaTheme = EditorView.theme({
     display: "inline-flex",
     flexDirection: "column",
     width: "100%",
+    // Its width comes from the column: a wide table or page scrolls
+    // inside instead of widening the editor.
+    contain: "inline-size",
     boxSizing: "border-box",
     margin: "0.4em 0",
     verticalAlign: "bottom",

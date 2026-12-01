@@ -1142,7 +1142,13 @@ describe("previews", () => {
       const change = toggleEmbedAt(s, pos);
       return change ? s.update({ changes: change }).state.doc.toString() : null;
     };
-    expect(flip("See\n![](Attachments/a.pdf)\nend", 6)).toBe("See\n[](Attachments/a.pdf)\nend");
+    expect(flip("See\n![](Attachments/a.pdf)\nend", 6)).toBe(
+      "See\n[a.pdf](Attachments/a.pdf)\nend",
+    );
+    expect(flip("![](Attachments/Avtal%20%5B1%5D.pdf)", 0)).toBe(
+      "[Avtal \\[1\\].pdf](Attachments/Avtal%20%5B1%5D.pdf)",
+    );
+    expect(flip("![Kontrakt](a.pdf)", 0)).toBe("[Kontrakt](a.pdf)");
     expect(flip("See\n[a.pdf](Attachments/a.pdf)\nend", 4)).toBe(
       "See\n![a.pdf](Attachments/a.pdf)\nend",
     );

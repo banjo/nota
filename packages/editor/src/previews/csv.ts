@@ -5,6 +5,8 @@ import { readText } from "./text.ts";
 
 /** The rows a CSV preview shows, after its header. */
 export const CSV_ROWS = 50;
+/** A cell that is a number: "1 250,50", "-3.5", "12%". */
+const NUMBER = /^-?[\d\s.,]*\d[\d\s.,]*%?$/;
 
 /**
  * Parses CSV (RFC 4180): quoted fields may hold the delimiter, newlines
@@ -72,12 +74,18 @@ export const renderCsv: PreviewRender = async (ctx) => {
     `${count(body.length)}${truncated ? "+" : ""} ${body.length === 1 ? "row" : "rows"} · ${width} ${width === 1 ? "column" : "columns"}`,
   );
   const table = el("table", "cm-preview-table");
+  const shown = body.slice(0, CSV_ROWS);
+  // A column of numbers is right-aligned, its header too.
+  const numeric = Array.from({ length: width }, (_, c) => {
+    const cells = shown.map((r) => r[c] ?? "").filter(Boolean);
+    return cells.length > 0 && cells.every((v) => NUMBER.test(v));
+  });
   const tr = (cells: string[], tag: "th" | "td") => {
     const r = document.createElement("tr");
     for (let c = 0; c < width; c++) {
       const cell = document.createElement(tag);
       cell.textContent = cells[c] ?? "";
-      if (/^-?[\d\s.,]*\d[\d\s.,]*%?$/.test(cells[c] ?? "")) cell.className = "cm-preview-num";
+      if (numeric[c]) cell.className = "cm-preview-num";
       r.append(cell);
     }
     return r;
@@ -85,7 +93,7 @@ export const renderCsv: PreviewRender = async (ctx) => {
   const thead = document.createElement("thead");
   thead.append(tr(header!, "th"));
   const tbody = document.createElement("tbody");
-  for (const r of body.slice(0, CSV_ROWS)) tbody.append(tr(r, "td"));
+  for (const r of shown) tbody.append(tr(r, "td"));
   table.append(thead, tbody);
   const frame = el("span", "cm-preview-frame");
   frame.append(table);

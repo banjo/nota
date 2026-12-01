@@ -1193,9 +1193,23 @@ export function toggleTaskAt(
   return { from: from + 1, to: from + 2, insert: checked ? " " : "x" };
 }
 
+/** A link target's file name, decoded where it can be. */
+function linkName(target: string): string {
+  const last =
+    target
+      .replace(/[?#].*$/, "")
+      .split("/")
+      .pop() ?? target;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
 /**
  * The change that turns the file link or embed at pos into the other:
- * ![](a.pdf) <-> [](a.pdf), ![[a.pdf]] <-> [[a.pdf]]. Only for files that
+ * ![](a.pdf) <-> [a.pdf](a.pdf), ![[a.pdf]] <-> [[a.pdf]]. Only for files that
  * preview (a card <-> a chip); null when there is none at pos.
  */
 export function toggleEmbedAt(
@@ -1219,7 +1233,13 @@ export function toggleEmbedAt(
         target = destination(doc.sliceString(url.from, url.to));
       }
       if (!target || !isVaultFile(target) || !previewKind(target)) return null;
-      return embed ? { from: n.from, to: n.from + 1 } : { from: n.from, insert: "!" };
+      if (!embed) return { from: n.from, insert: "!" };
+      // ![](a.pdf) becomes [a.pdf](a.pdf): a link needs its text.
+      if (n.name === "Image" && doc.sliceString(n.from, n.from + 3) === "![]") {
+        const name = linkName(target).replace(/[[\]\\]/g, "\\$&");
+        return { from: n.from, to: n.from + 3, insert: `[${name}]` };
+      }
+      return { from: n.from, to: n.from + 1 };
     }
   }
   return null;
