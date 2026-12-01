@@ -329,6 +329,7 @@ export function createMemoryClient(
         })),
       ),
     plugins: () => wait([]),
+    pluginCode: () => Promise.reject(new NotaError("no such plugin", "not_found", 404)),
     history: () => wait([]),
     historyVersion: () => wait(null),
     restore: () => wait(undefined),

@@ -305,6 +305,59 @@ describe("createHttpClient", () => {
     expect(await c.historyVersion("Plan.md", 5)).toBeNull();
   });
 
+  test("maps plugins and their code field by field", async () => {
+    const f = mockFetch(
+      json({
+        plugins: [
+          {
+            id: "daily",
+            name: "Daily note",
+            apiVersion: 1,
+            main: "main.js",
+            permissions: ["notes:read", "notes:write"],
+            contributes: {
+              themes: [],
+              commands: [{ id: "today", title: "Daily note", icon: "calendar", extra: 1 }],
+            },
+            hash: "ab".repeat(32),
+            dir: ".nota/plugins/daily",
+            unknown_field: "dropped",
+          },
+          { id: "zz", dir: ".nota/plugins/zz", error: "broken" },
+        ],
+      }),
+      json({ hash: "ab".repeat(32), code: "nota.command('today', () => {})" }),
+    );
+    const c = client(f);
+    expect(await c.plugins()).toEqual([
+      {
+        id: "daily",
+        name: "Daily note",
+        apiVersion: 1,
+        main: "main.js",
+        permissions: ["notes:read", "notes:write"],
+        contributes: {
+          themes: [],
+          commands: [{ id: "today", title: "Daily note", icon: "calendar" }],
+        },
+        hash: "ab".repeat(32),
+        dir: ".nota/plugins/daily",
+      },
+      {
+        id: "zz",
+        name: "zz",
+        contributes: { themes: [] },
+        dir: ".nota/plugins/zz",
+        error: "broken",
+      },
+    ]);
+    expect(await c.pluginCode("daily")).toEqual({
+      hash: "ab".repeat(32),
+      code: "nota.command('today', () => {})",
+    });
+    expect(f.call(1).url.pathname).toBe("/v1/api/vaults/Anteckningar/plugins/daily/code");
+  });
+
   test("throws NotaError with the API's code", async () => {
     const f = mockFetch(json({ code: "not_found", message: "no note Saknas.md" }, 404));
     const err = await client(f)

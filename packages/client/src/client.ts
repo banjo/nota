@@ -16,6 +16,7 @@ import type {
   Note,
   NoteInfo,
   OpenerApi,
+  PluginCode,
   PluginInfo,
   PropertyPatch,
   ServerVaultApi,
@@ -114,6 +115,12 @@ export interface NotesClient {
   views(): Promise<ViewInfo[]>;
   /** The vault's plugins (.nota/plugins), broken ones with their error. */
   plugins(): Promise<PluginInfo[]>;
+  /**
+   * A plugin's code and the hash of the files it was read with, in one
+   * read: compare the hash with the approved one before running it.
+   * Rejects for an unknown plugin (not_found) or a broken one.
+   */
+  pluginCode(id: string): Promise<PluginCode>;
   /** The versions of a note on the sync server, newest first, through renames. */
   history(path: string): Promise<HistoryEntry[]>;
   /** The content of one version; null when that version is a delete. */

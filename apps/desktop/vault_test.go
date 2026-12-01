@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/banjo/nota/internal/plugins"
 	"github.com/banjo/nota/internal/replace"
 )
 
@@ -278,6 +280,33 @@ func TestCreateFolderShowsInTree(t *testing.T) {
 	s.applyFileEvents([]mygo.FileEvent{{Op: mygo.FileCreate, Path: "Arkiv", IsDir: true}})
 	if c := changed(); !slices.Equal(c, []string{"Arkiv"}) {
 		t.Fatalf("changed after an outside mkdir = %v", c)
+	}
+}
+
+func TestPluginCode(t *testing.T) {
+	s, dir, _ := testVault(t, map[string]string{"A.md": "# A\n"})
+	p := filepath.Join(dir, ".nota", "plugins", "coder")
+	if err := os.MkdirAll(p, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"manifest.json": `{"apiVersion":1,"main":"main.js","contributes":{"commands":[{"id":"go","title":"Go"}]}}`,
+		"main.js":       "nota.command('go', () => {})",
+	} {
+		if err := os.WriteFile(filepath.Join(p, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ps, err := s.Plugins()
+	if err != nil || len(ps) != 1 || len(ps[0].Hash) != 64 {
+		t.Fatalf("plugins = %+v, %v", ps, err)
+	}
+	c, err := s.PluginCode("coder")
+	if err != nil || c.Hash != ps[0].Hash || c.Code != "nota.command('go', () => {})" {
+		t.Fatalf("PluginCode = %+v, %v", c, err)
+	}
+	if _, err := s.PluginCode("nope"); !errors.Is(err, plugins.ErrNotFound) {
+		t.Errorf("unknown plugin: %v", err)
 	}
 }
 

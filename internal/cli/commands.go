@@ -1153,7 +1153,7 @@ func (a *app) viewsCmd() *cobra.Command {
 func (a *app) pluginsCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "plugins",
-		Short: "List the vault's plugins (.nota/plugins) and their themes; exit 1 if one is broken",
+		Short: "List the vault's plugins (.nota/plugins): themes, commands, permissions and hash; exit 1 if one is broken",
 		Args:  exactArgs(0, "no arguments"),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if err := a.openVault(false); err != nil {
@@ -1171,11 +1171,7 @@ func (a *app) pluginsCmd() *cobra.Command {
 					broken++
 					what = "error: " + p.Error
 				} else {
-					names := make([]string, len(p.Contributes.Themes))
-					for j, t := range p.Contributes.Themes {
-						names[j] = t.Name
-					}
-					what = "themes: " + strings.Join(names, ", ")
+					what = pluginSummary(p)
 				}
 				rows[i] = []string{p.ID, p.Dir, what}
 			}
@@ -1193,6 +1189,31 @@ func (a *app) pluginsCmd() *cobra.Command {
 			return nil
 		},
 	}
+}
+
+// pluginSummary is a plugin's line in `nota plugins`: its themes, and
+// for one with code its commands, permissions and the start of its hash.
+func pluginSummary(p plugins.Plugin) string {
+	var parts []string
+	if len(p.Contributes.Themes) > 0 || p.Main == "" {
+		names := make([]string, len(p.Contributes.Themes))
+		for j, t := range p.Contributes.Themes {
+			names[j] = t.Name
+		}
+		parts = append(parts, "themes: "+strings.Join(names, ", "))
+	}
+	if p.Main != "" {
+		cmds := make([]string, len(p.Contributes.Commands))
+		for j, c := range p.Contributes.Commands {
+			cmds[j] = c.Title
+		}
+		perms := strings.Join(p.Permissions, ", ")
+		if perms == "" {
+			perms = "none"
+		}
+		parts = append(parts, "commands: "+strings.Join(cmds, ", "), "permissions: "+perms, "hash: "+p.Hash[:12])
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (a *app) backlinksCmd() *cobra.Command {

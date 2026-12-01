@@ -74,16 +74,23 @@ export interface Changes {
 }
 
 /**
- * Command is a menu item or global shortcut the frontend carries out,
- * e.g. "note.new" or "palette.toggle".
+ * Command is a ⌘K command of a plugin. The app lists it without
+ * running any code; running it boots the plugin.
  */
 export interface Command {
   id: string;
+  title: string;
+  group?: string;
+  keywords?: string[];
+  /** Icon is one of Icons. */
+  icon?: string;
 }
 
 /** Contributes is what a plugin adds to the app. */
 export interface Contributes {
   themes: Theme[];
+  /** Commands are ⌘K commands, run by the plugin's code. */
+  commands?: Command[];
 }
 
 /**
@@ -267,6 +274,14 @@ export interface ListQuery {
   limit?: number;
 }
 
+/**
+ * Command is a menu item or global shortcut the frontend carries out,
+ * e.g. "note.new" or "palette.toggle".
+ */
+export interface MainCommand {
+  id: string;
+}
+
 /** Match is one place a note would change. */
 export interface Match {
   /** Line is the 1-based line in the file. */
@@ -387,11 +402,32 @@ export interface Plugin {
   version?: string;
   description?: string;
   author?: string;
+  /** APIVersion is the plugin API the code is written for; set with Main. */
+  apiVersion?: number;
+  /** Main is the plugin's code, a .js file in its folder. */
+  main?: string;
+  /** Permissions are what the code may do (Permissions). */
+  permissions?: string[];
   contributes: Contributes;
+  /**
+   * Hash pins the plugin's files (see Hash), for a plugin with Main.
+   * The app runs the code only while it matches the hash approved on
+   * that device. Not read from the manifest.
+   */
+  hash?: string;
   /** Dir is the vault-relative folder of the plugin. */
   dir: string;
   /** Error says why the plugin did not load. */
   error?: string;
+}
+
+/**
+ * PluginCode is a plugin's code and the hash of the files it was read
+ * with (docs/plugins.md).
+ */
+export interface PluginCode {
+  hash: string;
+  code: string;
 }
 
 /** RemoteVault is a vault of the account on the server. */
@@ -793,6 +829,12 @@ export const Vault = {
    */
   patch: bind<[string, PatchRequest, string], SaveResult>("Vault.Patch", (path: string, req: PatchRequest, baseHash: string) => [path, req, baseHash]),
   /**
+   * PluginCode reads a plugin's code with its hash, in one read: the
+   * frontend compares the hash with the one enabled on this device before
+   * it runs the code.
+   */
+  pluginCode: bind<[string], PluginCode>("Vault.PluginCode", (id: string) => [id]),
+  /**
    * Plugins returns the plugins of .nota/plugins, broken ones with their
    * error.
    */
@@ -1071,7 +1113,7 @@ export const events = {
   /** accountEvent tells the frontend the account state changed. */
   account: event<AccountState>("account"),
   /** commandEvent sends menu commands to the main window's page. */
-  command: event<Command>("command"),
+  command: event<MainCommand>("command"),
   /** openedEvent nudges the main window's page: files were opened, take them. */
   opened: event<OpenedNudge>("opened"),
   /** externalChangedEvent says an outside file changed on disk: read it again. */
