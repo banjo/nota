@@ -582,7 +582,12 @@ export interface PreviewContext {
 export type PreviewRender = (ctx: PreviewContext) => Promise<(() => void) | void>;
 
 // Each kind's body loads on the first card of that kind, in its own chunk.
-const RENDERERS: Partial<Record<PreviewKind, () => Promise<PreviewRender>>> = {};
+const RENDERERS: Partial<Record<PreviewKind, () => Promise<PreviewRender>>> = {
+  text: () => import("./previews/text.ts").then((m) => m.renderText),
+  csv: () => import("./previews/csv.ts").then((m) => m.renderCsv),
+  audio: () => import("./previews/media.ts").then((m) => m.renderAudio),
+  video: () => import("./previews/media.ts").then((m) => m.renderVideo),
+};
 
 /**
  * An embedded file that previews: a card with a header (icon, name, size,

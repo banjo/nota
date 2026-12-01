@@ -512,7 +512,6 @@ export const notaTheme = EditorView.theme({
   '.cm-preview[data-kind="pdf"] .cm-preview-body': { height: "520px" },
   '.cm-preview[data-kind="text"] .cm-preview-loading, .cm-preview[data-kind="csv"] .cm-preview-loading':
     { height: "240px" },
-  '.cm-preview[data-kind="audio"] .cm-preview-body': { height: "64px" },
   '.cm-preview[data-kind="video"] .cm-preview-body': {
     aspectRatio: "16 / 9",
     backgroundColor: "#000",
@@ -549,6 +548,61 @@ export const notaTheme = EditorView.theme({
     cursor: "pointer",
   },
   ".cm-preview-more:hover": { textDecoration: "underline" },
+  // Text: the editor's mono style on the code background, no line numbers.
+  '.cm-preview[data-kind="text"] .cm-preview-frame': { backgroundColor: v("code", "#f1f1ee") },
+  ".cm-preview-text": {
+    margin: "0",
+    padding: "10px 14px",
+    fontFamily: mono,
+    fontSize: "12.5px",
+    lineHeight: "1.6",
+    color: v("text", "#2a2c31"),
+    whiteSpace: "pre",
+    tabSize: "4",
+  },
+  // CSV: a table with a sticky header.
+  ".cm-preview-table": {
+    borderCollapse: "separate",
+    borderSpacing: "0",
+    minWidth: "100%",
+    fontSize: "0.85em",
+    fontVariantNumeric: "tabular-nums",
+  },
+  ".cm-preview-table th, .cm-preview-table td": {
+    maxWidth: "22em",
+    padding: "6px 12px",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    textAlign: "left",
+    borderBottom: `1px solid ${v("divider", "#efefec")}`,
+  },
+  ".cm-preview-table th": {
+    position: "sticky",
+    top: "0",
+    zIndex: "1",
+    fontWeight: "600",
+    color: v("foreground", "#1d1f24"),
+    backgroundColor: v("surface", "#ffffff"),
+    borderBottomColor: v("hairline", "#e7e7e4"),
+  },
+  ".cm-preview-table td": { color: v("text", "#2a2c31") },
+  ".cm-preview-table .cm-preview-num": { textAlign: "right" },
+  ".cm-preview-table tbody tr:last-child td": { borderBottom: "0" },
+  // Audio and video: the browser's own players.
+  '.cm-preview[data-kind="audio"] .cm-preview-body': {
+    height: "64px",
+    padding: "12px",
+    boxSizing: "border-box",
+  },
+  ".cm-preview-audio": { display: "block", width: "100%", height: "40px" },
+  ".cm-preview-video": {
+    display: "block",
+    width: "100%",
+    height: "100%",
+    objectFit: "contain",
+    backgroundColor: "#000",
+  },
   // A file that could not be previewed: its chip, and why.
   ".cm-preview-failed": {
     display: "inline-flex",
