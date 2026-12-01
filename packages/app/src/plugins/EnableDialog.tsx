@@ -11,34 +11,14 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { create } from "zustand";
 import { fail } from "../actions.ts";
 import { useClient } from "../context.ts";
-import { keys } from "../queries.ts";
+import { closeEnable as close, enablePlugin, useEnable } from "./enable.ts";
 import { permissionText, shortHash } from "./permissions.ts";
 import { useTrustStore } from "./useTrust.ts";
-import { usePluginStatus } from "./status.ts";
 
 // "Enable <plugin>?" (AC3): what the plugin is and may do, before any
-// of its code runs. Enabling pins the hash read together with the code
-// right now; when that differs from the hash the dialog showed, the
-// plugin changed while the user was looking, and the dialog shows the
-// new version instead of enabling it.
-
-interface EnableState {
-  plugin: PluginInfo | null;
-  /** Runs once the plugin is enabled (the command that asked). */
-  after?: () => void;
-  /** The plugin changed while the dialog was open. */
-  changed: boolean;
-}
-
-const useEnable = create<EnableState>()(() => ({ plugin: null, changed: false }));
-
-export const openEnable = (plugin: PluginInfo, after?: () => void) =>
-  useEnable.setState({ plugin, after, changed: false });
-
-const close = () => useEnable.setState({ plugin: null, after: undefined, changed: false });
+// of its code runs. Enabling goes through enablePlugin (enable.ts).
 
 /** The dialog's body, without the Dialog around it (tests render it). */
 export function EnableBody({ plugin: p, changed }: { plugin: PluginInfo; changed?: boolean }) {
@@ -96,26 +76,16 @@ export function EnableDialog() {
     if (!p || !trust) return;
     setBusy(true);
     try {
-      const code = await client.pluginCode(p.id);
-      if (code.hash !== p.hash) {
-        await qc.invalidateQueries({ queryKey: keys.plugins });
-        const list = await qc.fetchQuery({
-          queryKey: keys.plugins,
-          queryFn: () => client.plugins(),
-        });
-        const fresh = list.find((x) => x.id === p.id && !x.error && x.hash);
-        if (fresh) useEnable.setState({ plugin: fresh, changed: true });
-        else {
-          close();
-          fail(`Couldn't enable ${p.name}`, new Error("it changed and no longer loads"));
-        }
-        return;
-      }
       const after = useEnable.getState().after;
-      trust.trust(p.id, code.hash);
-      usePluginStatus.getState().clear(p.id);
-      close();
-      after?.();
+      const r = await enablePlugin(client, qc, trust, p);
+      if (r.kind === "changed") useEnable.setState({ plugin: r.plugin, changed: true });
+      else if (r.kind === "gone") {
+        close();
+        fail(`Couldn't enable ${p.name}`, new Error("it changed and no longer loads"));
+      } else {
+        close();
+        after?.();
+      }
     } catch (e) {
       fail(`Couldn't enable ${p.name}`, e);
     } finally {

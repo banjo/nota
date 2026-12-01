@@ -7,7 +7,9 @@ import { keys, noteWritten, usePlugins } from "../queries.ts";
 import { useRegistry } from "../registry.ts";
 import { useUI } from "../state.ts";
 import { pluginCommands, registerCommands } from "./commands.ts";
-import { EnableDialog, openEnable } from "./EnableDialog.tsx";
+import { EnableDialog } from "./EnableDialog.tsx";
+import { openEnable } from "./enable.ts";
+import { setRunningHost } from "./control.ts";
 import type { PluginHost } from "./host.ts";
 import { openNote } from "./openNote.ts";
 import { ask } from "./prompt.ts";
@@ -65,6 +67,7 @@ function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
         },
       },
     );
+    setRunningHost(client, rt.loaded);
     return rt.loaded;
   });
   return rt.host;
@@ -93,15 +96,6 @@ export async function runPluginCommand(
     }
     // Anything else the host has reported already.
   }
-}
-
-/** Stops every running plugin and reads the plugins again (⌘K "Plugins: Reload"). */
-export function reloadPlugins(client: NotesClient, qc: QueryClient, id?: string) {
-  const host = runtimes.get(client)?.loaded;
-  if (id) host?.stop(id, "reloaded");
-  else host?.stopAll("reloaded");
-  usePluginStatus.getState().clear(id);
-  return qc.invalidateQueries({ queryKey: keys.plugins });
 }
 
 /** Mounted once in the main window, through PluginRuntimeGate. */
