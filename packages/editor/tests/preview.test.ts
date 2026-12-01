@@ -17,6 +17,10 @@ import {
   toDecorations,
   toggleTaskAt,
   type DecoSpec,
+  droppedFiles,
+  fileKind,
+  formatSize,
+  isVaultFile,
 } from "../src/index.ts";
 
 /** A parsed state with the cursor at `cursor` (default: end of doc). */
@@ -31,7 +35,13 @@ function state(doc: string, cursor = doc.length) {
 /** Specs with the cursor's line active (focused) or none (blurred). */
 function specs(
   doc: string,
-  opts: { cursor?: number; focused?: boolean; images?: boolean; embeds?: boolean } = {},
+  opts: {
+    cursor?: number;
+    focused?: boolean;
+    images?: boolean;
+    embeds?: boolean;
+    files?: boolean;
+  } = {},
 ) {
   const s = state(doc, opts.cursor);
   return {
@@ -40,6 +50,7 @@ function specs(
       activeLines: activeLines(s, opts.focused ?? true),
       images: opts.images,
       embeds: opts.embeds,
+      files: opts.files,
     }),
   };
 }
@@ -913,5 +924,162 @@ describe("embeds", () => {
     expect(slice("Plan")).toBe(doc);
     expect(slice("^p1")).toBe("- punkt ^p1");
     expect(slice("Saknas")).toBeUndefined();
+  });
+});
+
+const files = (doc: string, all: DecoSpec[]) =>
+  all
+    .filter(
+      (x): x is Extract<DecoSpec, { type: "widget" }> => x.type === "widget" && x.widget === "file",
+    )
+    .map((x) => {
+      const { type: _, from, to, ...rest } = x;
+      return { ...rest, text: doc.slice(from, to) };
+    });
+
+describe("files", () => {
+  const all = { images: true, embeds: true, files: true, focused: false };
+
+  test("a link to a vault file is a chip", () => {
+    const doc = "Se [a.pdf](../Attachments/a.pdf) här.";
+    const { specs: sp } = specs(doc, all);
+    expect(files(doc, sp)).toEqual([
+      {
+        widget: "file",
+        src: "../Attachments/a.pdf",
+        label: "a.pdf",
+        text: "[a.pdf](../Attachments/a.pdf)",
+      },
+    ]);
+    expect(marks(doc, sp, "cm-link")).toEqual([]);
+  });
+
+  test("![[a.pdf]] and ![](a.pdf) are chips; ![[a.png]] stays an image", () => {
+    const doc = "![[a.pdf]]\n\n![Avtal](Attachments/Avtal%20(slutlig).docx)\n\n![[a.png]]";
+    const { specs: sp } = specs(doc, all);
+    expect(files(doc, sp)).toEqual([
+      { widget: "file", src: "a.pdf", wiki: true, label: "", block: true, text: "![[a.pdf]]" },
+      {
+        widget: "file",
+        src: "Attachments/Avtal%20(slutlig).docx",
+        label: "Avtal",
+        block: true,
+        text: "![Avtal](Attachments/Avtal%20(slutlig).docx)",
+      },
+    ]);
+    expect(media(doc, sp)).toEqual([
+      { widget: "image", src: "a.png", wiki: true, alt: "", block: true, text: "![[a.png]]" },
+    ]);
+  });
+
+  test("web links, notes, images and anchors stay links", () => {
+    const doc =
+      "[a](https://x/a.pdf) [Note](Note.md) [N](Note) [p](bild.png) [h](#Mål) [m](mailto:a@b.se)";
+    const { specs: sp } = specs(doc, all);
+    expect(files(doc, sp)).toEqual([]);
+    expect(marks(doc, sp, "cm-link").map((m) => m.text)).toEqual(["a", "Note", "N", "p", "h", "m"]);
+  });
+
+  test("![[Note]] stays an embed and ![[Release 0.1]] is not a file", () => {
+    const doc = "![[Plan]]\n\n![[Release 0.1]]";
+    const { specs: sp } = specs(doc, all);
+    expect(files(doc, sp)).toEqual([]);
+    expect(media(doc, sp).map((m) => m.widget)).toEqual(["embed", "embed"]);
+  });
+
+  test("show their source on the line being edited", () => {
+    const doc = "Se [a.pdf](a.pdf)\n\nslut";
+    const { specs: sp } = specs(doc, { ...all, focused: true, cursor: 3 });
+    expect(files(doc, sp)).toEqual([]);
+    expect(marks(doc, sp, "cm-link").map((m) => m.text)).toEqual(["a.pdf"]);
+  });
+
+  test("are links where the app can't open files", () => {
+    const doc = "[a.pdf](a.pdf) ![[b.zip]]";
+    const { specs: sp } = specs(doc, { images: true, embeds: true, focused: false });
+    expect(files(doc, sp)).toEqual([]);
+    expect(marks(doc, sp, "cm-link").map((m) => m.text)).toEqual(["a.pdf"]);
+  });
+
+  test("Reading mode shows chips too", () => {
+    const doc = "[a.pdf](a.pdf)";
+    const s = state(doc, 0);
+    const sp = previewSpecs(s, { activeLines: new Set(), reading: true, files: true });
+    expect(files(doc, sp).map((f) => f.src)).toEqual(["a.pdf"]);
+  });
+
+  test("isVaultFile knows a file from a note, an image or the web", () => {
+    for (const href of [
+      "a.pdf",
+      "../Attachments/a%20b.docx",
+      "x/data.tar.gz",
+      "Avtal (slutlig).pdf",
+      "a.pdf#page=2",
+    ])
+      expect(isVaultFile(href), href).toBe(true);
+    for (const href of [
+      "Note.md",
+      "Note",
+      "a.png",
+      "A.JPG",
+      "https://x/a.pdf",
+      "//x/a.pdf",
+      "#h",
+      "",
+      "mailto:a@b.se",
+      "v0.1",
+      "a.",
+    ])
+      expect(isVaultFile(href), href).toBe(false);
+  });
+
+  test("fileKind groups extensions for the icon", () => {
+    expect(fileKind("a.PDF")).toBe("pdf");
+    expect(fileKind("a.docx")).toBe("doc");
+    expect(fileKind("a.txt")).toBe("doc");
+    expect(fileKind("a.xlsx")).toBe("sheet");
+    expect(fileKind("a.csv")).toBe("sheet");
+    expect(fileKind("a.zip")).toBe("archive");
+    expect(fileKind("a.tar.gz")).toBe("archive");
+    expect(fileKind("a.mp3")).toBe("audio");
+    expect(fileKind("a.mov")).toBe("video");
+    expect(fileKind("a.bin")).toBe("generic");
+    expect(fileKind("README")).toBe("generic");
+  });
+
+  test("formatSize is short", () => {
+    expect(formatSize(0)).toBe("0 B");
+    expect(formatSize(999)).toBe("999 B");
+    expect(formatSize(1536)).toBe("1.5 KB");
+    expect(formatSize(10 * 1024 * 1024)).toBe("10 MB");
+    expect(formatSize(1.25 * 1024 * 1024 * 1024)).toBe("1.3 GB");
+  });
+});
+
+describe("droppedFiles", () => {
+  const file = (name: string, type = "") => ({ name, type }) as File;
+  const data = (fs: File[], text?: string) =>
+    ({
+      files: fs,
+      types: text === undefined ? ["Files"] : ["Files", "text/plain"],
+      getData: (t: string) => (t === "text/plain" ? (text ?? "") : ""),
+    }) as unknown as DataTransfer;
+
+  test("takes every file that is dropped", () => {
+    const fs = [file("a.pdf", "application/pdf"), file("b.png", "image/png"), file("c.zip")];
+    expect(droppedFiles(data(fs), "drop")).toEqual(fs);
+    expect(droppedFiles(null, "drop")).toEqual([]);
+  });
+
+  test("a paste of files with their names as text takes the files", () => {
+    const fs = [file("a.pdf"), file("b.docx")];
+    expect(droppedFiles(data(fs, "a.pdf\nb.docx"), "paste")).toEqual(fs);
+    expect(droppedFiles(data(fs), "paste")).toEqual(fs);
+  });
+
+  test("a paste with other text is text, unless the files are all images", () => {
+    expect(droppedFiles(data([file("a.pdf")], "Some copied text"), "paste")).toEqual([]);
+    const img = [file("image.png", "image/png")];
+    expect(droppedFiles(data(img, "Some copied text"), "paste")).toEqual(img);
   });
 });

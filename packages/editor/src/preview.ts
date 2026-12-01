@@ -368,6 +368,139 @@ class ImageWidget extends WidgetType {
   }
 }
 
+export type FileKind =
+  | "pdf"
+  | "doc"
+  | "sheet"
+  | "slides"
+  | "archive"
+  | "audio"
+  | "video"
+  | "generic";
+
+const KINDS: [FileKind, RegExp][] = [
+  ["pdf", /\.pdf$/i],
+  ["doc", /\.(?:docx?|odt|rtf|pages|txt|md|markdown|log|epub)$/i],
+  ["sheet", /\.(?:xlsx?|ods|numbers|csv|tsv)$/i],
+  ["slides", /\.(?:pptx?|odp|key)$/i],
+  ["archive", /\.(?:zip|rar|7z|tar|gz|tgz|bz2|xz|zst)$/i],
+  ["audio", /\.(?:mp3|m4a|wav|ogg|oga|flac|aac|opus)$/i],
+  ["video", /\.(?:mp4|m4v|webm|mov|mkv|avi)$/i],
+];
+
+/** The icon group of a file, by its extension. */
+export function fileKind(name: string): FileKind {
+  return KINDS.find(([, re]) => re.test(name))?.[0] ?? "generic";
+}
+
+/** A byte count as people read it: "999 B", "1.5 KB", "10 MB". */
+export function formatSize(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let n = bytes;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  if (i === 0) return `${n} B`;
+  const rounded = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
+  return `${rounded} ${units[i]}`;
+}
+
+/** A vault file found for a chip: its vault path and size in bytes. */
+export type FileInfo = { path: string; size: number };
+
+/** The last part of a path as written, decoded where it can be. */
+const fileName = (src: string) => {
+  const last =
+    src
+      .replace(/[?#].*$/, "")
+      .split("/")
+      .pop() ?? src;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+};
+
+/**
+ * A vault file that is not a note or an image: a chip with a type icon,
+ * its name and size, that opens the file (onOpenFile). A card that
+ * previews the file (PreviewWidget) would sit next to it.
+ */
+class FileWidget extends WidgetType {
+  gone = false;
+  constructor(
+    readonly src: string,
+    readonly wiki: boolean,
+    readonly label: string,
+    readonly block: boolean,
+    readonly epoch: number,
+    readonly handlers: PreviewHandlers,
+  ) {
+    super();
+  }
+  eq(other: FileWidget) {
+    return (
+      other.src === this.src &&
+      other.wiki === this.wiki &&
+      other.label === this.label &&
+      other.block === this.block &&
+      other.epoch === this.epoch
+    );
+  }
+  toDOM() {
+    const name = fileName(this.src);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = this.block ? "cm-file cm-file-block" : "cm-file";
+    chip.dataset.fileSrc = this.src;
+    const icon = document.createElement("span");
+    icon.className = "cm-file-icon";
+    icon.dataset.kind = fileKind(name);
+    icon.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.className = "cm-file-name";
+    label.textContent = this.label && this.label !== name ? this.label : name;
+    label.title = name;
+    const size = document.createElement("span");
+    size.className = "cm-file-size";
+    chip.append(icon, label, size);
+    let path: string | null = null;
+    chip.addEventListener("mousedown", (e) => e.preventDefault());
+    chip.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (path) this.handlers.onOpenFile?.(path);
+    });
+    const info = this.handlers.fileInfo?.(this.src, this.wiki);
+    void info?.then(
+      (found) => {
+        if (this.gone) return;
+        if (!found) {
+          chip.classList.add("cm-file-missing");
+          chip.disabled = true;
+          label.textContent = `File not found: ${name}`;
+          return;
+        }
+        path = found.path;
+        size.textContent = formatSize(found.size);
+        chip.title = `Open ${name}`;
+      },
+      () => {
+        if (!this.gone) size.textContent = "";
+      },
+    );
+    return chip;
+  }
+  destroy() {
+    this.gone = true;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
 /** What an embed shows: the note's body, read with the embedded note's links. */
 export interface EmbeddedNote {
   path: string;
@@ -484,9 +617,21 @@ export function toDecorations(specs: DecoSpec[], ctx: MediaContext = {}): Decora
   const ranges: Range<Decoration>[] = [];
   const epoch = ctx.epoch ?? { files: 0, notes: 0 };
   for (const s of specs) {
-    if (s.type === "widget" && (s.widget === "image" || s.widget === "embed")) {
+    if (
+      s.type === "widget" &&
+      (s.widget === "image" || s.widget === "embed" || s.widget === "file")
+    ) {
       let widget: WidgetType;
-      if (s.widget === "image") {
+      if (s.widget === "file") {
+        widget = new FileWidget(
+          s.src ?? "",
+          !!s.wiki,
+          s.label ?? "",
+          !!s.block,
+          epoch.files,
+          ctx.handlers ?? {},
+        );
+      } else if (s.widget === "image") {
         let url = ctx.handlers?.resolveAsset?.(s.src ?? "", !!s.wiki) ?? null;
         if (url && epoch.files) url += `${url.includes("?") ? "&" : "?"}v=${epoch.files}`;
         widget = new ImageWidget(s.src ?? "", url, s.alt ?? "", s.width, !!s.block);
@@ -576,11 +721,19 @@ export interface PreviewHandlers {
   /** The note ![[target#heading]] embeds, or null. Without it, embeds are links. */
   embedNote?: (target: string, heading?: string) => Promise<EmbeddedNote | null>;
   /**
-   * Saves an image pasted or dropped into the note and resolves to the
-   * markdown that shows it, or null. Without it, pasting a file does
-   * what the browser does.
+   * Saves a file pasted or dropped into the note and resolves to the
+   * markdown that shows or links it, or null. Without it, pasting a file
+   * does what the browser does.
    */
   onAttach?: (file: File) => Promise<string | null>;
+  /**
+   * The vault file a link ([x](src)) or embed (![[src]], wiki) names, with
+   * its size; null when there is none. With onOpenFile, links to the
+   * vault's other files (not notes, not images) show as file chips.
+   */
+  fileInfo?: (src: string, wiki: boolean) => Promise<FileInfo | null>;
+  /** A click on a file chip: open (desktop) or download (web) the file. */
+  onOpenFile?: (path: string) => void;
 }
 
 const refresh = StateEffect.define<{ files: boolean; notes: boolean }>();
@@ -636,8 +789,23 @@ const pending = StateField.define<ReadonlyMap<number, number>>({
 
 let pendingId = 0;
 
-const imageFiles = (data: DataTransfer | null) =>
-  [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+/**
+ * The files a paste or drop brings. A paste that also carries other text
+ * than the files' names (an app that puts both on the clipboard) is text,
+ * unless every file is an image (a screenshot from a browser).
+ */
+export function droppedFiles(data: DataTransfer | null, kind: "paste" | "drop"): File[] {
+  const files = [...(data?.files ?? [])];
+  if (!files.length || kind === "drop") return files;
+  if (files.every((f) => f.type.startsWith("image/"))) return files;
+  const text = data?.types.includes("text/plain") ? data.getData("text/plain") : "";
+  const names = new Set(files.map((f) => f.name));
+  const other = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !names.has(l) && !names.has(l.split(/[\\/]/).pop() ?? l));
+  return other.length ? [] : files;
+}
 
 /** Uploads files and inserts their markdown where they were put, one per line. */
 async function insertFiles(
@@ -666,7 +834,18 @@ async function insertFiles(
   });
 }
 
-/** Pasting or dropping images saves them (onAttach) and links them. */
+/**
+ * Uploads files (onAttach) and inserts their markdown at the cursor, as
+ * "Attach file…" does with picked files.
+ */
+export function attachFiles(view: EditorView, files: File[], handlers: PreviewHandlers) {
+  const attach = handlers.onAttach;
+  if (!attach || !files.length || view.state.readOnly) return;
+  const { from, to } = view.state.selection.main;
+  void insertFiles(view, files, attach, { from, to }, "input.paste");
+}
+
+/** Pasting or dropping files saves them (onAttach) and links them. */
 export function attachments(handlers: PreviewHandlers): Extension {
   const attach = handlers.onAttach;
   if (!attach) return [];
@@ -674,7 +853,7 @@ export function attachments(handlers: PreviewHandlers): Extension {
     pending,
     EditorView.domEventHandlers({
       paste(event, view) {
-        const files = imageFiles(event.clipboardData);
+        const files = droppedFiles(event.clipboardData, "paste");
         if (!files.length || view.state.readOnly) return false;
         event.preventDefault();
         const { from, to } = view.state.selection.main;
@@ -682,7 +861,7 @@ export function attachments(handlers: PreviewHandlers): Extension {
         return true;
       },
       drop(event, view) {
-        const files = imageFiles(event.dataTransfer);
+        const files = droppedFiles(event.dataTransfer, "drop");
         if (!files.length || view.state.readOnly) return false;
         event.preventDefault();
         const pos =
@@ -726,6 +905,7 @@ export function livePreview(
             ranges: view.visibleRanges,
             images: !!handlers.resolveAsset,
             embeds: !!handlers.embedNote,
+            files: !!(handlers.fileInfo && handlers.onOpenFile),
           }),
           { handlers, epoch: view.state.field(epochs) },
         );

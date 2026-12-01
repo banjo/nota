@@ -31,6 +31,29 @@ const CALLOUT_ICONS = {
     "<path d='M12 16h.01'/><path d='M12 8v4'/><path d='M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z'/>",
   ),
 };
+// Lucide's file icons, one per FileKind (preview.ts).
+const FILE_SHEET =
+  "<path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/><path d='M14 2v4a2 2 0 0 0 2 2h4'/>";
+const FILE_ICONS = {
+  generic: icon(FILE_SHEET),
+  pdf: icon(`${FILE_SHEET}<path d='M10 9H8'/><path d='M16 13H8'/><path d='M16 17H8'/>`),
+  doc: icon(`${FILE_SHEET}<path d='M10 9H8'/><path d='M16 13H8'/><path d='M16 17H8'/>`),
+  sheet: icon(
+    `${FILE_SHEET}<path d='M8 13h2'/><path d='M14 13h2'/><path d='M8 17h2'/><path d='M14 17h2'/>`,
+  ),
+  slides: icon(`${FILE_SHEET}<rect width='8' height='6' x='8' y='12' rx='1'/>`),
+  archive: icon(
+    "<path d='M10 12v-1'/><path d='M10 18v-2'/><path d='M10 7V6'/><path d='M14 2v4a2 2 0 0 0 2 2h4'/><path d='M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01'/><circle cx='10' cy='20' r='2'/>",
+  ),
+  audio: icon(`${FILE_SHEET}<circle cx='10' cy='16' r='2'/><path d='M12 16v-5l3 1'/>`),
+  video: icon(`${FILE_SHEET}<path d='m10 11 5 3-5 3v-6Z'/>`),
+};
+const fileIcons = Object.fromEntries(
+  Object.entries(FILE_ICONS).map(([kind, url]) => [
+    `.cm-file-icon[data-kind="${kind}"]`,
+    { maskImage: url, WebkitMaskImage: url },
+  ]),
+);
 const calloutIcons = Object.fromEntries(
   Object.entries(CALLOUT_ICONS).map(([kind, url]) => [
     `.cm-callout-icon[data-callout="${kind}"]`,
@@ -318,6 +341,62 @@ export const notaTheme = EditorView.theme({
   ".cm-embed-head:hover": { textDecoration: "underline" },
   ".cm-embed-body .cm-editor": { backgroundColor: "transparent" },
   ".cm-embed-body .cm-content": { padding: "0" },
+
+  // A vault file (not a note, not an image): a chip that opens it.
+  ".cm-file": {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px",
+    maxWidth: "100%",
+    boxSizing: "border-box",
+    margin: "0 1px",
+    padding: "1px 8px 1px 6px",
+    verticalAlign: "bottom",
+    font: "inherit",
+    fontSize: "0.92em",
+    lineHeight: "1.5",
+    color: v("text", "#2a2c31"),
+    backgroundColor: v("code", "#f1f1ee"),
+    border: `1px solid ${md("table-border", "hairline", "#e7e7e4")}`,
+    borderRadius: "6px",
+    cursor: "pointer",
+    textAlign: "left",
+  },
+  ".cm-file:hover": { borderColor: md("link", "ink", "#1e7363") },
+  ".cm-file:focus-visible": { outline: `2px solid ${v("ink", "#1e7363")}`, outlineOffset: "1px" },
+  ".cm-file-block": { margin: "0.25em 0" },
+  ".cm-file-icon": {
+    flex: "none",
+    width: "16px",
+    height: "16px",
+    backgroundColor: md("link", "ink", "#1e7363"),
+    maskSize: "16px 16px",
+    maskRepeat: "no-repeat",
+    WebkitMaskSize: "16px 16px",
+    WebkitMaskRepeat: "no-repeat",
+  },
+  ...fileIcons,
+  ".cm-file-name": {
+    minWidth: "0",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  ".cm-file-size": {
+    flex: "none",
+    color: v("muted-foreground", "#6b6f78"),
+    fontSize: "0.88em",
+    fontVariantNumeric: "tabular-nums",
+  },
+  ".cm-file-size:empty": { display: "none" },
+  ".cm-file-missing": {
+    cursor: "default",
+    borderStyle: "dashed",
+    backgroundColor: "transparent",
+    color: v("muted-foreground", "#6b6f78"),
+  },
+  ".cm-file-missing:hover": { borderColor: md("table-border", "hairline", "#e7e7e4") },
+  ".cm-file-missing .cm-file-icon": { backgroundColor: v("muted-foreground", "#6b6f78") },
 
   // Tables: rendered while the cursor is elsewhere, source (monospace, so
   // the pipes line up) while it is in them. Wide tables scroll sideways.

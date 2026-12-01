@@ -22,7 +22,13 @@ export type WidgetKind =
   /** An image of the vault: src (wiki: an embed's target), alt, width. */
   | "image"
   /** Another note (or a section of it) embedded read-only: src, heading. */
-  | "embed";
+  | "embed"
+  /**
+   * A vault file that is not a note or an image, linked or embedded: a
+   * chip (src, wiki, label). The card of a previewable file would sit
+   * next to it as "preview".
+   */
+  | "file";
 
 /** GitHub's five alert kinds; Obsidian's callout types map onto them. */
 export type CalloutKind = "note" | "tip" | "important" | "warning" | "caution";
@@ -50,7 +56,7 @@ export type DecoSpec =
       footnote?: string;
       /** An inline footnote's text. */
       note?: string;
-      /** An image's path as written, or an embed's target. */
+      /** An image's or file's path as written, or an embed's target. */
       src?: string;
       /** From ![[…]]: src is found by name, as Obsidian does. */
       wiki?: boolean;
@@ -101,12 +107,38 @@ export interface PreviewOptions {
   images?: boolean;
   /** Show embedded notes (![[Note]]); links otherwise. */
   embeds?: boolean;
+  /**
+   * Show links to and embeds of the vault's other files ([a.pdf](a.pdf),
+   * ![[a.pdf]]) as file chips; links otherwise.
+   */
+  files?: boolean;
 }
 
 /** A destination with a scheme ("https:", "data:") or "//host": not a vault file. */
 const REMOTE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 /** The image types the vault serves (internal/vault.ImageType). */
 const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i;
+/** A file name's extension with at least one letter ("pdf", "mp3", not "1"). */
+const FILE_EXT = /\.([a-z0-9]*[a-z][a-z0-9]*)$/i;
+
+/**
+ * Whether href (as written in a link) names a vault file that is neither
+ * a note nor an image: a relative path with an extension.
+ */
+export function isVaultFile(href: string): boolean {
+  if (!href || href.startsWith("#") || REMOTE.test(href)) return false;
+  let path = href.replace(/[?#].*$/, "");
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Keep it as written.
+  }
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const ext = FILE_EXT.exec(name);
+  if (!ext || ext.index === 0) return false;
+  return ext[1]!.toLowerCase() !== "md" && !IMAGE_FILE.test(name);
+}
+
 /** "300" or "300x200" after "|": a width (Obsidian). */
 const SIZE = /^(\d+)(?:x\d+)?$/;
 
@@ -682,6 +714,13 @@ function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): De
                     ...(size ? { width: Number(size[1]) } : {}),
                   });
                 }
+              } else if (opts.files && isVaultFile(wl.target)) {
+                editing = media(ref.from, ref.to, {
+                  widget: "file",
+                  src: wl.target,
+                  wiki: true,
+                  label: wl.alias ?? "",
+                });
               } else if (opts.embeds) {
                 editing = media(ref.from, ref.to, {
                   widget: "embed",
@@ -865,6 +904,18 @@ function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): De
               href = linkRefs(state).get(key);
             }
             if (href === undefined) return; // [text] without a target: plain text
+            // A vault file: a chip, except while the line is edited.
+            if (opts.files && !inTable && !active(ref.from) && isVaultFile(href)) {
+              specs.push({
+                type: "widget",
+                from: ref.from,
+                to: ref.to,
+                widget: "file",
+                src: href,
+                label: doc.sliceString(openMark.to, textEnd.from),
+              });
+              return false;
+            }
             mark(openMark.to, textEnd.from, "cm-link", { "data-href": href });
             if (!active(ref.from)) {
               hide(openMark.from, openMark.to);
@@ -901,6 +952,19 @@ function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): De
                 hide(open.from, open.to);
                 hide(close.from, ref.to);
               } else mark(close.from, ref.to, "cm-marker");
+              return false;
+            }
+            if (isVaultFile(href)) {
+              if (!opts.files) {
+                mark(open.to, close.from, "cm-link", { "data-href": href });
+                if (!active(ref.from)) {
+                  hide(open.from, open.to);
+                  hide(close.from, ref.to);
+                } else mark(close.from, ref.to, "cm-marker");
+                return false;
+              }
+              if (media(ref.from, ref.to, { widget: "file", src: href, label: alt }))
+                mark(ref.from, ref.to, "cm-image-source");
               return false;
             }
             let width: number | undefined;
