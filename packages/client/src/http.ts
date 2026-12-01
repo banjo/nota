@@ -248,6 +248,15 @@ export function createHttpClient(options: HttpClientOptions): NotesClient {
       if (from) q.set("from", from);
       return `${vaultRoot}/files/${escapePath(path)}?${q}`;
     },
+    openFile: async (path) => {
+      const q = new URLSearchParams({ protocol: PROTOCOL, download: "1" });
+      const a = document.createElement("a");
+      a.href = `${vaultRoot}/files/${escapePath(path)}?${q}`;
+      a.download = path.slice(path.lastIndexOf("/") + 1);
+      a.rel = "noopener";
+      a.click();
+      return { revealed: false };
+    },
     attach: async (name, data) =>
       (
         await request<{ path: string }>("POST", "/attachments", {

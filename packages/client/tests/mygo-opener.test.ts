@@ -114,3 +114,19 @@ describe("the desktop client's opener", () => {
     expect(web.opener).toBeUndefined();
   });
 });
+
+describe("the desktop client's openFile", () => {
+  test("opens through Go and says whether it only revealed the file", async () => {
+    const { b } = bindings();
+    const openFile = vi.fn(async (path: string, reveal: boolean) => ({
+      revealed: reveal || path.endsWith(".command"),
+    }));
+    b.Vault = { openFile } as unknown as MygoBindings["Vault"];
+    const c = createMygoClient(b);
+    expect(await c.openFile!("Attachments/a.pdf")).toEqual({ revealed: false });
+    expect(openFile).toHaveBeenLastCalledWith("Attachments/a.pdf", false);
+    expect(await c.openFile!("Attachments/a.pdf", { reveal: true })).toEqual({ revealed: true });
+    expect(openFile).toHaveBeenLastCalledWith("Attachments/a.pdf", true);
+    expect(await c.openFile!("Attachments/evil.command")).toEqual({ revealed: true });
+  });
+});

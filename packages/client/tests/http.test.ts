@@ -73,6 +73,32 @@ describe("createHttpClient", () => {
     );
   });
 
+  test("downloads a vault file under its own name", async () => {
+    const clicked: { href: string; download: string }[] = [];
+    const a = {
+      href: "",
+      download: "",
+      rel: "",
+      click() {
+        clicked.push({ href: this.href, download: this.download });
+      },
+    };
+    vi.stubGlobal("document", { createElement: (tag: string) => (tag === "a" ? a : undefined) });
+    try {
+      const c = client(mockFetch());
+      expect(await c.openFile!("Attachments/a b.pdf")).toEqual({ revealed: false });
+      expect(clicked).toEqual([
+        {
+          href: `${ROOT}/files/Attachments/a%20b.pdf?protocol=1&download=1`,
+          download: "a b.pdf",
+        },
+      ]);
+      expect(a.rel).toBe("noopener");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("uploads a pasted image as is", async () => {
     const f = mockFetch(json({ path: "Attachments/Pasted image 1.png" }, 201));
     const blob = new Blob(["PNG"], { type: "image/png" });
