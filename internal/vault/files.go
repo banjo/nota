@@ -2,6 +2,7 @@ package vault
 
 import (
 	"errors"
+	"io/fs"
 	"path"
 	"strings"
 )
@@ -44,6 +45,24 @@ func (v *Vault) ReadFile(rel string) ([]byte, error) {
 	}
 	data, err := v.fs.ReadFile(r.disk)
 	return data, wrap(err)
+}
+
+// OpenFile opens any file by vault path for reading, as ReadFile finds it.
+// On a vault on disk the file is an *os.File, so it can seek.
+func (v *Vault) OpenFile(rel string) (fs.File, error) {
+	rel, err := filePath(rel)
+	if err != nil {
+		return nil, err
+	}
+	r, err := v.resolve(rel)
+	if err != nil {
+		return nil, err
+	}
+	if !r.exists {
+		return nil, &PathError{Op: "open", Path: rel, Existing: r.collision, Err: ErrNotFound}
+	}
+	f, err := v.fs.Open(r.disk)
+	return f, wrap(err)
 }
 
 // FileExists reports whether any file exists at exactly rel.

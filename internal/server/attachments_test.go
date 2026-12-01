@@ -98,6 +98,40 @@ func TestWebAPIAttachAnyFile(t *testing.T) {
 	}
 }
 
+func TestWebAPIFilePreview(t *testing.T) {
+	e, _ := authEnv(t, Config{Signup: SignupOpen})
+	b, tok := webUser(t, e, "anton@example.com")
+	for p, c := range map[string]string{
+		"Attachments/clip.mp4":  "0123456789",
+		"Attachments/clip.mp3":  "ID3abc",
+		"Attachments/notes.txt": strings.Repeat("line\n", 100),
+	} {
+		if st, _, perr := e.put(tok, p, 0, c); st != 200 {
+			t.Fatalf("put %s: %d %v", p, st, perr)
+		}
+	}
+	// A blob on disk answers a Range request with its part.
+	res, body := b.raw("GET", api+"/files/Attachments/clip.mp4?protocol=1", "", map[string]string{"Range": "bytes=2-5"})
+	if res.StatusCode != http.StatusPartialContent || body != "2345" || res.Header.Get("Content-Range") != "bytes 2-5/10" ||
+		res.Header.Get("Content-Type") != "video/mp4" || res.Header.Get("Content-Disposition") == "" {
+		t.Fatalf("range: %d %q %v", res.StatusCode, body, res.Header)
+	}
+	// Audio and video keep their media type; the whole file without Range.
+	res, body = b.raw("GET", api+"/files/Attachments/clip.mp3?protocol=1", "", nil)
+	if res.StatusCode != 200 || body != "ID3abc" || res.Header.Get("Content-Type") != "audio/mpeg" || res.Header.Get("Accept-Ranges") != "bytes" {
+		t.Fatalf("audio: %d %q %v", res.StatusCode, body, res.Header)
+	}
+	res, body = b.raw("GET", api+"/files/Attachments/notes.txt?protocol=1", "", map[string]string{"Range": "bytes=0-9"})
+	if res.StatusCode != http.StatusPartialContent || body != "line\nline\n" || res.Header.Get("Content-Type") != "application/octet-stream" {
+		t.Fatalf("text slice: %d %q %v", res.StatusCode, body, res.Header)
+	}
+	// The web app may ask for a Range across origins.
+	res, _ = b.raw("OPTIONS", api+"/files/Attachments/notes.txt", "", map[string]string{"Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "range"})
+	if !strings.Contains(res.Header.Get("Access-Control-Allow-Headers"), "Range") {
+		t.Fatalf("preflight: %v", res.Header)
+	}
+}
+
 func TestContentDisposition(t *testing.T) {
 	for name, want := range map[string]string{
 		"a.pdf":             "attachment; filename*=UTF-8''a.pdf",
