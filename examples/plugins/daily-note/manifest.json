@@ -1,0 +1,20 @@
+{
+  "name": "Daily note",
+  "version": "0.1.0",
+  "author": "Nota",
+  "description": "Today's journal note in Journal/, from a template in Templates/.",
+  "apiVersion": 1,
+  "main": "main.js",
+  "permissions": ["notes:read", "notes:write"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "today",
+        "title": "Daily note",
+        "group": "Notes",
+        "keywords": ["journal", "today", "template"],
+        "icon": "calendar"
+      }
+    ]
+  }
+}

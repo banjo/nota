@@ -27,7 +27,7 @@ export function EnableBody({ plugin: p, changed }: { plugin: PluginInfo; changed
     .filter(Boolean)
     .join(", ");
   return (
-    <div className="flex flex-col gap-3 text-ui">
+    <div className="flex flex-col gap-3 px-5 text-ui">
       {changed ? (
         <p className="flex gap-1.5 rounded-md bg-chip px-2.5 py-2 text-foreground" role="alert">
           <TriangleAlert className="mt-px size-4 shrink-0 text-warning" aria-hidden />
