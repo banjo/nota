@@ -1174,8 +1174,9 @@ type AttachResult struct {
 	Path string `json:"path"`
 }
 
-// apiAttach is POST …/attachments?name=: an image pasted or dropped into
-// a note, saved to the vault's Attachments folder under a free name.
+// apiAttach is POST …/attachments?name=: any file pasted, dropped or
+// attached into a note (not a note itself), saved to the vault's
+// Attachments folder under a free name. Up to cfg.MaxFileSize.
 func (s *Server) apiAttach(w http.ResponseWriter, r *http.Request, p Principal) error {
 	name := r.URL.Query().Get("name")
 	if name == "" {

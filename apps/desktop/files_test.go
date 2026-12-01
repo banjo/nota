@@ -63,6 +63,21 @@ func TestFileScheme(t *testing.T) {
 	if w := scheme(t, s, "POST", "notafile://attach/x.md", "# Note"); w.Code != http.StatusBadRequest {
 		t.Fatalf("a note: %d", w.Code)
 	}
+	// Any other file is attached too; it opens through the OS, so the
+	// webview is never served it.
+	w = scheme(t, s, "POST", "notafile://attach/Kontrakt.pdf", "%PDF")
+	if w.Code != 201 || !strings.Contains(w.Body.String(), `"path":"Attachments/Kontrakt.pdf"`) {
+		t.Fatalf("attach pdf: %d %q", w.Code, w.Body)
+	}
+	if got := read(t, dir, "Attachments/Kontrakt.pdf"); got != "%PDF" {
+		t.Fatalf("saved %q", got)
+	}
+	if c := changed(); !slices.Equal(c, []string{"Attachments/Kontrakt.pdf"}) {
+		t.Fatalf("changed = %v", c)
+	}
+	if w := scheme(t, s, "GET", "notafile://vault/Attachments/Kontrakt.pdf", ""); w.Code != 404 {
+		t.Fatalf("served a pdf: %d", w.Code)
+	}
 
 	// An image changed by another program (or sync) reloads in notes.
 	s.applyFileEvents([]mygo.FileEvent{{Op: mygo.FileWrite, Path: "Projekt/skiss.png"}, {Op: mygo.FileWrite, Path: "Projekt/page.html"}})

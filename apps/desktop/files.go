@@ -12,18 +12,23 @@ import (
 	"github.com/banjo/nota/internal/vault"
 )
 
-// fileScheme serves the vault's images to the window and takes pasted
-// ones, streamed by Go rather than sent through the bindings:
+// fileScheme serves the vault's images to the window and takes pasted,
+// dropped and attached files of any type, streamed by Go rather than sent
+// through the bindings:
 //
 //	GET  notafile://vault/<path>              the image at a vault path
 //	GET  notafile://vault/<name>?from=<note>  an embed's target (![[name]])
 //	POST notafile://attach/<name>             saves the body to Attachments/
 //
+// Other files are never served to the webview: they open through the OS
+// (OpenFile).
+//
 // WebView2 (Windows) loads them from http://vault.notafile.localhost/ and
 // http://attach.notafile.localhost/ (packages/client's mygo.ts).
 const fileScheme = "notafile"
 
-// maxAttachment caps a pasted or dropped file, as the server does.
+// maxAttachment caps a pasted, dropped or attached file, as the server
+// does.
 const maxAttachment = 100 << 20
 
 // files is the http.Handler of fileScheme.
