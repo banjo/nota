@@ -129,6 +129,25 @@ describe("noteHandlers", () => {
     expect(toast.error).toHaveBeenCalledWith("Couldn't save a.png", { description: "too large" });
   });
 
+  test("read files for preview cards where the client can", async () => {
+    const readFile = vi.fn(async () => new ArrayBuffer(3));
+    const openFile = vi.fn(async () => ({ revealed: false }));
+    const h = noteHandlers(fakeClient({ readFile, openFile }), new QueryClient(), "Plan.md");
+    expect(h.fileUrl!("Attachments/clip.mp4")).toBe("notafile://vault/Attachments/clip.mp4");
+    await h.readFile!("Attachments/a.txt", 262144);
+    expect(readFile).toHaveBeenLastCalledWith("Attachments/a.txt", { limit: 262144 });
+    await h.readFile!("Attachments/a.pdf");
+    expect(readFile).toHaveBeenLastCalledWith("Attachments/a.pdf", undefined);
+    expect(h.openLabel).toBe("Open");
+    const web = noteHandlers(
+      fakeClient({ kind: "web", readFile, openFile } as Partial<NotesClient>),
+      new QueryClient(),
+      "Plan.md",
+    );
+    expect(web.openLabel).toBe("Download");
+    expect(noteHandlers(fakeClient(), new QueryClient(), "Plan.md").readFile).toBeUndefined();
+  });
+
   test("embed a note without its title, a section with it, one level deep", async () => {
     const h = noteHandlers(fakeClient(), new QueryClient(), "Projekt/Plan.md");
     const whole = await h.embedNote!("Mål");
@@ -170,11 +189,15 @@ describe("file attachments", () => {
     });
   });
 
-  test("a file goes in as a link, an image as an image", async () => {
+  test("a file goes in as a link, an image or a file that previews as an embed", async () => {
     const attach = vi.fn(async (name: string) => `Attachments/${name}`);
     const h = noteHandlers(fakeClient({ attach }), new QueryClient(), "Projekt/Plan.md");
     const pdf = new File(["%PDF"], "Kontrakt.pdf", { type: "application/pdf" });
-    expect(await h.onAttach!(pdf)).toBe("[Kontrakt.pdf](../Attachments/Kontrakt.pdf)");
+    expect(await h.onAttach!(pdf)).toBe("![](../Attachments/Kontrakt.pdf)");
+    const csv = new File(["a,b"], "data.csv", { type: "text/csv" });
+    expect(await h.onAttach!(csv)).toBe("![](../Attachments/data.csv)");
+    const docx = new File(["PK"], "Brev.docx");
+    expect(await h.onAttach!(docx)).toBe("[Brev.docx](../Attachments/Brev.docx)");
     const odd = new File(["x"], "a [1] (b).docx");
     expect(await h.onAttach!(odd)).toBe(
       "[a \\[1\\] (b).docx](../Attachments/a%20%5B1%5D%20%28b%29.docx)",
@@ -192,9 +215,9 @@ describe("file attachments", () => {
     expect(toast.error).toHaveBeenLastCalledWith("film.mov is larger than 100 MB", {
       description: "Files up to 100 MB can be attached.",
     });
-    const large = { name: "scan.pdf", type: "application/pdf", size: 12 * 1024 * 1024 } as File;
-    expect(await h.onAttach!(large)).toBe("[scan.pdf](Attachments/scan.pdf)");
-    expect(toast.warning).toHaveBeenLastCalledWith("scan.pdf is 12 MB", {
+    const large = { name: "scan.zip", type: "application/zip", size: 12 * 1024 * 1024 } as File;
+    expect(await h.onAttach!(large)).toBe("[scan.zip](Attachments/scan.zip)");
+    expect(toast.warning).toHaveBeenLastCalledWith("scan.zip is 12 MB", {
       description: "Large files take long to sync to your other devices.",
     });
   });

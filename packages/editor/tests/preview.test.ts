@@ -22,6 +22,7 @@ import {
   fileKind,
   formatSize,
   isVaultFile,
+  toggleEmbedAt,
 } from "../src/index.ts";
 
 /** A parsed state with the cursor at `cursor` (default: end of doc). */
@@ -42,6 +43,7 @@ function specs(
     images?: boolean;
     embeds?: boolean;
     files?: boolean;
+    previews?: boolean;
   } = {},
 ) {
   const s = state(doc, opts.cursor);
@@ -52,6 +54,7 @@ function specs(
       images: opts.images,
       embeds: opts.embeds,
       files: opts.files,
+      previews: opts.previews,
     }),
   };
 }
@@ -1094,5 +1097,61 @@ describe("ownLine", () => {
   test("adds nothing on an empty line or at the edges of an empty doc", () => {
     expect(ownLine("", 0, "x")).toBe("x");
     expect(ownLine("a\n\nb", 2, "x")).toBe("x");
+  });
+});
+
+const cards = (doc: string, all: DecoSpec[]) =>
+  all
+    .filter(
+      (x): x is Extract<DecoSpec, { type: "widget" }> =>
+        x.type === "widget" && (x.widget === "file" || x.widget === "preview"),
+    )
+    .map((x) => `${x.widget}:${doc.slice(x.from, x.to)}`);
+
+describe("previews", () => {
+  const all = { images: true, embeds: true, files: true, previews: true, focused: false };
+
+  test("an embed of a file that previews is a card; a link stays a chip", () => {
+    const doc =
+      "![](Attachments/a.pdf)\n\n[a](Attachments/a.pdf)\n\n![[data.csv]]\n\n![](b.docx)\n\n![[clip.mp4]]";
+    expect(cards(doc, specs(doc, all).specs)).toEqual([
+      "preview:![](Attachments/a.pdf)",
+      "file:[a](Attachments/a.pdf)",
+      "preview:![[data.csv]]",
+      "file:![](b.docx)",
+      "preview:![[clip.mp4]]",
+    ]);
+  });
+
+  test("are chips where the app can't preview", () => {
+    const doc = "![](a.pdf)";
+    const { previews: _, ...noPreviews } = all;
+    expect(cards(doc, specs(doc, noPreviews).specs)).toEqual(["file:![](a.pdf)"]);
+  });
+
+  test("[[a.pdf]] is a chip, [[Plan]] and [[v1.final]] stay wikilinks", () => {
+    const doc = "[[a.pdf]] [[Plan]] [[v1.final]]";
+    const { specs: sp } = specs(doc, all);
+    expect(cards(doc, sp)).toEqual(["file:[[a.pdf]]"]);
+    expect(marks(doc, sp, "cm-wikilink").map((m) => m.text)).toEqual(["Plan", "v1.final"]);
+  });
+
+  test("toggleEmbedAt flips the one ! in a single change", () => {
+    const flip = (doc: string, pos: number) => {
+      const s = state(doc, pos);
+      const change = toggleEmbedAt(s, pos);
+      return change ? s.update({ changes: change }).state.doc.toString() : null;
+    };
+    expect(flip("See\n![](Attachments/a.pdf)\nend", 6)).toBe("See\n[](Attachments/a.pdf)\nend");
+    expect(flip("See\n[a.pdf](Attachments/a.pdf)\nend", 4)).toBe(
+      "See\n![a.pdf](Attachments/a.pdf)\nend",
+    );
+    expect(flip("![[a.pdf|x]]", 12)).toBe("[[a.pdf|x]]");
+    expect(flip("[[clip.mp3]]", 0)).toBe("![[clip.mp3]]");
+    // Files that don't preview, notes and the web: nothing to toggle.
+    expect(flip("[a](b.docx)", 1)).toBeNull();
+    expect(flip("[a](Note.md)", 1)).toBeNull();
+    expect(flip("[a](https://x/a.pdf)", 1)).toBeNull();
+    expect(flip("plain text", 3)).toBeNull();
   });
 });

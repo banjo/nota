@@ -1,5 +1,5 @@
 import type { AttachmentList, NotesClient } from "@nota/client";
-import type { FileInfo, PreviewHandlers } from "@nota/editor";
+import { type FileInfo, type PreviewHandlers, previewKind } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import type { QueryClient } from "@tanstack/react-query";
 import { fail, openLink, openVaultFile, openWikilink, openWikilinkInTab } from "./actions.ts";
@@ -104,7 +104,13 @@ export function noteHandlers(
         };
       },
     }),
+    ...(client.readFile &&
+      fileUrl && {
+        readFile: (p, limit) => client.readFile!(p, limit === undefined ? undefined : { limit }),
+        fileUrl: (p) => fileUrl(p),
+      }),
     ...(client.openFile && {
+      openLabel: client.kind === "web" ? "Download" : "Open",
       onOpenFile: (p) => void openVaultFile(client, p),
       fileInfo: async (src, wiki) => {
         // fetchQuery, not ensureQueryData: a file just attached made the
@@ -138,7 +144,9 @@ export function noteHandlers(
             void qc.invalidateQueries({ queryKey: keys.tree });
             void qc.invalidateQueries({ queryKey: keys.attachments });
             const href = relativeHref(path, saved);
-            if (isImage(saved)) return `![](${href})`;
+            // Images and files that preview (a PDF, a CSV, a video) go in
+            // as an embed, which shows them; other files as a link (a chip).
+            if (isImage(saved) || previewKind(saved)) return `![](${href})`;
             return `[${linkText(saved.split("/").pop() ?? name)}](${href})`;
           } catch (e) {
             fail(`Couldn't save ${name}`, e);

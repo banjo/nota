@@ -1,3 +1,4 @@
+import { isolateHistory } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
 import {
   EditorState,
@@ -26,8 +27,10 @@ import {
   type TableCell,
   type TableSpec,
   tableSpecs,
+  toggleEmbedAt,
   toggleTaskAt,
 } from "./decorations.ts";
+import { type PreviewKind, previewKind } from "./previewKind.ts";
 
 const STATUS_LABELS: Record<string, string> = {
   "/": "In progress",
@@ -424,10 +427,83 @@ const fileName = (src: string) => {
   }
 };
 
+/** A small icon button on a chip or card ("Show as link", "Open"). */
+function actionButton(label: string, action: string, run: () => void): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "cm-file-action";
+  b.dataset.action = action;
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.addEventListener("mousedown", (e) => e.preventDefault());
+  b.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    run();
+  });
+  return b;
+}
+
+/**
+ * Turns the file link or embed at pos (default: the cursor) into the
+ * other, card <-> chip (toggleEmbedAt), as one undoable step of its own.
+ * False when there is none, or the note is read-only.
+ */
+export function toggleFileEmbed(view: EditorView, pos = view.state.selection.main.head): boolean {
+  if (view.state.readOnly) return false;
+  const change = toggleEmbedAt(view.state, pos);
+  if (!change) return false;
+  view.dispatch({
+    changes: change,
+    userEvent: "input.embed",
+    annotations: isolateHistory.of("full"),
+  });
+  return true;
+}
+
+const toggleEmbed = (view: EditorView, dom: HTMLElement) =>
+  void toggleFileEmbed(view, view.posAtDOM(dom));
+
+/** A chip's parts: the button, and filling it in once the file is found. */
+function fileChip(name: string, text: string, block: boolean, handlers: PreviewHandlers) {
+  const chip = document.createElement("button");
+  chip.type = "button";
+  chip.className = block ? "cm-file cm-file-block" : "cm-file";
+  const icon = document.createElement("span");
+  icon.className = "cm-file-icon";
+  icon.dataset.kind = fileKind(name);
+  icon.setAttribute("aria-hidden", "true");
+  const label = document.createElement("span");
+  label.className = "cm-file-name";
+  label.textContent = text && text !== name ? text : name;
+  label.title = name;
+  const size = document.createElement("span");
+  size.className = "cm-file-size";
+  chip.append(icon, label, size);
+  let path: string | null = null;
+  chip.addEventListener("mousedown", (e) => e.preventDefault());
+  chip.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (path) handlers.onOpenFile?.(path);
+  });
+  const found = (info: FileInfo | null) => {
+    if (!info) {
+      chip.classList.add("cm-file-missing");
+      chip.disabled = true;
+      label.textContent = `File not found: ${name}`;
+      return;
+    }
+    path = info.path;
+    if (info.size !== undefined) size.textContent = formatSize(info.size);
+    chip.title = `Open ${name}`;
+  };
+  return { chip, size, found };
+}
+
 /**
  * A vault file that is not a note or an image: a chip with a type icon,
- * its name and size, that opens the file (onOpenFile). A card that
- * previews the file (PreviewWidget) would sit next to it.
+ * its name and size, that opens the file (onOpenFile). A link to a file
+ * that previews has a button that makes it an embed (a card).
  */
 class FileWidget extends WidgetType {
   gone = false;
@@ -438,6 +514,7 @@ class FileWidget extends WidgetType {
     readonly block: boolean,
     readonly epoch: number,
     readonly handlers: PreviewHandlers,
+    readonly previews: boolean,
   ) {
     super();
   }
@@ -447,54 +524,199 @@ class FileWidget extends WidgetType {
       other.wiki === this.wiki &&
       other.label === this.label &&
       other.block === this.block &&
-      other.epoch === this.epoch
+      other.epoch === this.epoch &&
+      other.previews === this.previews
     );
   }
-  toDOM() {
+  toDOM(view: EditorView) {
     const name = fileName(this.src);
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = this.block ? "cm-file cm-file-block" : "cm-file";
+    const { chip, size, found } = fileChip(name, this.label, this.block, this.handlers);
     chip.dataset.fileSrc = this.src;
-    const icon = document.createElement("span");
-    icon.className = "cm-file-icon";
-    icon.dataset.kind = fileKind(name);
-    icon.setAttribute("aria-hidden", "true");
-    const label = document.createElement("span");
-    label.className = "cm-file-name";
-    label.textContent = this.label && this.label !== name ? this.label : name;
-    label.title = name;
-    const size = document.createElement("span");
-    size.className = "cm-file-size";
-    chip.append(icon, label, size);
-    let path: string | null = null;
-    chip.addEventListener("mousedown", (e) => e.preventDefault());
-    chip.addEventListener("click", (e) => {
-      e.preventDefault();
-      if (path) this.handlers.onOpenFile?.(path);
-    });
+    let dom: HTMLElement = chip;
+    if (this.previews && previewKind(name) && !view.state.readOnly) {
+      dom = document.createElement("span");
+      dom.className = this.block ? "cm-file-wrap cm-file-block" : "cm-file-wrap";
+      chip.classList.remove("cm-file-block");
+      const wrap = dom;
+      dom.append(
+        chip,
+        actionButton("Show preview", "preview", () => toggleEmbed(view, wrap)),
+      );
+    }
     const info = this.handlers.fileInfo?.(this.src, this.wiki);
     void info?.then(
-      (found) => {
-        if (this.gone) return;
-        if (!found) {
-          chip.classList.add("cm-file-missing");
-          chip.disabled = true;
-          label.textContent = `File not found: ${name}`;
-          return;
-        }
-        path = found.path;
-        if (found.size !== undefined) size.textContent = formatSize(found.size);
-        chip.title = `Open ${name}`;
+      (f) => {
+        if (!this.gone) found(f);
       },
       () => {
         if (!this.gone) size.textContent = "";
       },
     );
-    return chip;
+    return dom;
   }
   destroy() {
     this.gone = true;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+/** What a preview body gets to draw into, from previews/*.ts. */
+export interface PreviewContext {
+  /** The card's body, sized before anything loads. */
+  body: HTMLElement;
+  /** The file's vault path. */
+  path: string;
+  /** The URL <audio>/<video> load the file from. */
+  url?: string;
+  /** Reads the file, or its first `limit` bytes. */
+  read: (limit?: number) => Promise<ArrayBuffer>;
+  /** Short facts for the header: "3 pages", "214 lines". */
+  meta: (text: string) => void;
+  /** Whether the card is gone (scrolled away and destroyed). */
+  gone: () => boolean;
+}
+
+/** A body renderer: draws the preview, rejects when it can't; may return a cleanup. */
+export type PreviewRender = (ctx: PreviewContext) => Promise<(() => void) | void>;
+
+// Each kind's body loads on the first card of that kind, in its own chunk.
+const RENDERERS: Partial<Record<PreviewKind, () => Promise<PreviewRender>>> = {};
+
+/**
+ * An embedded file that previews: a card with a header (icon, name, size,
+ * Open/Download, "Show as link") and a body by kind. The body has its
+ * size before it loads, and loads once the card comes near the viewport.
+ * A file that can't be read or parsed falls back to its chip.
+ */
+class PreviewWidget extends WidgetType {
+  gone = false;
+  cleanup: (() => void) | void = undefined;
+  observer: IntersectionObserver | null = null;
+  constructor(
+    readonly src: string,
+    readonly wiki: boolean,
+    readonly label: string,
+    readonly kind: PreviewKind,
+    readonly epoch: number,
+    readonly handlers: PreviewHandlers,
+  ) {
+    super();
+  }
+  eq(other: PreviewWidget) {
+    return (
+      other.src === this.src &&
+      other.wiki === this.wiki &&
+      other.label === this.label &&
+      other.epoch === this.epoch
+    );
+  }
+  toDOM(view: EditorView) {
+    const name = fileName(this.src);
+    const card = document.createElement("span");
+    card.className = "cm-preview";
+    card.dataset.kind = this.kind;
+    card.dataset.fileSrc = this.src;
+    const head = document.createElement("span");
+    head.className = "cm-preview-head";
+    const icon = document.createElement("span");
+    icon.className = "cm-file-icon";
+    icon.dataset.kind = fileKind(name);
+    icon.setAttribute("aria-hidden", "true");
+    const title = document.createElement("span");
+    title.className = "cm-preview-name";
+    title.textContent = this.label && this.label !== name ? this.label : name;
+    title.title = name;
+    const meta = document.createElement("span");
+    meta.className = "cm-preview-meta";
+    const actions = document.createElement("span");
+    actions.className = "cm-preview-actions";
+    let path: string | null = null;
+    const openLabel = this.handlers.openLabel ?? "Open";
+    const open = actionButton(openLabel, openLabel === "Download" ? "download" : "open", () => {
+      if (path) this.handlers.onOpenFile?.(path);
+    });
+    open.disabled = true;
+    actions.append(open);
+    if (!view.state.readOnly)
+      actions.append(actionButton("Show as link", "link", () => toggleEmbed(view, card)));
+    head.append(icon, title, meta, actions);
+    const body = document.createElement("span");
+    body.className = "cm-preview-body cm-preview-loading";
+    card.append(head, body);
+
+    const facts: string[] = [];
+    const setMeta = (i: number, text: string) => {
+      facts[i] = text;
+      meta.textContent = facts.filter(Boolean).join(" · ");
+    };
+    const fail = (info: FileInfo | null, note?: string) => {
+      if (this.gone) return;
+      const { chip, found } = fileChip(name, this.label, true, this.handlers);
+      found(info);
+      card.className = "cm-preview-failed";
+      const parts: HTMLElement[] = [chip];
+      if (note) {
+        const why = document.createElement("span");
+        why.className = "cm-preview-note";
+        why.textContent = note;
+        parts.push(why);
+      }
+      card.replaceChildren(...parts);
+    };
+    const load = async () => {
+      let info: FileInfo | null = null;
+      try {
+        info = (await this.handlers.fileInfo?.(this.src, this.wiki)) ?? null;
+      } catch {
+        info = null;
+      }
+      if (this.gone) return;
+      if (!info) return fail(null);
+      path = info.path;
+      open.disabled = false;
+      if (info.size !== undefined) setMeta(0, formatSize(info.size));
+      const read = this.handlers.readFile;
+      try {
+        const loader = RENDERERS[this.kind];
+        if (!loader) throw new Error(`no preview for ${this.kind}`);
+        const render = await loader();
+        if (this.gone) return;
+        this.cleanup = await render({
+          body,
+          path: info.path,
+          url: this.handlers.fileUrl?.(info.path),
+          read: (limit) => (read ? read(info.path, limit) : Promise.reject(new Error("no reader"))),
+          meta: (text) => setMeta(1, text),
+          gone: () => this.gone,
+        });
+        body.classList.remove("cm-preview-loading");
+      } catch {
+        fail(info, "Couldn't preview");
+      }
+    };
+    // Nothing loads until the card is near the viewport.
+    if (typeof IntersectionObserver === "undefined") void load();
+    else {
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          this.observer?.disconnect();
+          this.observer = null;
+          void load();
+        },
+        { rootMargin: "200px 0px" },
+      );
+      this.observer.observe(card);
+    }
+    return card;
+  }
+  destroy() {
+    this.gone = true;
+    this.observer?.disconnect();
+    this.observer = null;
+    this.cleanup?.();
   }
   ignoreEvent() {
     return true;
@@ -610,6 +832,8 @@ export interface MediaContext {
   handlers?: PreviewHandlers;
   /** Bumped when the vault's files (images) or other notes (embeds) change. */
   epoch?: { files: number; notes: number };
+  /** Files preview (canPreview): a link chip of one offers "Show preview". */
+  previews?: boolean;
 }
 
 /** Turns specs into a sorted decoration set. */
@@ -619,10 +843,23 @@ export function toDecorations(specs: DecoSpec[], ctx: MediaContext = {}): Decora
   for (const s of specs) {
     if (
       s.type === "widget" &&
-      (s.widget === "image" || s.widget === "embed" || s.widget === "file")
+      (s.widget === "image" ||
+        s.widget === "embed" ||
+        s.widget === "file" ||
+        s.widget === "preview")
     ) {
       let widget: WidgetType;
-      if (s.widget === "file") {
+      const kind = s.widget === "preview" ? previewKind(s.src ?? "") : undefined;
+      if (kind) {
+        widget = new PreviewWidget(
+          s.src ?? "",
+          !!s.wiki,
+          s.label ?? "",
+          kind,
+          epoch.files,
+          ctx.handlers ?? {},
+        );
+      } else if (s.widget === "file" || s.widget === "preview") {
         widget = new FileWidget(
           s.src ?? "",
           !!s.wiki,
@@ -630,6 +867,7 @@ export function toDecorations(specs: DecoSpec[], ctx: MediaContext = {}): Decora
           !!s.block,
           epoch.files,
           ctx.handlers ?? {},
+          !!ctx.previews,
         );
       } else if (s.widget === "image") {
         let url = ctx.handlers?.resolveAsset?.(s.src ?? "", !!s.wiki) ?? null;
@@ -734,7 +972,20 @@ export interface PreviewHandlers {
   fileInfo?: (src: string, wiki: boolean) => Promise<FileInfo | null>;
   /** A click on a file chip: open (desktop) or download (web) the file. */
   onOpenFile?: (path: string) => void;
+  /** What onOpenFile does, for the card's button: "Open" (default) or "Download". */
+  openLabel?: string;
+  /**
+   * Reads a vault file (its first `limit` bytes) for a preview card. With
+   * fileUrl, embeds of files that preview (previewKind) show as cards.
+   */
+  readFile?: (path: string, limit?: number) => Promise<ArrayBuffer>;
+  /** The URL <audio> and <video> in a preview card load a vault file from. */
+  fileUrl?: (path: string) => string;
 }
+
+/** Whether embedded files show as preview cards with these handlers. */
+const canPreview = (h: PreviewHandlers) =>
+  !!(h.fileInfo && h.onOpenFile && h.readFile && h.fileUrl);
 
 const refresh = StateEffect.define<{ files: boolean; notes: boolean }>();
 
@@ -931,8 +1182,9 @@ export function livePreview(
             images: !!handlers.resolveAsset,
             embeds: !!handlers.embedNote,
             files: !!(handlers.fileInfo && handlers.onOpenFile),
+            previews: canPreview(handlers),
           }),
-          { handlers, epoch: view.state.field(epochs) },
+          { handlers, epoch: view.state.field(epochs), previews: canPreview(handlers) },
         );
       }
     },

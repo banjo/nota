@@ -1,4 +1,4 @@
-import { attachFiles, type EditorView, type PreviewHandlers } from "@nota/editor";
+import { attachFiles, type EditorView, type PreviewHandlers, toggleFileEmbed } from "@nota/editor";
 import { fileLinkAt } from "./notes.ts";
 
 // "Attach file…" and "Show attachment in folder" from outside the editor
@@ -7,6 +7,7 @@ import { fileLinkAt } from "./notes.ts";
 
 const ATTACH_EVENT = "nota:attach";
 const CURSOR_FILE_EVENT = "nota:cursor-file";
+const TOGGLE_EMBED_EVENT = "nota:toggle-embed";
 
 type CursorFileDetail = { reply?: (file: { src: string; wiki: boolean } | null) => void };
 
@@ -43,6 +44,16 @@ export function pickFiles(onPick: (files: File[]) => void): void {
   input.click();
 }
 
+/**
+ * Turns the file link or embed under the cursor of the note on screen
+ * into the other (a preview card <-> a chip). False when there is none.
+ */
+export function requestToggleEmbed(): boolean {
+  const e = new CustomEvent(TOGGLE_EMBED_EVENT, { cancelable: true });
+  document.dispatchEvent(e);
+  return e.defaultPrevented;
+}
+
 /** The file link or embed under the cursor of the note on screen, if any. */
 export function cursorFile(): { src: string; wiki: boolean } | null {
   let out: { src: string; wiki: boolean } | null = null;
@@ -65,10 +76,15 @@ export function listenAttach(view: EditorView, handlers: PreviewHandlers): () =>
     const line = view.state.doc.lineAt(head);
     (e as CustomEvent<CursorFileDetail>).detail.reply?.(fileLinkAt(line.text, head - line.from));
   };
+  const onToggle = (e: Event) => {
+    if (toggleFileEmbed(view)) e.preventDefault();
+  };
   document.addEventListener(ATTACH_EVENT, onAttach);
   document.addEventListener(CURSOR_FILE_EVENT, onCursor);
+  document.addEventListener(TOGGLE_EMBED_EVENT, onToggle);
   return () => {
     document.removeEventListener(ATTACH_EVENT, onAttach);
     document.removeEventListener(CURSOR_FILE_EVENT, onCursor);
+    document.removeEventListener(TOGGLE_EMBED_EVENT, onToggle);
   };
 }

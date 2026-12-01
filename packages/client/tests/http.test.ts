@@ -73,6 +73,23 @@ describe("createHttpClient", () => {
     );
   });
 
+  test("reads the first bytes of a vault file for a preview", async () => {
+    const f = mockFetch(
+      new Response("0123456789", { status: 200 }),
+      new Response("abc", { status: 206 }),
+    );
+    const c = client(f);
+    // A server that ignores the Range: reading stops at the limit anyway.
+    const head = await c.readFile!("Attachments/a b.txt", { limit: 4 });
+    expect(new TextDecoder().decode(head)).toBe("0123");
+    const r = f.call(0);
+    expect(r.url.pathname).toBe("/v1/api/vaults/Anteckningar/files/Attachments/a%20b.txt");
+    expect(r.headers.get("Range")).toBe("bytes=0-3");
+    expect(r.credentials).toBe("include");
+    expect(new TextDecoder().decode(await c.readFile!("clip.pdf"))).toBe("abc");
+    expect(f.call(1).headers.get("Range")).toBeNull();
+  });
+
   test("downloads a vault file under its own name", async () => {
     const clicked: { href: string; download: string }[] = [];
     const a = {

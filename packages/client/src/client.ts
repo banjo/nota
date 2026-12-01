@@ -140,6 +140,11 @@ export interface NotesClient {
    * `revealed` says so). Web: downloads it under its own name.
    */
   openFile?(path: string, opts?: OpenFileOptions): Promise<OpenFileResult>;
+  /**
+   * A vault file's bytes for a preview card, or its first `limit` bytes
+   * (a Range request on the web, ?limit= on the desktop).
+   */
+  readFile?(path: string, opts?: { limit?: number }): Promise<ArrayBuffer>;
   /** The files in the attachments folder, with the notes that use each one. */
   attachments?(): Promise<AttachmentList>;
   /**

@@ -40,6 +40,7 @@ export {
   isVaultFile,
   previewSpecs,
   tableSpecs,
+  toggleEmbedAt,
   toggleTaskAt,
   type CalloutKind,
   type DecoSpec,
@@ -67,11 +68,14 @@ export {
   refreshMedia,
   revealAnchor,
   toDecorations,
+  toggleFileEmbed,
   type EmbeddedNote,
   type FileInfo,
   type FileKind,
   type MediaContext,
+  type PreviewContext,
   type PreviewHandlers,
+  type PreviewRender,
   wikilinkNewTab,
 } from "./preview.ts";
 export { previewKind, type PreviewKind } from "./previewKind.ts";

@@ -1,4 +1,5 @@
 import { NotaError, type NotesClient } from "./client.ts";
+import { readCapped } from "./readFile.ts";
 import { zip, type ZipEntry } from "./zip.ts";
 import type {
   IconLook,
@@ -256,6 +257,14 @@ export function createHttpClient(options: HttpClientOptions): NotesClient {
       a.rel = "noopener";
       a.click();
       return { revealed: false };
+    },
+    readFile: async (path, opts) => {
+      const limit = opts?.limit;
+      const res = await request<Response>("GET", `/files/${escapePath(path)}`, {
+        headers: limit ? { Range: `bytes=0-${limit - 1}`, Accept: "*/*" } : { Accept: "*/*" },
+        response: true,
+      });
+      return readCapped(res, limit);
     },
     attach: async (name, data) =>
       (

@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { previewKind } from "./previewKind.ts";
 import { parseWikilink } from "./syntax.ts";
 
 // Live preview: markdown stays plain text in the document, and
@@ -25,10 +26,14 @@ export type WidgetKind =
   | "embed"
   /**
    * A vault file that is not a note or an image, linked or embedded: a
-   * chip (src, wiki, label). The card of a previewable file would sit
-   * next to it as "preview".
+   * chip (src, wiki, label).
    */
-  | "file";
+  | "file"
+  /**
+   * An embedded file that previews inline (previewKind): a card with the
+   * file's PDF pages, text, table or player (src, wiki, label).
+   */
+  | "preview";
 
 /** GitHub's five alert kinds; Obsidian's callout types map onto them. */
 export type CalloutKind = "note" | "tip" | "important" | "warning" | "caution";
@@ -112,6 +117,8 @@ export interface PreviewOptions {
    * ![[a.pdf]]) as file chips; links otherwise.
    */
   files?: boolean;
+  /** Show embeds of previewable files (![](a.pdf)) as preview cards; chips otherwise. */
+  previews?: boolean;
 }
 
 /** A destination with a scheme ("https:", "data:") or "//host": not a vault file. */
@@ -716,7 +723,7 @@ function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): De
                 }
               } else if (opts.files && isVaultFile(wl.target)) {
                 editing = media(ref.from, ref.to, {
-                  widget: "file",
+                  widget: opts.previews && previewKind(wl.target) ? "preview" : "file",
                   src: wl.target,
                   wiki: true,
                   label: wl.alias ?? "",
@@ -729,6 +736,27 @@ function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): De
                 });
               }
               if (editing === false) return false;
+            }
+            // [[a.pdf]]: a link to a file that previews (as "Show as link"
+            // leaves an embed) is a chip, except while the line is edited.
+            if (
+              !wl.embed &&
+              opts.files &&
+              !inTable &&
+              !active(ref.from) &&
+              previewKind(wl.target) &&
+              isVaultFile(wl.target)
+            ) {
+              specs.push({
+                type: "widget",
+                from: ref.from,
+                to: ref.to,
+                widget: "file",
+                src: wl.target,
+                wiki: true,
+                label: wl.alias ?? "",
+              });
+              return false;
             }
             const bar = innerText.indexOf("|");
             const shown = !active(ref.from) && bar >= 0 ? open.to + bar + 1 : open.to;
@@ -963,7 +991,8 @@ function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): De
                 } else mark(close.from, ref.to, "cm-marker");
                 return false;
               }
-              if (media(ref.from, ref.to, { widget: "file", src: href, label: alt }))
+              const widget = opts.previews && previewKind(href) ? "preview" : "file";
+              if (media(ref.from, ref.to, { widget, src: href, label: alt }))
                 mark(ref.from, ref.to, "cm-image-source");
               return false;
             }
@@ -1162,4 +1191,36 @@ export function toggleTaskAt(
   const { from, to } = found;
   const checked = /x/i.test(state.doc.sliceString(from, to));
   return { from: from + 1, to: from + 2, insert: checked ? " " : "x" };
+}
+
+/**
+ * The change that turns the file link or embed at pos into the other:
+ * ![](a.pdf) <-> [](a.pdf), ![[a.pdf]] <-> [[a.pdf]]. Only for files that
+ * preview (a card <-> a chip); null when there is none at pos.
+ */
+export function toggleEmbedAt(
+  state: EditorState,
+  pos: number,
+): { from: number; to?: number; insert?: string } | null {
+  const tree = ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
+  const doc = state.doc;
+  for (const side of [1, -1] as const) {
+    for (let n: SyntaxNode | null = tree.resolveInner(pos, side); n; n = n.parent) {
+      if (n.name !== "Image" && n.name !== "Link" && n.name !== "WikiLink") continue;
+      const embed = doc.sliceString(n.from, n.from + 1) === "!";
+      let target: string | undefined;
+      if (n.name === "WikiLink") {
+        const marks = children(n, "WikiLinkMark");
+        if (marks.length < 2) return null;
+        target = parseWikilink(doc.sliceString(marks[0]!.to, marks[1]!.from), embed).target;
+      } else {
+        const url = children(n, "URL")[0];
+        if (!url) return null;
+        target = destination(doc.sliceString(url.from, url.to));
+      }
+      if (!target || !isVaultFile(target) || !previewKind(target)) return null;
+      return embed ? { from: n.from, to: n.from + 1 } : { from: n.from, insert: "!" };
+    }
+  }
+  return null;
 }

@@ -11,6 +11,7 @@ import {
   FileText,
   FileWarning,
   FolderInput,
+  Eye,
   FolderSearch,
   FolderOpen,
   FolderPlus,
@@ -58,7 +59,7 @@ import {
 import { isPinned } from "../lib/pinned.ts";
 import { toast } from "@nota/ui/sonner";
 import { requestFind } from "../lib/find.ts";
-import { cursorFile, requestAttach } from "../lib/attach.ts";
+import { cursorFile, requestAttach, requestToggleEmbed } from "../lib/attach.ts";
 import { findFile } from "../editorHandlers.ts";
 import { baseFolder } from "../lib/folders.ts";
 import { focusNoteTitle } from "../components/RowMenu.tsx";
@@ -256,6 +257,27 @@ export function registerBuiltins(r: Registry): () => void {
       when: (ctx) => ctx.route.kind === "note" && !!ctx.client.attach,
       run: () => {
         if (!requestAttach()) toast("Open a note to attach files to it.");
+      },
+    }),
+    r.register("command", {
+      id: "file.toggleEmbed",
+      title: "Show file as preview or link",
+      group: "Notes",
+      keywords: [
+        "show preview",
+        "show as link",
+        "embed",
+        "card",
+        "chip",
+        "pdf",
+        "inline",
+        "förhandsvisning",
+        "länk",
+      ],
+      icon: Eye,
+      when: (ctx) => ctx.route.kind === "note",
+      run: () => {
+        if (!requestToggleEmbed()) toast("Put the cursor on an embedded or linked file first.");
       },
     }),
     r.register("command", {

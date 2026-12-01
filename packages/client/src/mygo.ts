@@ -1,4 +1,5 @@
 import { NotaError, type NotesClient } from "./client.ts";
+import { readCapped } from "./readFile.ts";
 import { escapePath } from "./http.ts";
 import type {
   IconLook,
@@ -351,6 +352,12 @@ export function createMygoClient(b: MygoBindings): NotesClient {
       fileBase("vault") +
       escapePath(path) +
       (from ? `?${new URLSearchParams({ from })}` : ""),
+    readFile: async (path, opts) => {
+      const q = opts?.limit === undefined ? "" : `?limit=${opts.limit}`;
+      const res = await fetch(fileBase("vault") + escapePath(path) + q);
+      if (!res.ok) throw new NotaError(`${res.status} ${res.statusText}`, `http_${res.status}`, res.status);
+      return readCapped(res, opts?.limit);
+    },
     attach,
     openFile: async (path, opts) => {
       const r = await v.openFile(path, opts?.reveal ?? false);
