@@ -262,7 +262,10 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
         const v = view.current;
         if (!v) return;
         refreshMedia(v, {
-          files: paths.some((p) => /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(p)),
+          // Images, and any other file a chip may show (not notes, not Nota's own).
+          files: paths.some(
+            (p) => !/\.md$/i.test(p) && /\.[a-z0-9]+$/i.test(p) && !p.startsWith(".nota/"),
+          ),
           notes: paths.some((p) => /\.md$/i.test(p) && p !== path),
         });
       }),
