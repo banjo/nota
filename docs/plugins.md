@@ -4,6 +4,57 @@ A plugin is a folder in the vault's `.nota/plugins/` with a `manifest.json`. It 
 colour themes as data ([themes.md](themes.md)) and, since plugin API v1, run its own JavaScript in
 a sandbox to add ⌘K commands that read and change notes.
 
+## Manifest
+
+`.nota/plugins/daily-note/manifest.json`:
+
+```json
+{
+  "name": "Daily note",
+  "version": "0.1.0",
+  "author": "You",
+  "description": "Today's journal note from a template.",
+  "apiVersion": 1,
+  "main": "main.js",
+  "permissions": ["notes:read", "notes:write"],
+  "contributes": {
+    "commands": [
+      { "id": "today", "title": "Daily note", "group": "Notes", "keywords": ["journal"], "icon": "calendar" }
+    ]
+  }
+}
+```
+
+| Key                     | Meaning                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `id`                    | Lowercase letters, digits and dashes. Defaults to the folder's name.                          |
+| `name`, `version`, `author`, `description` | Shown in Settings › Plugins and the enable dialog.                         |
+| `apiVersion`            | `1`. Required with `main`. A higher number shows "this plugin needs a newer Nota".            |
+| `main`                  | The plugin's code: one `.js` file, a relative path inside the folder (no `..`, nothing hidden). |
+| `permissions`           | Any of `notes:read`, `notes:write`, `network`.                                                |
+| `contributes.commands`  | ⌘K commands: `id`, `title` (≤ 80), optional `group` (≤ 40), `keywords`, `icon`.               |
+| `contributes.themes`    | Colour themes, see [themes.md](themes.md).                                                    |
+
+Command icons are lucide names from a fixed list (`internal/plugins/icons.json`): archive,
+bookmark, calendar, check, clipboard, clock, file-plus, file-text, flag, folder, hash, heart,
+inbox, lightbulb, link, list, pen-line, puzzle, search, sparkles, star, sun, tag, wand.
+
+A manifest with an unknown key, a `main` outside the folder, an unknown permission or icon, or an
+unsupported `apiVersion` does not load; `nota plugins`, Settings › Plugins and the API show why.
+Commands cannot have keyboard shortcuts.
+
+### Hash
+
+Every plugin with code has a `hash`: sha256 over `path NUL length NUL bytes` of every file in its
+folder, sorted by path (NFC, relative to the folder), except `data.json` at the folder's root
+(the plugin's own storage, Phase 2). The desktop app, the server and the CLI compute it with the
+same Go code, so the same files give the same hash everywhere. Enabling a plugin pins this hash on
+the device; any change to any file turns the plugin off again until it is enabled once more.
+
+The folder may hold at most 5 MB, `main` at most 2 MB. Only plain files and folders are allowed:
+a symlink, or two names that are the same apart from Unicode normalisation or case, make the
+plugin broken.
+
 ## Security model
 
 Plugin code is untrusted: it syncs with the vault, so a file someone else changed reaches every

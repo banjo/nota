@@ -1,7 +1,9 @@
 // Package plugins loads the plugins of a vault: one folder each in
 // <vault>/.nota/plugins, described by its manifest.json. Plugins sync
-// with the vault. For now a plugin contributes colour themes only, as
-// data; nothing in a plugin runs.
+// with the vault. A plugin contributes colour themes, as data, and may
+// have code (Main) that the app runs in a sandbox once it has been
+// enabled on a device (docs/plugins.md). Nothing in a plugin runs here,
+// in the server or in the CLI.
 //
 //	{
 //	  "id": "sunset",
@@ -24,11 +26,13 @@ package plugins
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
 	"regexp"
 	"slices"
 	"sort"
@@ -69,24 +73,82 @@ var Tokens = []string{
 // colours: the app derives the others from them.
 var Required = []string{"background", "text", "ink"}
 
+// APIVersion is the plugin API this Nota runs (docs/plugins.md).
+const APIVersion = 1
+
+// Permissions are what a plugin with code may ask for.
+var Permissions = []string{"notes:read", "notes:write", "network"}
+
+// Icons are the icons a plugin's command may show, lucide names. The app
+// has the same list (packages/app/src/plugins/icons.ts reads this file
+// in its tests).
+//
+//go:embed icons.json
+var iconsJSON []byte
+
+// Icons lists the allowed command icons.
+var Icons = func() []string {
+	var out []string
+	if err := json.Unmarshal(iconsJSON, &out); err != nil {
+		panic(err)
+	}
+	return out
+}()
+
 // Plugin is one folder of .nota/plugins. A plugin that could not be
 // read has Error set and nothing else but ID and Dir.
 type Plugin struct {
-	ID          string      `json:"id"`
-	Name        string      `json:"name"`
-	Version     string      `json:"version,omitempty"`
-	Description string      `json:"description,omitempty"`
-	Author      string      `json:"author,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Version     string `json:"version,omitempty"`
+	Description string `json:"description,omitempty"`
+	Author      string `json:"author,omitempty"`
+	// APIVersion is the plugin API the code is written for; set with Main.
+	APIVersion int `json:"apiVersion,omitempty"`
+	// Main is the plugin's code, a .js file in its folder.
+	Main string `json:"main,omitempty"`
+	// Permissions are what the code may do (Permissions).
+	Permissions []string    `json:"permissions,omitempty"`
 	Contributes Contributes `json:"contributes"`
+	// Hash pins the plugin's files (see Hash), for a plugin with Main.
+	// The app runs the code only while it matches the hash approved on
+	// that device. Not read from the manifest.
+	Hash string `json:"hash,omitempty"`
 	// Dir is the vault-relative folder of the plugin.
 	Dir string `json:"dir"`
 	// Error says why the plugin did not load.
 	Error string `json:"error,omitempty"`
 }
 
+// manifest is what manifest.json may set.
+type manifest struct {
+	ID          string      `json:"id"`
+	Name        string      `json:"name"`
+	Version     string      `json:"version"`
+	Description string      `json:"description"`
+	Author      string      `json:"author"`
+	APIVersion  int         `json:"apiVersion"`
+	Main        string      `json:"main"`
+	Permissions []string    `json:"permissions"`
+	Contributes Contributes `json:"contributes"`
+}
+
 // Contributes is what a plugin adds to the app.
 type Contributes struct {
 	Themes []Theme `json:"themes"`
+	// Commands are ⌘K commands, run by the plugin's code.
+	Commands []Command `json:"commands,omitempty"`
+}
+
+// Command is a ⌘K command of a plugin. The app lists it without
+// running any code; running it boots the plugin.
+type Command struct {
+	ID       string   `json:"id"`
+	Title    string   `json:"title"`
+	Group    string   `json:"group,omitempty"`
+	Keywords []string `json:"keywords,omitempty"`
+	// Icon is one of Icons.
+	Icon string `json:"icon,omitempty"`
 }
 
 // Theme is a colour theme. It has a light and a dark variant, or one
@@ -142,6 +204,14 @@ func Load(v *vault.Vault) ([]Plugin, error) {
 			p.ID = name
 		}
 		p.Dir = rel
+		if p.Error == "" && p.Main != "" {
+			h, err := listHash(v.FS(), rel, p.Main)
+			if err != nil {
+				p = Plugin{ID: p.ID, Error: err.Error()}
+			}
+			p.Hash = h
+		}
+		p.Dir = rel
 		out = append(out, p)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -172,14 +242,32 @@ func Load(v *vault.Vault) ([]Plugin, error) {
 // Parse decodes and checks a manifest. dir is the plugin's folder name,
 // the id when the manifest has none.
 func Parse(data []byte, dir string) (Plugin, error) {
-	var p Plugin
+	// The version first: a manifest for a newer API says so, rather
+	// than failing on the first key this Nota doesn't know.
+	var head struct {
+		APIVersion json.RawMessage `json:"apiVersion"`
+	}
+	if json.Unmarshal(data, &head) == nil && head.APIVersion != nil {
+		var n int
+		if err := json.Unmarshal(head.APIVersion, &n); err != nil {
+			return Plugin{}, fmt.Errorf("apiVersion %s: use a whole number", head.APIVersion)
+		}
+		if n > APIVersion {
+			return Plugin{}, fmt.Errorf("apiVersion %d: this plugin needs a newer Nota", n)
+		}
+	}
+	var m manifest
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&p); err != nil {
+	if err := dec.Decode(&m); err != nil {
 		return Plugin{}, fmt.Errorf("%s: %w", ManifestName, err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return Plugin{}, fmt.Errorf("%s: more than one JSON value", ManifestName)
+	}
+	p := Plugin{
+		ID: m.ID, Name: m.Name, Version: m.Version, Description: m.Description, Author: m.Author,
+		APIVersion: m.APIVersion, Main: m.Main, Permissions: m.Permissions, Contributes: m.Contributes,
 	}
 	if p.ID == "" {
 		p.ID = strings.ToLower(dir)
@@ -208,7 +296,81 @@ func Parse(data []byte, dir string) (Plugin, error) {
 		}
 		seen[t.ID] = true
 	}
+	if err := checkCode(&p); err != nil {
+		return Plugin{}, err
+	}
 	return p, nil
+}
+
+// checkCode checks the parts of a manifest about code: main, the API
+// version, permissions and commands.
+func checkCode(p *Plugin) error {
+	if p.Main == "" {
+		switch {
+		case p.APIVersion != 0:
+			return errors.New(`apiVersion is set but "main" is not`)
+		case len(p.Permissions) > 0:
+			return errors.New(`permissions need "main", the plugin's code`)
+		case len(p.Contributes.Commands) > 0:
+			return errors.New(`commands need "main", the plugin's code`)
+		}
+		return nil
+	}
+	if p.APIVersion != APIVersion {
+		return fmt.Errorf("apiVersion %d: use %d", p.APIVersion, APIVersion)
+	}
+	if err := checkMain(p.Main); err != nil {
+		return fmt.Errorf("main %q: %w", p.Main, err)
+	}
+	seen := map[string]bool{}
+	for _, perm := range p.Permissions {
+		if !slices.Contains(Permissions, perm) {
+			return fmt.Errorf("unknown permission %q (use %s)", perm, strings.Join(Permissions, ", "))
+		}
+		if seen[perm] {
+			return fmt.Errorf("permission %q is listed twice", perm)
+		}
+		seen[perm] = true
+	}
+	ids := map[string]bool{}
+	for i, c := range p.Contributes.Commands {
+		label := c.ID
+		if label == "" {
+			label = fmt.Sprint(i + 1)
+		}
+		switch {
+		case !idRe.MatchString(c.ID):
+			return fmt.Errorf("command %s: id %q: use lowercase letters, digits and dashes", label, c.ID)
+		case ids[c.ID]:
+			return fmt.Errorf("command %s: the id is used twice", c.ID)
+		case strings.TrimSpace(c.Title) == "":
+			return fmt.Errorf("command %s: title is required", c.ID)
+		case len([]rune(c.Title)) > 80 || len([]rune(c.Group)) > 40:
+			return fmt.Errorf("command %s: the title (80) or group (40) is too long", c.ID)
+		case c.Icon != "" && !slices.Contains(Icons, c.Icon):
+			return fmt.Errorf("command %s: unknown icon %q (see docs/plugins.md)", c.ID, c.Icon)
+		}
+		ids[c.ID] = true
+	}
+	return nil
+}
+
+// checkMain allows a relative path to a .js file inside the folder.
+func checkMain(m string) error {
+	switch {
+	case strings.Contains(m, `\`) || strings.HasPrefix(m, "/"):
+		return errors.New("use a relative path with /")
+	case !strings.HasSuffix(m, ".js"):
+		return errors.New("must be a .js file")
+	case path.Clean(m) != m:
+		return errors.New("must be a clean path inside the plugin's folder")
+	}
+	for _, seg := range strings.Split(m, "/") {
+		if seg == ".." || strings.HasPrefix(seg, ".") {
+			return errors.New("must be inside the plugin's folder, with no hidden parts")
+		}
+	}
+	return nil
 }
 
 func checkTheme(t *Theme) error {
