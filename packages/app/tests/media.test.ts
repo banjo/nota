@@ -2,7 +2,7 @@ import type { Note, NotesClient, Tree } from "@nota/client";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { noteHandlers } from "../src/editorHandlers.ts";
-import { attachmentName, relativeHref, vaultPath } from "../src/lib/notes.ts";
+import { attachmentName, fileLinkAt, relativeHref, vaultPath } from "../src/lib/notes.ts";
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), warning: vi.fn() }));
 vi.mock("@nota/ui/sonner", () => ({ toast }));
@@ -139,5 +139,139 @@ describe("noteHandlers", () => {
     expect((await h.embedNote!("Mål", "Mål"))!.body).toBe("# Mål\n\nBli klara.");
     expect(await h.embedNote!("Saknas")).toBeNull();
     expect(await h.embedNote!("Plan")).toBeNull(); // itself
+  });
+});
+
+describe("file attachments", () => {
+  const now = new Date(2026, 11, 1, 9, 5, 7);
+
+  test("attachmentName keeps a file's name, and names a nameless one", () => {
+    expect(attachmentName({ name: "Kontrakt.pdf", type: "application/pdf" }, now)).toBe(
+      "Kontrakt.pdf",
+    );
+    expect(attachmentName({ name: "", type: "application/pdf" }, now)).toBe(
+      "Pasted file 20261201090507.pdf",
+    );
+    expect(attachmentName({ name: "", type: "text/plain" }, now)).toBe(
+      "Pasted file 20261201090507.txt",
+    );
+    expect(attachmentName({ name: "", type: "" }, now)).toBe("Pasted file 20261201090507");
+    expect(attachmentName({ name: "", type: "image/png" }, now)).toBe(
+      "Pasted image 20261201090507.png",
+    );
+  });
+
+  test("relativeHref escapes parentheses, so any name stays one link", () => {
+    expect(relativeHref("Plan.md", "Attachments/Avtal (slutlig).pdf")).toBe(
+      "Attachments/Avtal%20%28slutlig%29.pdf",
+    );
+    expect(vaultPath(relativeHref("a/Plan.md", "Attachments/x).pdf"), "a/Plan.md")).toEqual({
+      path: "Attachments/x).pdf",
+    });
+  });
+
+  test("a file goes in as a link, an image as an image", async () => {
+    const attach = vi.fn(async (name: string) => `Attachments/${name}`);
+    const h = noteHandlers(fakeClient({ attach }), new QueryClient(), "Projekt/Plan.md");
+    const pdf = new File(["%PDF"], "Kontrakt.pdf", { type: "application/pdf" });
+    expect(await h.onAttach!(pdf)).toBe("[Kontrakt.pdf](../Attachments/Kontrakt.pdf)");
+    const odd = new File(["x"], "a [1] (b).docx");
+    expect(await h.onAttach!(odd)).toBe(
+      "[a \\[1\\] (b).docx](../Attachments/a%20%5B1%5D%20%28b%29.docx)",
+    );
+    const png = new File(["PNG"], "skiss.png", { type: "image/png" });
+    expect(await h.onAttach!(png)).toBe("![](../Attachments/skiss.png)");
+  });
+
+  test("a file over 100 MB is refused with a toast; over 10 MB warns", async () => {
+    const attach = vi.fn(async (name: string) => `Attachments/${name}`);
+    const h = noteHandlers(fakeClient({ attach }), new QueryClient(), "Plan.md");
+    const big = { name: "film.mov", type: "video/quicktime", size: 101 * 1024 * 1024 } as File;
+    expect(await h.onAttach!(big)).toBeNull();
+    expect(attach).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenLastCalledWith("film.mov is larger than 100 MB", {
+      description: "Files up to 100 MB can be attached.",
+    });
+    const large = { name: "scan.pdf", type: "application/pdf", size: 12 * 1024 * 1024 } as File;
+    expect(await h.onAttach!(large)).toBe("[scan.pdf](Attachments/scan.pdf)");
+    expect(toast.warning).toHaveBeenLastCalledWith("scan.pdf is 12 MB", {
+      description: "Large files take long to sync to your other devices.",
+    });
+  });
+
+  const list = {
+    folder: "Attachments",
+    files: [
+      {
+        path: "Attachments/a.pdf",
+        name: "a.pdf",
+        size: 2048,
+        modified: "",
+        image: false,
+        usedBy: [],
+      },
+      {
+        path: "Attachments/sub/Möte.docx",
+        name: "Möte.docx",
+        size: 10,
+        modified: "",
+        image: false,
+        usedBy: [],
+      },
+    ],
+  };
+
+  test("fileInfo finds a linked or embedded file with its size", async () => {
+    const attachments = vi.fn(async () => list);
+    const openFile = vi.fn(async () => ({ revealed: false }));
+    const h = noteHandlers(
+      fakeClient({ attachments, openFile }),
+      new QueryClient(),
+      "Projekt/Plan.md",
+    );
+    expect(await h.fileInfo!("../Attachments/a.pdf", false)).toEqual({
+      path: "Attachments/a.pdf",
+      size: 2048,
+    });
+    expect(await h.fileInfo!("a.pdf", true)).toEqual({ path: "Attachments/a.pdf", size: 2048 });
+    expect(await h.fileInfo!("mo\u0308te.DOCX", true)).toEqual({
+      path: "Attachments/sub/Möte.docx",
+      size: 10,
+    });
+    expect(await h.fileInfo!("../Attachments/saknas.pdf", false)).toBeNull();
+    expect(await h.fileInfo!("saknas.pdf", true)).toBeNull();
+    // Outside the attachments folder: there, size unknown.
+    expect(await h.fileInfo!("rapport.pdf", false)).toEqual({ path: "Projekt/rapport.pdf" });
+    expect(await h.fileInfo!("../../ut.pdf", false)).toBeNull();
+    expect(attachments).toHaveBeenCalledTimes(1);
+  });
+
+  test("a chip or a link to a file opens it; an executable is only shown", async () => {
+    const openFile = vi.fn(async (p: string) => ({ revealed: p.endsWith(".command") }));
+    const h = noteHandlers(fakeClient({ openFile }), new QueryClient(), "Projekt/Plan.md");
+    h.onOpenFile!("Attachments/a.pdf");
+    expect(openFile).toHaveBeenLastCalledWith("Attachments/a.pdf", {});
+    h.onOpenFile!("Attachments/evil.command");
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith("Shown evil.command in its folder", {
+        description: "Nota never opens apps or scripts from a note.",
+      }),
+    );
+    h.onLink!("../Attachments/b%20c.zip");
+    await vi.waitFor(() => expect(openFile).toHaveBeenLastCalledWith("Attachments/b c.zip", {}));
+  });
+
+  test("without openFile there are no chips", () => {
+    const h = noteHandlers(fakeClient(), new QueryClient(), "Plan.md");
+    expect(h.onOpenFile).toBeUndefined();
+  });
+
+  test("fileLinkAt finds the file link or embed under the cursor", () => {
+    const line = "Se [Avtal](../Attachments/a.pdf) och ![[b.zip]] och [n](Note.md) och ![](c.png)";
+    expect(fileLinkAt(line, 5)).toEqual({ src: "../Attachments/a.pdf", wiki: false });
+    expect(fileLinkAt(line, line.indexOf("b.zip"))).toEqual({ src: "b.zip", wiki: true });
+    expect(fileLinkAt(line, line.indexOf("Note.md"))).toBeNull();
+    expect(fileLinkAt(line, line.indexOf("c.png"))).toBeNull();
+    expect(fileLinkAt(line, 1)).toBeNull();
   });
 });

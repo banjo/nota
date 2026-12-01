@@ -407,8 +407,8 @@ export function formatSize(bytes: number): string {
   return `${rounded} ${units[i]}`;
 }
 
-/** A vault file found for a chip: its vault path and size in bytes. */
-export type FileInfo = { path: string; size: number };
+/** A vault file found for a chip: its vault path, and size in bytes when known. */
+export type FileInfo = { path: string; size?: number };
 
 /** The last part of a path as written, decoded where it can be. */
 const fileName = (src: string) => {
@@ -484,7 +484,7 @@ class FileWidget extends WidgetType {
           return;
         }
         path = found.path;
-        size.textContent = formatSize(found.size);
+        if (found.size !== undefined) size.textContent = formatSize(found.size);
         chip.title = `Open ${name}`;
       },
       () => {
@@ -814,6 +814,7 @@ async function insertFiles(
   attach: (file: File) => Promise<string | null>,
   at: { from: number; to: number },
   userEvent: string,
+  lead = "",
 ) {
   const id = ++pendingId;
   view.dispatch({
@@ -822,7 +823,8 @@ async function insertFiles(
   });
   const results: (string | null)[] = [];
   for (const f of files) results.push(await attach(f).catch(() => null));
-  const text = results.filter(Boolean).join("\n");
+  const joined = results.filter(Boolean).join("\n");
+  const text = joined ? lead + joined : "";
   if (!view.dom.isConnected) return;
   const pos = view.state.field(pending, false)?.get(id) ?? view.state.selection.main.head;
   view.dispatch({
@@ -835,14 +837,22 @@ async function insertFiles(
 }
 
 /**
- * Uploads files (onAttach) and inserts their markdown at the cursor, as
- * "Attach file…" does with picked files.
+ * Uploads picked files (onAttach, "Attach file…") and inserts their
+ * markdown at the cursor, or on a line of their own at the end of the
+ * note when it has no cursor (never focused, or Reading mode).
  */
 export function attachFiles(view: EditorView, files: File[], handlers: PreviewHandlers) {
   const attach = handlers.onAttach;
-  if (!attach || !files.length || view.state.readOnly) return;
-  const { from, to } = view.state.selection.main;
-  void insertFiles(view, files, attach, { from, to }, "input.paste");
+  if (!attach || !files.length) return;
+  const { from, to, head } = view.state.selection.main;
+  const doc = view.state.doc;
+  const noCursor = view.state.readOnly || (!view.hasFocus && head === 0 && doc.length > 0);
+  if (!noCursor) {
+    void insertFiles(view, files, attach, { from, to }, "input.paste");
+    return;
+  }
+  const lead = doc.length === 0 ? "" : doc.sliceString(doc.length - 1) === "\n" ? "\n" : "\n\n";
+  void insertFiles(view, files, attach, { from: doc.length, to: doc.length }, "input.paste", lead);
 }
 
 /** Pasting or dropping files saves them (onAttach) and links them. */
