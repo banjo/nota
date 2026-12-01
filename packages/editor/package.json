@@ -21,7 +21,8 @@
     "@codemirror/view": "^6.38.0",
     "@lezer/common": "^1.3.0",
     "@lezer/highlight": "^1.2.3",
-    "@lezer/markdown": "^1.6.0"
+    "@lezer/markdown": "^1.6.0",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "typescript": "catalog:",

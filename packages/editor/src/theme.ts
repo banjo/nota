@@ -48,27 +48,6 @@ const FILE_ICONS = {
   audio: icon(`${FILE_SHEET}<circle cx='10' cy='16' r='2'/><path d='M12 16v-5l3 1'/>`),
   video: icon(`${FILE_SHEET}<path d='m10 11 5 3-5 3v-6Z'/>`),
 };
-// The buttons on file chips and preview cards (Lucide).
-const ACTION_ICONS = {
-  preview: icon(
-    "<path d='M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'/><circle cx='12' cy='12' r='3'/>",
-  ),
-  link: icon(
-    "<path d='M9 17H7A5 5 0 0 1 7 7h2'/><path d='M15 7h2a5 5 0 1 1 0 10h-2'/><path d='M8 12h8'/>",
-  ),
-  open: icon(
-    "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",
-  ),
-  download: icon(
-    "<path d='M12 15V3'/><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='m7 10 5 5 5-5'/>",
-  ),
-};
-const actionIcons = Object.fromEntries(
-  Object.entries(ACTION_ICONS).map(([action, url]) => [
-    `.cm-file-action[data-action="${action}"]::before`,
-    { maskImage: url, WebkitMaskImage: url },
-  ]),
-);
 const fileIcons = Object.fromEntries(
   Object.entries(FILE_ICONS).map(([kind, url]) => [
     `.cm-file-icon[data-kind="${kind}"]`,
@@ -418,53 +397,6 @@ export const notaTheme = EditorView.theme({
   },
   ".cm-file-missing:hover": { borderColor: md("table-border", "hairline", "#e7e7e4") },
   ".cm-file-missing .cm-file-icon": { backgroundColor: v("muted-foreground", "#6b6f78") },
-  // A chip of a file that previews, with its "Show preview" button.
-  ".cm-file-wrap": {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "2px",
-    maxWidth: "100%",
-    verticalAlign: "bottom",
-  },
-  ".cm-file-wrap .cm-file": { minWidth: "0" },
-
-  // Buttons on chips and cards: icon only, the label in title/aria-label.
-  ".cm-file-action": {
-    flex: "none",
-    display: "inline-grid",
-    placeItems: "center",
-    width: "28px",
-    height: "28px",
-    padding: "0",
-    border: "0",
-    borderRadius: "6px",
-    backgroundColor: "transparent",
-    color: v("muted-foreground", "#6b6f78"),
-    cursor: "pointer",
-    transition: "background-color 150ms ease, color 150ms ease, transform 120ms ease-out",
-  },
-  ".cm-file-action::before": {
-    content: "''",
-    width: "16px",
-    height: "16px",
-    backgroundColor: "currentColor",
-    maskSize: "16px 16px",
-    maskRepeat: "no-repeat",
-    WebkitMaskSize: "16px 16px",
-    WebkitMaskRepeat: "no-repeat",
-  },
-  ...actionIcons,
-  ".cm-file-action:hover": {
-    backgroundColor: v("hover", "#ededea"),
-    color: v("foreground", "#1d1f24"),
-  },
-  ".cm-file-action:active": { transform: "scale(0.94)" },
-  ".cm-file-action:focus-visible": {
-    outline: `2px solid ${v("ink", "#1e7363")}`,
-    outlineOffset: "-2px",
-  },
-  ".cm-file-action:disabled": { opacity: "0.4", cursor: "default", backgroundColor: "transparent" },
-
   // A preview card: an embedded PDF, text, table or player. Its body has
   // its height before the file loads, so nothing below it moves.
   ".cm-preview": {
@@ -499,121 +431,23 @@ export const notaTheme = EditorView.theme({
     fontWeight: "550",
     color: v("foreground", "#1d1f24"),
   },
-  ".cm-preview-meta": {
-    flex: "none",
-    color: v("muted-foreground", "#6b6f78"),
-    fontVariantNumeric: "tabular-nums",
-    whiteSpace: "nowrap",
-  },
-  ".cm-preview-meta:empty": { display: "none" },
-  ".cm-preview-actions": { display: "flex", gap: "2px", marginLeft: "auto", flex: "none" },
   ".cm-preview-body": { display: "block", position: "relative", minWidth: "0" },
   ".cm-preview-loading": { backgroundColor: v("code", "#f1f1ee") },
   '.cm-preview[data-kind="pdf"] .cm-preview-body': { height: "520px" },
   '.cm-preview[data-kind="text"] .cm-preview-loading, .cm-preview[data-kind="csv"] .cm-preview-loading':
     { height: "240px" },
+  '.cm-preview[data-kind="audio"] .cm-preview-body': {
+    height: "64px",
+    padding: "12px",
+    boxSizing: "border-box",
+  },
   '.cm-preview[data-kind="video"] .cm-preview-body': {
     aspectRatio: "16 / 9",
     backgroundColor: "#000",
   },
   "@media (max-width: 720px)": {
     '.cm-preview[data-kind="pdf"] .cm-preview-body': { height: "360px" },
-    ".cm-preview-meta": { display: "none" },
   },
-  // A scrolling frame inside a body (PDF pages, text, a table).
-  ".cm-preview-frame": {
-    display: "block",
-    maxHeight: "360px",
-    overflow: "auto",
-    overscrollBehavior: "contain",
-  },
-  ".cm-preview-foot": {
-    display: "flex",
-    alignItems: "center",
-    gap: "12px",
-    minHeight: "36px",
-    boxSizing: "border-box",
-    padding: "4px 12px",
-    borderTop: `1px solid ${v("hairline", "#e7e7e4")}`,
-    fontSize: "0.82em",
-    color: v("muted-foreground", "#6b6f78"),
-  },
-  ".cm-preview-more": {
-    padding: "4px 0",
-    border: "0",
-    background: "none",
-    font: "inherit",
-    fontWeight: "500",
-    color: md("link", "ink", "#1e7363"),
-    cursor: "pointer",
-  },
-  ".cm-preview-more:hover": { textDecoration: "underline" },
-  // Text: the editor's mono style on the code background, no line numbers.
-  '.cm-preview[data-kind="text"] .cm-preview-frame': { backgroundColor: v("code", "#f1f1ee") },
-  ".cm-preview-text": {
-    margin: "0",
-    padding: "10px 14px",
-    fontFamily: mono,
-    fontSize: "12.5px",
-    lineHeight: "1.6",
-    color: v("text", "#2a2c31"),
-    whiteSpace: "pre",
-    tabSize: "4",
-  },
-  // CSV: a table with a sticky header.
-  ".cm-preview-table": {
-    borderCollapse: "separate",
-    borderSpacing: "0",
-    minWidth: "100%",
-    fontSize: "0.85em",
-    fontVariantNumeric: "tabular-nums",
-  },
-  ".cm-preview-table th, .cm-preview-table td": {
-    maxWidth: "22em",
-    padding: "6px 12px",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    textAlign: "left",
-    borderBottom: `1px solid ${v("divider", "#efefec")}`,
-  },
-  ".cm-preview-table th": {
-    position: "sticky",
-    top: "0",
-    zIndex: "1",
-    fontWeight: "600",
-    color: v("foreground", "#1d1f24"),
-    backgroundColor: v("surface", "#ffffff"),
-    borderBottomColor: v("hairline", "#e7e7e4"),
-  },
-  ".cm-preview-table td": { color: v("text", "#2a2c31") },
-  ".cm-preview-table .cm-preview-num": { textAlign: "right" },
-  ".cm-preview-table tbody tr:last-child td": { borderBottom: "0" },
-  // Audio and video: the browser's own players.
-  '.cm-preview[data-kind="audio"] .cm-preview-body': {
-    height: "64px",
-    padding: "12px",
-    boxSizing: "border-box",
-  },
-  ".cm-preview-audio": { display: "block", width: "100%", height: "40px" },
-  ".cm-preview-video": {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    objectFit: "contain",
-    backgroundColor: "#000",
-  },
-  // A file that could not be previewed: its chip, and why.
-  ".cm-preview-failed": {
-    display: "inline-flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "8px",
-    margin: "0.25em 0",
-    verticalAlign: "bottom",
-  },
-  ".cm-preview-failed .cm-file-block": { margin: "0" },
-  ".cm-preview-note": { color: v("muted-foreground", "#6b6f78"), fontSize: "0.85em" },
 
   // Tables: rendered while the cursor is elsewhere, source (monospace, so
   // the pipes line up) while it is in them. Wide tables scroll sideways.

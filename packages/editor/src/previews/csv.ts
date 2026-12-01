@@ -1,4 +1,5 @@
 import type { PreviewRender } from "../preview.ts";
+import { previewStyles } from "./styles.ts";
 import { count, el, foot } from "./dom.ts";
 import { readText } from "./text.ts";
 
@@ -60,6 +61,7 @@ export function sniffDelimiter(firstLine: string, tsv: boolean): string {
 
 /** A CSV or TSV file as a table: its header and first 50 rows. */
 export const renderCsv: PreviewRender = async (ctx) => {
+  previewStyles();
   const { text, truncated } = await readText(ctx.read);
   const delimiter = sniffDelimiter(text.slice(0, text.search(/\r|\n|$/)), /\.tsv$/i.test(ctx.path));
   const rows = parseCsv(text, delimiter);

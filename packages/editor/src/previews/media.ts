@@ -1,4 +1,5 @@
 import type { PreviewContext, PreviewRender } from "../preview.ts";
+import { previewStyles } from "./styles.ts";
 
 /** Seconds as "1:05" or "1:02:05"; "" when unknown. */
 export function formatDuration(seconds: number): string {
@@ -19,6 +20,7 @@ const WAIT_MS = 8000;
  */
 function player(ctx: PreviewContext, tag: "audio" | "video"): ReturnType<PreviewRender> {
   if (!ctx.url) return Promise.reject(new Error("no URL"));
+  previewStyles();
   const media = document.createElement(tag);
   media.className = `cm-preview-${tag}`;
   media.controls = true;

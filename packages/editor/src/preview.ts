@@ -542,6 +542,7 @@ class FileWidget extends WidgetType {
         chip,
         actionButton("Show preview", "preview", () => toggleEmbed(view, wrap)),
       );
+      void import("./previews/styles.ts").then((m) => m.previewStyles());
     }
     const info = this.handlers.fileInfo?.(this.src, this.wiki);
     void info?.then(
@@ -581,23 +582,37 @@ export interface PreviewContext {
 /** A body renderer: draws the preview, rejects when it can't; may return a cleanup. */
 export type PreviewRender = (ctx: PreviewContext) => Promise<(() => void) | void>;
 
-// Each kind's body loads on the first card of that kind, in its own chunk.
-const RENDERERS: Partial<Record<PreviewKind, () => Promise<PreviewRender>>> = {
-  text: () => import("./previews/text.ts").then((m) => m.renderText),
-  csv: () => import("./previews/csv.ts").then((m) => m.renderCsv),
-  audio: () => import("./previews/media.ts").then((m) => m.renderAudio),
-  video: () => import("./previews/media.ts").then((m) => m.renderVideo),
-};
+/** The parts of a preview card that previews/card.ts fills in. */
+export interface PreviewCard {
+  card: HTMLElement;
+  head: HTMLElement;
+  body: HTMLElement;
+  name: string;
+  src: string;
+  wiki: boolean;
+  label: string;
+  kind: PreviewKind;
+  handlers: PreviewHandlers;
+  view: EditorView;
+  gone: () => boolean;
+  /** Called with what tears the body down (a PDF document, a player). */
+  onCleanup: (fn: () => void) => void;
+  actionButton: typeof actionButton;
+  fileChip: typeof fileChip;
+  formatSize: typeof formatSize;
+  toggleEmbed: typeof toggleEmbed;
+}
 
 /**
  * An embedded file that previews: a card with a header (icon, name, size,
- * Open/Download, "Show as link") and a body by kind. The body has its
- * size before it loads, and loads once the card comes near the viewport.
- * A file that can't be read or parsed falls back to its chip.
+ * Open/Download, "Show as link") and a body by kind. The card has its size
+ * at once; the rest (previews/card.ts, the body) loads once the card comes
+ * near the viewport. A file that can't be read or parsed falls back to its
+ * chip.
  */
 class PreviewWidget extends WidgetType {
   gone = false;
-  cleanup: (() => void) | void = undefined;
+  cleanup: (() => void) | undefined = undefined;
   observer: IntersectionObserver | null = null;
   constructor(
     readonly src: string,
@@ -628,88 +643,45 @@ class PreviewWidget extends WidgetType {
     const icon = document.createElement("span");
     icon.className = "cm-file-icon";
     icon.dataset.kind = fileKind(name);
-    icon.setAttribute("aria-hidden", "true");
     const title = document.createElement("span");
     title.className = "cm-preview-name";
     title.textContent = this.label && this.label !== name ? this.label : name;
     title.title = name;
-    const meta = document.createElement("span");
-    meta.className = "cm-preview-meta";
-    const actions = document.createElement("span");
-    actions.className = "cm-preview-actions";
-    let path: string | null = null;
-    const openLabel = this.handlers.openLabel ?? "Open";
-    const open = actionButton(openLabel, openLabel === "Download" ? "download" : "open", () => {
-      if (path) this.handlers.onOpenFile?.(path);
-    });
-    open.disabled = true;
-    actions.append(open);
-    if (!view.state.readOnly)
-      actions.append(actionButton("Show as link", "link", () => toggleEmbed(view, card)));
-    head.append(icon, title, meta, actions);
+    head.append(icon, title);
     const body = document.createElement("span");
     body.className = "cm-preview-body cm-preview-loading";
     card.append(head, body);
-
-    const facts: string[] = [];
-    const setMeta = (i: number, text: string) => {
-      facts[i] = text;
-      meta.textContent = facts.filter(Boolean).join(" · ");
-    };
-    const fail = (info: FileInfo | null, note?: string) => {
-      if (this.gone) return;
-      const { chip, found } = fileChip(name, this.label, true, this.handlers);
-      found(info);
-      card.className = "cm-preview-failed";
-      const parts: HTMLElement[] = [chip];
-      if (note) {
-        const why = document.createElement("span");
-        why.className = "cm-preview-note";
-        why.textContent = note;
-        parts.push(why);
-      }
-      card.replaceChildren(...parts);
-    };
-    const load = async () => {
-      let info: FileInfo | null = null;
-      try {
-        info = (await this.handlers.fileInfo?.(this.src, this.wiki)) ?? null;
-      } catch {
-        info = null;
-      }
-      if (this.gone) return;
-      if (!info) return fail(null);
-      path = info.path;
-      open.disabled = false;
-      if (info.size !== undefined) setMeta(0, formatSize(info.size));
-      const read = this.handlers.readFile;
-      try {
-        const loader = RENDERERS[this.kind];
-        if (!loader) throw new Error(`no preview for ${this.kind}`);
-        const render = await loader();
+    const load = () =>
+      void import("./previews/card.ts").then((m) => {
         if (this.gone) return;
-        this.cleanup = await render({
+        void m.fillCard({
+          card,
+          head,
           body,
-          path: info.path,
-          url: this.handlers.fileUrl?.(info.path),
-          read: (limit) => (read ? read(info.path, limit) : Promise.reject(new Error("no reader"))),
-          meta: (text) => setMeta(1, text),
+          name,
+          src: this.src,
+          wiki: this.wiki,
+          label: this.label,
+          kind: this.kind,
+          handlers: this.handlers,
+          view,
           gone: () => this.gone,
+          onCleanup: (fn) => (this.cleanup = fn),
+          actionButton,
+          fileChip,
+          formatSize,
+          toggleEmbed,
         });
-        body.classList.remove("cm-preview-loading");
-      } catch {
-        fail(info, "Couldn't preview");
-      }
-    };
+      });
     // Nothing loads until the card is near the viewport.
-    if (typeof IntersectionObserver === "undefined") void load();
+    if (typeof IntersectionObserver === "undefined") load();
     else {
       this.observer = new IntersectionObserver(
         (entries) => {
           if (!entries.some((e) => e.isIntersecting)) return;
           this.observer?.disconnect();
           this.observer = null;
-          void load();
+          load();
         },
         { rootMargin: "200px 0px" },
       );

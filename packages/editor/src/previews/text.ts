@@ -1,4 +1,5 @@
 import type { PreviewRender } from "../preview.ts";
+import { previewStyles } from "./styles.ts";
 import { count, el, foot } from "./dom.ts";
 
 /** The most a text or CSV preview reads of a file. */
@@ -41,6 +42,7 @@ export async function readText(read: (limit?: number) => Promise<ArrayBuffer>) {
 
 /** A text file in the editor's mono style: 200 lines, then "Show N more lines". */
 export const renderText: PreviewRender = async (ctx) => {
+  previewStyles();
   const { text, truncated } = await readText(ctx.read);
   const lines = splitLines(text);
   ctx.meta(
