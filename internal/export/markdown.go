@@ -3,6 +3,7 @@ package export
 import (
 	"bytes"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -130,6 +131,16 @@ func (m *mapper) wiki(inner string, embed bool, from string) string {
 			url, _ := m.image(p, from)
 			return "![" + mdEscape.Replace(alt) + "](" + url + ")"
 		}
+		// Any other file (![[a.pdf]]) comes along, as a link to it.
+		if p := m.resolveFile(l.Target, from); p != "" {
+			label := l.Alias
+			if label == "" {
+				label = path.Base(p)
+			}
+			if url, ok := m.file(p, from); ok {
+				return "[" + mdEscape.Replace(label) + "](" + url + ")"
+			}
+		}
 	}
 	label := l.Alias
 	if label == "" {
@@ -173,10 +184,13 @@ func (m *mapper) mdLink(text, dest string, image bool, from, folder string) (str
 		bang = "!"
 	}
 	if isFile {
+		if vault.ImageType(l.Target) == "" {
+			bang = "" // ![](a.pdf) shows nothing outside Nota: a link
+		}
 		if m.v.HasFile(l.Target) {
-			p := l.Target
-			url, _ := m.image(p, from)
-			return bang + "[" + text + "](" + url + ")", true
+			if url, ok := m.file(l.Target, from); ok {
+				return bang + "[" + text + "](" + url + ")", true
+			}
 		}
 		return text, true
 	}

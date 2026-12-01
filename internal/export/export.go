@@ -154,8 +154,8 @@ func New(v *vault.Vault, ix *index.Index, target string, o Options) (*Export, er
 			if err != nil {
 				return nil, err
 			}
-			for _, img := range images(v, raw, n) {
-				add(img)
+			for _, f := range linkedFiles(v, raw, n) {
+				add(f)
 			}
 		}
 		slices.SortFunc(e.files, func(a, b file) int { return strings.Compare(a.name, b.name) })
@@ -214,8 +214,8 @@ func (e *Export) WriteTo(w io.Writer) (int64, error) {
 			}
 		}
 		h := &zip.FileHeader{Name: f.name, Method: zip.Deflate, Modified: now}
-		if vault.ImageType(f.name) != "" {
-			h.Method = zip.Store // already compressed
+		if compressed(f.name) {
+			h.Method = zip.Store
 		}
 		fw, err := z.CreateHeader(h)
 		if err != nil {
@@ -313,6 +313,18 @@ func (m *mapper) image(p, from string) (string, bool) {
 	return relURL(m.notes[from], name), true
 }
 
+// file returns where a vault file of any type at p is, from the note at
+// from, and takes it along. A single HTML page has nowhere to put it.
+func (m *mapper) file(p, from string) (string, bool) {
+	if vault.ImageType(p) != "" {
+		return m.image(p, from)
+	}
+	if m.inline {
+		return "", false
+	}
+	return m.image(p, from)
+}
+
 func (m *mapper) resolveNote(l markdown.Link, from string) string {
 	if m.ix == nil {
 		if l.Wiki {
@@ -343,6 +355,16 @@ func (m *mapper) resolveImage(target, from string, wiki bool) string {
 	return target
 }
 
+// resolveFile is resolveImage for a file of any type but a note: an
+// embed's target (![[a.pdf]]) that comes along as a link.
+func (m *mapper) resolveFile(target, from string) string {
+	p, err := m.v.FindFile(target, from)
+	if err != nil || vault.IsNote(p) {
+		return ""
+	}
+	return p
+}
+
 // html renders a note as a page.
 func (m *mapper) html(raw []byte, from string, theme *publish.Theme) ([]byte, error) {
 	title, body := publish.RenderNote(raw, publish.Options{Path: from, Resolver: resolver{m, from}})
@@ -370,6 +392,20 @@ func (r resolver) Image(target string, wiki bool) (string, bool) {
 		return "", false
 	}
 	return r.m.image(p, r.from)
+}
+
+// File links a vault file that is not a note or an image (FileResolver).
+func (r resolver) File(target string, wiki bool) (string, bool) {
+	p := target
+	if wiki {
+		p = r.m.resolveFile(target, r.from)
+	} else if !r.m.v.HasFile(target) || vault.IsNote(target) {
+		p = ""
+	}
+	if p == "" {
+		return "", false
+	}
+	return r.m.file(p, r.from)
 }
 
 // relURL is the relative URL of the export file to from the file from.
@@ -405,8 +441,21 @@ func escapeSegment(s string) string {
 	return b.String()
 }
 
-// images returns the vault paths of the images a note shows.
-func images(v *vault.Vault, raw []byte, from string) []string {
+// compressedTypes are formats that are compressed already: deflating
+// them again costs time and saves nothing.
+var compressedTypes = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".avif": true, ".heic": true,
+	".zip": true, ".gz": true, ".tgz": true, ".bz2": true, ".xz": true, ".zst": true, ".7z": true, ".rar": true,
+	".docx": true, ".xlsx": true, ".pptx": true, ".odt": true, ".ods": true, ".odp": true, ".epub": true,
+	".mp3": true, ".m4a": true, ".aac": true, ".ogg": true, ".opus": true, ".flac": true,
+	".mp4": true, ".m4v": true, ".mov": true, ".webm": true, ".mkv": true,
+}
+
+func compressed(name string) bool { return compressedTypes[strings.ToLower(path.Ext(name))] }
+
+// linkedFiles returns the vault paths of the files (not notes) a note
+// shows or links: images, PDFs and any other attachment.
+func linkedFiles(v *vault.Vault, raw []byte, from string) []string {
 	var out []string
 	for _, r := range markdown.Refs(frontmatter.Split(raw).Body(), vault.Folder(from)) {
 		var p string
@@ -418,7 +467,7 @@ func images(v *vault.Vault, raw []byte, from string) []string {
 		case r.File && v.HasFile(r.Target):
 			p = r.Target
 		}
-		if p != "" && vault.ImageType(p) != "" && !slices.Contains(out, p) {
+		if p != "" && !vault.IsNote(p) && !slices.Contains(out, p) {
 			out = append(out, p)
 		}
 	}

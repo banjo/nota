@@ -121,3 +121,36 @@ func TestSlug(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+type fileStub struct{ stub }
+
+func (fileStub) File(target string, wiki bool) (string, bool) {
+	if target == "saknas.pdf" {
+		return "", false
+	}
+	return "files/" + target, true
+}
+
+func TestRenderFiles(t *testing.T) {
+	const src = "# F\n\n[Avtal](../Attachments/a.pdf), ![[b.zip]], ![c](../Attachments/c.docx) och ![[saknas.pdf]].\n"
+	// Shared pages (no FileResolver): the text only.
+	shared := string(Render([]byte(src), Options{Path: "Projekt/F.md", Resolver: stub{}}))
+	if strings.Contains(shared, "a.pdf") || strings.Contains(shared, "href=\"files/") {
+		t.Errorf("shared page links files:\n%s", shared)
+	}
+	if !strings.Contains(shared, "Avtal") {
+		t.Errorf("shared page lost the text:\n%s", shared)
+	}
+	// An export links them.
+	out := string(Render([]byte(src), Options{Path: "Projekt/F.md", Resolver: fileStub{}}))
+	for _, w := range []string{
+		`<a href="files/Attachments/a.pdf" class="file">Avtal</a>`,
+		`<a href="files/b.zip" class="file">b.zip</a>`,
+		`<a href="files/Attachments/c.docx" class="file">c</a>`,
+		`<span class="unresolved">saknas.pdf</span>`,
+	} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %s in:\n%s", w, out)
+		}
+	}
+}
