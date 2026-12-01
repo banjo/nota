@@ -142,3 +142,18 @@ func TestFindFile(t *testing.T) {
 		t.Error("HasFile")
 	}
 }
+
+func TestFileLink(t *testing.T) {
+	for _, c := range []struct{ from, to, want string }{
+		{"Plan.md", "Attachments/a.pdf", "[a.pdf](Attachments/a.pdf)"},
+		{"Projekt/Nota/Plan.md", "Attachments/Kontrakt 2.pdf", "[Kontrakt 2.pdf](../../Attachments/Kontrakt%202.pdf)"},
+		{"Projekt/Plan.md", "Attachments/Avtal (slutlig).docx", "[Avtal (slutlig).docx](../Attachments/Avtal%20%28slutlig%29.docx)"},
+		{"Plan.md", "Attachments/a [1].zip", "[a \\[1\\].zip](Attachments/a%20%5B1%5D.zip)"},
+		{"Attachments/Om.md", "Attachments/Möte.png", "![](M%C3%B6te.png)"},
+		{"Plan.md", "Attachments/x+y&z.pdf", "[x+y&z.pdf](Attachments/x%2By%26z.pdf)"},
+	} {
+		if got := FileLink(c.from, c.to); got != c.want {
+			t.Errorf("FileLink(%q, %q) = %q, want %q", c.from, c.to, got, c.want)
+		}
+	}
+}

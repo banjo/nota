@@ -38,6 +38,7 @@ args to pick a vault other than the default.
 | `list_notes` | a folder, a tag, a `where` clause, `pinned` or a view |
 | `create_note` | a new note, in the inbox by default |
 | `append_to_note` | adds text to the end of a note |
+| `attach_file` | saves a file (base64, up to 100 MB) to `Attachments/`; with `note`, links it at the end of that note |
 | `update_note` | replaces a body; pass `expected_hash` from `read_note` to avoid overwriting newer edits |
 | `update_frontmatter` | properties and tags, line by line |
 | `replace_in_notes` | find and replace across note bodies; lists the matches unless `dry_run` is `false` |

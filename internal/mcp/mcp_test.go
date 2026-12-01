@@ -123,7 +123,7 @@ func TestTools(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	want := []string{"append_to_note", "create_folder", "create_note", "get_backlinks", "list_folders", "list_notes", "list_tags", "list_trash", "list_views",
+	want := []string{"append_to_note", "attach_file", "create_folder", "create_note", "get_backlinks", "list_folders", "list_notes", "list_tags", "list_trash", "list_views",
 		"move_note", "read_note", "replace_in_notes", "restore_note", "search_icons", "search_notes", "set_folder_icon", "update_frontmatter", "update_note"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("tools %q, want %q", names, want)
@@ -408,5 +408,41 @@ func TestCreateFollowsTransformHook(t *testing.T) {
 	call(t, cs, "create_note", map[string]any{"body": "Handla"}, &n)
 	if n.Path != "Inbox/Handla.md" {
 		t.Fatalf("unmatched note filed: %q", n.Path)
+	}
+}
+
+func TestAttachFile(t *testing.T) {
+	cs, m := connect(t, map[string]string{"Projekt/Avtal.md": "# Avtal\n"})
+	var out AttachOutput
+	call(t, cs, "attach_file", map[string]any{"name": "Kontrakt.pdf", "content_base64": "JVBERi0xLjQ="}, &out)
+	if out.Path != "Attachments/Kontrakt.pdf" || out.Link != "[Kontrakt.pdf](Attachments/Kontrakt.pdf)" || out.Note != "" {
+		t.Fatalf("attach: %+v", out)
+	}
+	if data, _ := m.ReadFile("Attachments/Kontrakt.pdf"); string(data) != "%PDF-1.4" {
+		t.Fatalf("saved %q", data)
+	}
+	call(t, cs, "attach_file", map[string]any{"name": "Kontrakt.pdf", "content_base64": "JVBERi0xLjQ=", "note": "Avtal"}, &out)
+	if out.Path != "Attachments/Kontrakt 2.pdf" || out.Note != "Projekt/Avtal.md" || out.Link != "[Kontrakt 2.pdf](../Attachments/Kontrakt%202.pdf)" {
+		t.Fatalf("attach to note: %+v", out)
+	}
+	if data, _ := m.ReadFile("Projekt/Avtal.md"); string(data) != "# Avtal\n[Kontrakt 2.pdf](../Attachments/Kontrakt%202.pdf)\n" {
+		t.Fatalf("note: %q", data)
+	}
+	for _, c := range []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{"name": "x.pdf", "content_base64": "!!"}, "base64"},
+		{map[string]any{"name": "x.md", "content_base64": "IyBh"}, "is a note"},
+		{map[string]any{"name": "", "content_base64": "IyBh"}, "name"},
+		{map[string]any{"name": "y.pdf", "content_base64": "IyBh", "note": "Saknas"}, "no note matches"},
+	} {
+		if msg := toolError(t, cs, "attach_file", c.args); !strings.Contains(msg, c.want) {
+			t.Errorf("%v: %q, want %q", c.args, msg, c.want)
+		}
+	}
+	// The file is not saved when the note is missing.
+	if _, err := m.ReadFile("Attachments/y.pdf"); err == nil {
+		t.Error("saved y.pdf for a missing note")
 	}
 }

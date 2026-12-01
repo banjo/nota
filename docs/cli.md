@@ -6,6 +6,7 @@ server). Every command takes `--json` (errors then go to stderr as JSON too) and
 
 ```sh
 nota add "Buy milk" --tag shopping            # New note in Inbox/.
+nota attach ~/Downloads/Contract.pdf --note Plan  # Into Attachments/, linked at the end of Plan.
 echo "# Plan" | nota add --folder Projects -   # Body from stdin.
 nota ls --tag projects --where status=draft --sort "updated desc"
 nota search "meeting anna"

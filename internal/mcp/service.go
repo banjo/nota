@@ -7,6 +7,7 @@ package mcp
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -650,6 +651,73 @@ func (s *Service) Restore(in RestoreInput) (RestoreOutput, error) {
 		return RestoreOutput{}, err
 	}
 	return RestoreOutput{Path: p, URI: URI(p)}, nil
+}
+
+// maxAttachment is the most a file may be: the sync server's default
+// (NOTA_SERVER_MAX_FILE_SIZE) and the app's cap.
+const maxAttachment = 100 << 20
+
+// AttachInput are the arguments of attach_file.
+type AttachInput struct {
+	Name          string `json:"name" jsonschema:"the file name, with its extension, e.g. Kontrakt.pdf; only the base is used"`
+	ContentBase64 string `json:"content_base64" jsonschema:"the file's bytes, base64 (standard encoding); up to 100 MB"`
+	Note          string `json:"note,omitempty" jsonschema:"also link the file at the end of this note: a path, title, unique prefix or nota://note/ URI"`
+}
+
+// AttachOutput is the result of attach_file.
+type AttachOutput struct {
+	Path string `json:"path" jsonschema:"where the file was saved, e.g. Attachments/Kontrakt 2.pdf"`
+	Link string `json:"link,omitempty" jsonschema:"the markdown that links it from the note"`
+	Note string `json:"note,omitempty" jsonschema:"the note the link was appended to"`
+}
+
+// AttachFile saves a file of any type but a note to the attachments
+// folder and, with a note, links it at the end of that note.
+func (s *Service) AttachFile(in AttachInput) (AttachOutput, error) {
+	if strings.TrimSpace(in.Name) == "" {
+		return AttachOutput{}, fmt.Errorf("%w: give the file's name", vault.ErrInvalidPath)
+	}
+	if base64.StdEncoding.DecodedLen(len(in.ContentBase64)) > maxAttachment+3 {
+		return AttachOutput{}, fmt.Errorf("%s is larger than 100 MB", in.Name)
+	}
+	data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(in.ContentBase64))
+	if err != nil {
+		return AttachOutput{}, fmt.Errorf("content_base64 is not valid base64: %w", err)
+	}
+	if len(data) > maxAttachment {
+		return AttachOutput{}, fmt.Errorf("%s is larger than 100 MB", in.Name)
+	}
+	if vault.IsNote(in.Name) {
+		return AttachOutput{}, fmt.Errorf("%s is a note: use create_note", in.Name)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	target := ""
+	if in.Note != "" {
+		if err := s.sync(); err != nil {
+			return AttachOutput{}, err
+		}
+		if target, err = s.resolve(in.Note); err != nil {
+			return AttachOutput{}, err
+		}
+	}
+	p, err := s.v.SaveAttachment(in.Name, data)
+	if err != nil {
+		return AttachOutput{}, err
+	}
+	out := AttachOutput{Path: p, Link: vault.FileLink(target, p)}
+	if target == "" {
+		return out, nil
+	}
+	n, err := s.v.Read(target)
+	if err != nil {
+		return AttachOutput{}, err
+	}
+	if _, _, err := s.v.Save(target, edit.Append(n.Raw, out.Link)); err != nil {
+		return AttachOutput{}, err
+	}
+	out.Note = target
+	return out, s.sync()
 }
 
 // FolderInput are the arguments of create_folder.

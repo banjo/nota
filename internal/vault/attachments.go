@@ -100,6 +100,50 @@ func (v *Vault) SaveAttachment(name string, data []byte) (string, error) {
 	return p, err
 }
 
+// FileLink is the markdown a note at from links the vault file at to
+// with, as the app writes it: ![](rel) for an image Nota shows, else
+// [name](rel), with rel relative to the note's folder and each segment
+// URL-encoded (parentheses too, so any name stays one link).
+func FileLink(from, to string) string {
+	a := strings.Split(Folder(from), "/")
+	if Folder(from) == "" {
+		a = nil
+	}
+	b := strings.Split(to, "/")
+	i := 0
+	for i < len(a) && i < len(b)-1 && a[i] == b[i] {
+		i++
+	}
+	var parts []string
+	for range a[i:] {
+		parts = append(parts, "..")
+	}
+	for _, s := range b[i:] {
+		parts = append(parts, encodeSegment(s))
+	}
+	rel := strings.Join(parts, "/")
+	if ImageType(to) != "" {
+		return "![](" + rel + ")"
+	}
+	name := path.Base(to)
+	label := strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`).Replace(name)
+	return "[" + label + "](" + rel + ")"
+}
+
+// encodeSegment is JavaScript's encodeURIComponent, plus ( and ).
+func encodeSegment(s string) string {
+	var b strings.Builder
+	for _, c := range []byte(s) {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-_.!~*'", c) >= 0 {
+			b.WriteByte(c)
+		} else {
+			const hex = "0123456789ABCDEF"
+			b.Write([]byte{'%', hex[c>>4], hex[c&15]})
+		}
+	}
+	return b.String()
+}
+
 // HasFile reports whether a file a note may show is at exactly rel: it
 // exists, and is not ignored or Nota's own.
 func (v *Vault) HasFile(rel string) bool {
