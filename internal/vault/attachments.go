@@ -2,20 +2,23 @@ package vault
 
 import (
 	"errors"
+	"io/fs"
 	"path"
 	"strings"
 )
 
-// Attachments are the vault's other files that notes show: images, by
-// ![](path) or ![[name]]. Pasted and dropped files all go to one folder
-// (docs/markdown.md); a note links them by path, so they can live
-// anywhere else too.
+// Attachments are the vault's other files that notes show or link:
+// images by ![](path) or ![[name]], any other file by [name](path) (or an
+// embed, which Nota shows as a file chip). Pasted, dropped and attached
+// files all go to one folder (docs/markdown.md); a note links them by
+// path, so they can live anywhere else too.
 
 // AttachmentsDir is the folder pasted and dropped files are saved in.
 const AttachmentsDir = "Attachments"
 
-// ErrNotImage is returned for an attachment that is not an image type
-// Nota shows.
+// ErrNotImage is returned when an image is asked for (shown or served
+// inline) and the file is not an image type Nota shows. Saving an
+// attachment accepts any file.
 var ErrNotImage = errors.New("not an image Nota can show")
 
 var imageTypes = map[string]string{
@@ -56,16 +59,37 @@ func (v *Vault) AttachmentsFolder() (dir string, ok bool) {
 	return dir, true
 }
 
-// SaveAttachment writes an image to AttachmentsDir under its own name,
+// executableTypes are extensions the OS would run rather than show.
+// Nota never opens them from a note: a vault syncs between devices, so
+// a click must not launch a file that arrived from elsewhere.
+var executableTypes = map[string]bool{
+	".app": true, ".exe": true, ".command": true, ".sh": true, ".bat": true,
+	".cmd": true, ".com": true, ".ps1": true, ".vbs": true, ".scr": true,
+	".jar": true, ".msi": true, ".dmg": true, ".pkg": true, ".appimage": true,
+	".desktop": true, ".lnk": true,
+}
+
+// IsExecutable reports whether a file must not be opened directly: its
+// extension is one the OS runs, or mode has an executable bit set.
+func IsExecutable(name string, mode fs.FileMode) bool {
+	if executableTypes[strings.ToLower(path.Ext(name))] {
+		return true
+	}
+	return mode.Perm()&0o111 != 0
+}
+
+// SaveAttachment writes any file to AttachmentsDir under its own name,
 // or with " 2", " 3" … when that is taken, and returns its vault path.
-// Only the base of name is used.
+// Only the base of name is used. Notes (.md) are refused with ErrNotNote:
+// they are imported, not attached.
 func (v *Vault) SaveAttachment(name string, data []byte) (string, error) {
-	base := path.Base(strings.ReplaceAll(name, `\`, "/"))
-	if base == "." || base == "/" || strings.HasPrefix(base, ".") {
+	slashed := strings.ReplaceAll(name, `\`, "/")
+	base := path.Base(slashed)
+	if base == "." || base == "/" || strings.HasPrefix(base, ".") || strings.HasSuffix(slashed, "/") {
 		return "", &PathError{Op: "attach", Path: name, Err: ErrInvalidPath}
 	}
-	if ImageType(base) == "" {
-		return "", &PathError{Op: "attach", Path: name, Err: ErrNotImage}
+	if IsNote(base) {
+		return "", &PathError{Op: "attach", Path: name, Err: ErrNotNote}
 	}
 	dir, _ := v.AttachmentsFolder()
 	p, err := v.FreeName(dir + "/" + base)

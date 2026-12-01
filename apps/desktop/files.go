@@ -88,7 +88,7 @@ func (f files) attach(w http.ResponseWriter, r *http.Request, name string) {
 	s.mu.Unlock()
 	if err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, vault.ErrNotImage) || errors.Is(err, vault.ErrInvalidPath) {
+		if errors.Is(err, vault.ErrNotNote) || errors.Is(err, vault.ErrInvalidPath) {
 			status = http.StatusBadRequest
 		}
 		http.Error(w, strings.TrimPrefix(err.Error(), "vault: "), status)

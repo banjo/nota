@@ -60,8 +60,8 @@ func TestFileScheme(t *testing.T) {
 	if c := changed(); !slices.Equal(c, []string{"Attachments/skiss.png"}) {
 		t.Fatalf("changed = %v", c)
 	}
-	if w := scheme(t, s, "POST", "notafile://attach/x.exe", "MZ"); w.Code != http.StatusBadRequest {
-		t.Fatalf("not an image: %d", w.Code)
+	if w := scheme(t, s, "POST", "notafile://attach/x.md", "# Note"); w.Code != http.StatusBadRequest {
+		t.Fatalf("a note: %d", w.Code)
 	}
 
 	// An image changed by another program (or sync) reloads in notes.
