@@ -61,10 +61,13 @@ export const renderText: PreviewRender = async (ctx) => {
       run: () => {
         pre.textContent = lines.join("\n");
         bar.firstElementChild?.remove();
-        if (!cut) bar.remove();
+        if (cut) return;
+        bar.remove();
+        frame.classList.remove("cm-preview-short");
       },
     });
     parts.push(bar);
   } else if (cut) parts.push(foot(cut));
+  if (parts.length > 1) frame.classList.add("cm-preview-short");
   ctx.body.replaceChildren(...parts);
 };

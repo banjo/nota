@@ -104,5 +104,6 @@ export const renderCsv: PreviewRender = async (ctx) => {
         `Showing ${CSV_ROWS} of ${count(body.length)}${truncated ? "+" : ""} rows${truncated ? " (the first 256 KB)" : ""}`,
       ),
     );
+  if (parts.length > 1) frame.classList.add("cm-preview-short");
   ctx.body.replaceChildren(...parts);
 };

@@ -62,6 +62,8 @@ ${actionIcons}
 .cm-preview-note { color: ${v("muted-foreground", "#6b6f78")}; font-size: 0.85em; }
 
 .cm-preview-frame { display: block; max-height: 360px; overflow: auto; overscroll-behavior: contain; }
+/* With a footer under it, the body stays 360 px: the height it had while loading. */
+.cm-preview-frame.cm-preview-short { max-height: 324px; }
 .cm-preview-foot {
   display: flex; align-items: center; gap: 12px; min-height: 36px; box-sizing: border-box;
   padding: 4px 12px; border-top: 1px solid ${v("hairline", "#e7e7e4")};

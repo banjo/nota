@@ -438,7 +438,7 @@ export const notaTheme = EditorView.theme({
   ".cm-preview-loading": { backgroundColor: v("code", "#f1f1ee") },
   '.cm-preview[data-kind="pdf"] .cm-preview-body': { height: "520px" },
   '.cm-preview[data-kind="text"] .cm-preview-loading, .cm-preview[data-kind="csv"] .cm-preview-loading':
-    { height: "240px" },
+    { height: "360px" },
   '.cm-preview[data-kind="audio"] .cm-preview-body': {
     height: "64px",
     padding: "12px",
