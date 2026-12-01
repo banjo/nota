@@ -18,6 +18,7 @@ import { OpenedFiles } from "./OpenedFiles.tsx";
 import { Onboarding, preloadScreens, Settings } from "./lazy.tsx";
 import { Palette } from "./Palette.tsx";
 import { VaultDialogs } from "../vaults/VaultDialogs.tsx";
+import { PluginRuntimeGate } from "../plugins/gate.tsx";
 import { HistoryDialog } from "./History.tsx";
 import { AttachmentsView } from "./Attachments.tsx";
 import { ExportDialog } from "./Export.tsx";
@@ -221,6 +222,7 @@ export function Shell({ children }: { children?: ReactNode }) {
       <ExportDialog />
       <IconPickerDialog />
       <ImportDialog />
+      <PluginRuntimeGate />
       {vaultFlow ? (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-background">
           <Onboarding flow="switch" initialMode={vaultFlow.mode} onCancel={closeVaultFlow} />

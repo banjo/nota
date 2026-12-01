@@ -1,16 +1,13 @@
-import {
-  type Note,
-  NotaError,
-  type NoteInfo,
-  type NotesClient,
-  type PluginInfo,
-  type PluginPermission,
-  type PropertyPatch,
+import type {
+  Note,
+  NoteInfo,
+  NotesClient,
+  PluginInfo,
+  PluginPermission,
+  PropertyPatch,
 } from "@nota/client";
-import type { QueryClient } from "@tanstack/react-query";
-import { keys, noteWritten } from "../queries.ts";
 import type { CallInfo } from "./host.ts";
-import { openNote as defaultOpenNote, type OpenNote } from "./openNote.ts";
+import type { OpenNote } from "./openNote.ts";
 import { PluginError } from "./rpc.ts";
 
 // Notes API v1 (docs/plugins.md): the method table a plugin's calls are
@@ -18,6 +15,10 @@ import { PluginError } from "./rpc.ts";
 // here on the host against the manifest, and checks its arguments.
 // Writes go through NotesClient, so they land in history and sync; a
 // write to the note open in the editor goes through the editor.
+//
+// It imports nothing but types from the rest of the app: it is loaded
+// lazily with the host (engine.ts), and a module shared with the main
+// bundle would be split out of it into a chunk of its own.
 
 export interface PickItem {
   value: string;
@@ -31,7 +32,10 @@ export type Prompt =
 
 export interface ApiContext {
   client: NotesClient;
-  queryClient?: QueryClient;
+  /** A write landed: update the caches (queries.ts noteWritten + the tree). */
+  written?: (note: Note) => void;
+  /** Notes moved: the tree changed. */
+  changed?: () => void;
   /** Opens a note. */
   open: (path: string) => void;
   /** A note moved: follow it if it is on screen. */
@@ -153,14 +157,9 @@ function patch(v: unknown): PropertyPatch {
   };
 }
 
-function wrote(c: ApiContext, n: Note) {
-  if (c.queryClient) {
-    noteWritten(c.queryClient, n);
-    void c.queryClient.invalidateQueries({ queryKey: keys.tree });
-  }
-}
+const wrote = (c: ApiContext, n: Note) => c.written?.(n);
 
-const editorOf = (c: ApiContext, path: string) => (c.openNote ?? defaultOpenNote)(path);
+const editorOf = (c: ApiContext, path: string) => c.openNote?.(path) ?? null;
 
 const conflict = (path: string) =>
   new PluginError("Conflict", `${path} changed while the plugin was writing it`);
@@ -241,7 +240,7 @@ const methods: Record<string, Method> = {
       await editorOf(c, path)?.flush();
       const r = await c.client.move(path, to === "" ? "/" : to);
       c.moved?.(r.from, r.path);
-      void c.queryClient?.invalidateQueries({ queryKey: keys.tree });
+      c.changed?.();
       return r.path;
     },
   },
@@ -303,7 +302,13 @@ export const API_METHODS: Readonly<Record<string, PluginPermission | null>> = Ob
 /** A backend error as the plugin sees it. */
 function pluginError(err: unknown): PluginError {
   if (err instanceof PluginError) return err;
-  if (err instanceof NotaError) {
+  const e = err as { name?: unknown; code?: unknown; status?: unknown; message?: unknown } | null;
+  // A plain error with a code, such as a pick replaced by another (prompt.ts).
+  if (typeof e?.code === "string" && e.name !== "NotaError")
+    return new PluginError(e.code, String(e.message));
+  // NotesClient's NotaError, by its shape (no import: see the top).
+  if (e?.name === "NotaError") {
+    const err = e as { code: string; status: number; message: string };
     const code =
       err.code === "not_found"
         ? "NotFound"

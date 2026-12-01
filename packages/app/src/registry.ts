@@ -28,6 +28,8 @@ export interface Command {
   group?: string;
   keywords?: string[];
   icon?: LucideIcon;
+  /** Who added it, shown dimmed beside the title (a plugin's name). */
+  source?: string;
   /** e.g. "mod+n", "mod+shift+i", "mod+\\" — mod is ⌘ on macOS, Ctrl elsewhere. */
   shortcut?: string;
   /** Hidden from the palette when false. */
