@@ -1,0 +1,336 @@
+import {
+  type Note,
+  NotaError,
+  type NoteInfo,
+  type NotesClient,
+  type PluginInfo,
+  type PluginPermission,
+  type PropertyPatch,
+} from "@nota/client";
+import type { QueryClient } from "@tanstack/react-query";
+import { keys, noteWritten } from "../queries.ts";
+import type { CallInfo } from "./host.ts";
+import { openNote as defaultOpenNote, type OpenNote } from "./openNote.ts";
+import { PluginError } from "./rpc.ts";
+
+// Notes API v1 (docs/plugins.md): the method table a plugin's calls are
+// answered from. Every method names the permission it needs, checked
+// here on the host against the manifest, and checks its arguments.
+// Writes go through NotesClient, so they land in history and sync; a
+// write to the note open in the editor goes through the editor.
+
+export interface PickItem {
+  value: string;
+  label: string;
+  detail?: string;
+}
+
+export type Prompt =
+  | { kind: "pick"; items: PickItem[]; placeholder?: string }
+  | { kind: "input"; placeholder?: string; value?: string };
+
+export interface ApiContext {
+  client: NotesClient;
+  queryClient?: QueryClient;
+  /** Opens a note. */
+  open: (path: string) => void;
+  /** A note moved: follow it if it is on screen. */
+  moved?: (from: string, to: string) => void;
+  toast: (text: string, plugin: PluginInfo) => void;
+  /** Turns ⌘K into a pick or input step; the answer, or null on Esc. */
+  prompt: (p: Prompt, plugin: PluginInfo) => Promise<string | null>;
+  /** The editor's handle for a path, when that note is open. */
+  openNote?: (path: string) => OpenNote | null;
+}
+
+type Method = {
+  permission?: PluginPermission;
+  run(c: ApiContext, args: unknown[], plugin: PluginInfo, call: CallInfo): Promise<unknown>;
+};
+
+export const PICK_MAX = 1000;
+const TEXT_MAX = 200;
+
+const bad = (message: string) => new PluginError("InvalidArgument", message);
+
+function str(v: unknown, name: string, max = 10_000): string {
+  if (typeof v !== "string") throw bad(`${name} must be a string`);
+  if (v.length > max) throw bad(`${name} is longer than ${max} characters`);
+  return v;
+}
+
+function optStr(v: unknown, name: string, max?: number): string | undefined {
+  return v === undefined || v === null ? undefined : str(v, name, max);
+}
+
+function obj(v: unknown, name: string): Record<string, unknown> {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== "object" || Array.isArray(v)) throw bad(`${name} must be an object`);
+  return v as Record<string, unknown>;
+}
+
+function strings(v: unknown, name: string): string[] | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!Array.isArray(v) || v.some((x) => typeof x !== "string"))
+    throw bad(`${name} must be a list of strings`);
+  return v as string[];
+}
+
+/**
+ * A vault path a plugin may touch: relative, no empty, `.` or `..`
+ * segments, and no segment that starts with a dot, so `.nota/` (hooks,
+ * plugins, the index) and other hidden files stay out of reach.
+ */
+export function checkPath(v: unknown, name = "path"): string {
+  const p = str(v, name, 1024);
+  if (!p) throw bad(`${name} is empty`);
+  if (p.startsWith("/") || p.includes("\\") || p.includes("\0"))
+    throw bad(`${name} must be a path inside the vault`);
+  for (const seg of p.split("/")) {
+    if (!seg) throw bad(`${name} has an empty segment`);
+    if (seg.startsWith(".")) throw bad(`${name} may not name a hidden file or folder`);
+  }
+  return p;
+}
+
+/** A note's path: a vault path ending in .md. */
+function notePath(v: unknown, name = "path"): string {
+  const p = checkPath(v, name);
+  if (!p.toLowerCase().endsWith(".md")) throw bad(`${name} must be a note (.md)`);
+  return p;
+}
+
+/** A folder: "/" or "" is the vault root, else a vault path. */
+function folder(v: unknown, name = "folder"): string {
+  if (v === "/" || v === "") return v;
+  return checkPath(v, name);
+}
+
+const visible = (n: { path: string }) => !n.path.split("/").some((s) => s.startsWith("."));
+
+/** A note in a list, as plain JSON in the API's shape. */
+function info(n: NoteInfo) {
+  return {
+    path: n.path,
+    folder: n.folder,
+    title: n.title,
+    tags: [...n.tags],
+    properties: { ...n.properties },
+    ...(n.created ? { created: n.created } : {}),
+    ...(n.updated ? { updated: n.updated } : {}),
+    modified: n.modified,
+    ...(n.snippet ? { snippet: n.snippet } : {}),
+  };
+}
+
+const note = (n: Note) => ({ ...info(n), body: n.body, content: n.content });
+
+function listQuery(v: unknown) {
+  const q = obj(v, "query");
+  const limit = q.limit;
+  if (limit !== undefined && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1))
+    throw bad("limit must be a positive whole number");
+  return {
+    ...(q.folder !== undefined ? { folder: q.folder === "/" ? "" : folder(q.folder) } : {}),
+    ...(q.tag !== undefined ? { tag: str(q.tag, "tag", 200) } : {}),
+    ...(q.where !== undefined ? { where: strings(q.where, "where") } : {}),
+    ...(q.sort !== undefined ? { sort: str(q.sort, "sort", 100) } : {}),
+    ...(limit !== undefined ? { limit: Math.min(limit as number, 1000) } : {}),
+  };
+}
+
+function patch(v: unknown): PropertyPatch {
+  const p = obj(v, "patch");
+  const tags = p.tags === undefined ? undefined : obj(p.tags, "tags");
+  return {
+    ...(p.set !== undefined ? { set: obj(p.set, "set") } : {}),
+    ...(p.unset !== undefined ? { unset: strings(p.unset, "unset") } : {}),
+    ...(tags
+      ? {
+          tags: { add: strings(tags.add, "tags.add"), remove: strings(tags.remove, "tags.remove") },
+        }
+      : {}),
+  };
+}
+
+function wrote(c: ApiContext, n: Note) {
+  if (c.queryClient) {
+    noteWritten(c.queryClient, n);
+    void c.queryClient.invalidateQueries({ queryKey: keys.tree });
+  }
+}
+
+const editorOf = (c: ApiContext, path: string) => (c.openNote ?? defaultOpenNote)(path);
+
+const conflict = (path: string) =>
+  new PluginError("Conflict", `${path} changed while the plugin was writing it`);
+
+const methods: Record<string, Method> = {
+  "notes.list": {
+    permission: "notes:read",
+    run: async (c, [q]) => (await c.client.list(listQuery(q))).filter(visible).map(info),
+  },
+  "notes.search": {
+    permission: "notes:read",
+    run: async (c, [q, f]) =>
+      (await c.client.search(str(q, "query", 1000), listQuery(f))).filter(visible).map(info),
+  },
+  "notes.get": {
+    permission: "notes:read",
+    run: async (c, [p]) => note(await c.client.get(notePath(p))),
+  },
+  "notes.tags": {
+    permission: "notes:read",
+    run: async (c) => (await c.client.tags()).map((t) => ({ tag: t.tag, count: t.count })),
+  },
+  "notes.create": {
+    permission: "notes:write",
+    run: async (c, [input]) => {
+      const i = obj(input, "input");
+      const n = await c.client.create({
+        title: optStr(i.title, "title", 200),
+        body: optStr(i.body, "body", 1 << 20),
+        folder: i.folder === undefined ? undefined : i.folder === "" ? "/" : folder(i.folder),
+        tags: strings(i.tags, "tags"),
+        properties: i.properties === undefined ? undefined : obj(i.properties, "properties"),
+      });
+      wrote(c, n);
+      return note(n);
+    },
+  },
+  "notes.save": {
+    permission: "notes:write",
+    run: async (c, [p, b]) => {
+      const path = notePath(p);
+      const body = str(b, "body", 1 << 20);
+      const editor = editorOf(c, path);
+      if (editor) {
+        try {
+          await editor.write(body);
+        } catch {
+          throw conflict(path);
+        }
+        return note(await c.client.get(path));
+      }
+      const cur = await c.client.get(path);
+      const r = await c.client.save(path, body, { version: cur.version, hash: cur.hash });
+      if (r.conflict) throw conflict(path);
+      wrote(c, r.note);
+      return note(r.note);
+    },
+  },
+  "notes.setProperties": {
+    permission: "notes:write",
+    run: async (c, [p, pt]) => {
+      const path = notePath(p);
+      const change = patch(pt);
+      // Typing in progress lands first, so the patch builds on it.
+      await editorOf(c, path)?.flush();
+      const cur = await c.client.get(path);
+      const r = await c.client.patch(path, change, { version: cur.version, hash: cur.hash });
+      if (r.conflict) throw conflict(path);
+      wrote(c, r.note);
+      return note(r.note);
+    },
+  },
+  "notes.move": {
+    permission: "notes:write",
+    run: async (c, [p, f]) => {
+      const path = notePath(p);
+      const to = folder(f);
+      await editorOf(c, path)?.flush();
+      const r = await c.client.move(path, to === "" ? "/" : to);
+      c.moved?.(r.from, r.path);
+      void c.queryClient?.invalidateQueries({ queryKey: keys.tree });
+      return r.path;
+    },
+  },
+  "ui.toast": {
+    run: async (c, [t], plugin) => {
+      c.toast(str(t, "text", TEXT_MAX), plugin);
+      return null;
+    },
+  },
+  "ui.open": {
+    run: async (c, [p]) => {
+      c.open(notePath(p));
+      return null;
+    },
+  },
+  "ui.pick": {
+    run: async (c, [o], plugin, call) => {
+      if (!call.active) throw new PluginError("NoCommand", "pick works only while a command runs");
+      const opts = obj(o, "options");
+      if (!Array.isArray(opts.items)) throw bad("items must be a list");
+      if (opts.items.length > PICK_MAX) throw bad(`a pick has at most ${PICK_MAX} items`);
+      const items = opts.items.map((x, i) => {
+        const it = obj(x, `items[${i}]`);
+        return {
+          value: str(it.value, `items[${i}].value`, 1000),
+          label: str(it.label, `items[${i}].label`, TEXT_MAX),
+          ...(it.detail !== undefined
+            ? { detail: str(it.detail, `items[${i}].detail`, TEXT_MAX) }
+            : {}),
+        };
+      });
+      return c.prompt(
+        { kind: "pick", items, placeholder: optStr(opts.placeholder, "placeholder", TEXT_MAX) },
+        plugin,
+      );
+    },
+  },
+  "ui.input": {
+    run: async (c, [o], plugin, call) => {
+      if (!call.active) throw new PluginError("NoCommand", "input works only while a command runs");
+      const opts = obj(o, "options");
+      return c.prompt(
+        {
+          kind: "input",
+          placeholder: optStr(opts.placeholder, "placeholder", TEXT_MAX),
+          value: optStr(opts.value, "value", 1000),
+        },
+        plugin,
+      );
+    },
+  },
+};
+
+/** The API's methods and the permission each needs, for docs and tests. */
+export const API_METHODS: Readonly<Record<string, PluginPermission | null>> = Object.fromEntries(
+  Object.entries(methods).map(([m, d]) => [m, d.permission ?? null]),
+);
+
+/** A backend error as the plugin sees it. */
+function pluginError(err: unknown): PluginError {
+  if (err instanceof PluginError) return err;
+  if (err instanceof NotaError) {
+    const code =
+      err.code === "not_found"
+        ? "NotFound"
+        : err.code === "exists" || err.code === "conflict"
+          ? "Conflict"
+          : err.status === 400 || err.status === 422
+            ? "InvalidArgument"
+            : "Failed";
+    return new PluginError(code, err.message);
+  }
+  return new PluginError("Failed", String((err as Error)?.message ?? err));
+}
+
+/** The handler PluginHost answers a plugin's calls with. */
+export function createPluginApi(c: ApiContext) {
+  return async (plugin: PluginInfo, method: string, args: unknown[], call: CallInfo) => {
+    const m = Object.hasOwn(methods, method) ? methods[method] : undefined;
+    if (!m) throw new PluginError("UnknownMethod", `there is no ${method}`);
+    if (m.permission && !(plugin.permissions ?? []).includes(m.permission))
+      throw new PluginError(
+        "PermissionDenied",
+        `${method} needs the ${m.permission} permission, which ${plugin.name} does not ask for`,
+      );
+    try {
+      return await m.run(c, args, plugin, call);
+    } catch (err) {
+      throw pluginError(err);
+    }
+  };
+}
