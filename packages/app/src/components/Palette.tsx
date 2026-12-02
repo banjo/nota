@@ -42,6 +42,8 @@ import {
   useContributions,
 } from "../registry.ts";
 import { currentPath, type PaletteMode, useUI } from "../state.ts";
+import { PluginStep } from "../plugins/PluginStep.tsx";
+import { pluginEnterHint, promptValue, usePluginPrompt } from "../plugins/prompt.ts";
 
 // ⌘K (the "Fokus" prototype): search notes, run commands, move notes.
 // It opens instantly: keyboard-driven, used all day, so no animation.
@@ -94,6 +96,7 @@ const CommandRow = memo(function CommandRow({
     >
       {c.icon ? <c.icon className="size-[15px]" strokeWidth={1.75} /> : null}
       <span className="flex-1 truncate">{c.title}</span>
+      {c.source ? <span className="ml-3 shrink-0 text-small text-faint">{c.source}</span> : null}
       {c.shortcut ? <CommandShortcut>{label(c.shortcut)}</CommandShortcut> : null}
     </CommandItem>
   );
@@ -353,6 +356,7 @@ export function Palette() {
   const fileName = useOpened(
     (s) => s.previews.find((p) => p.id === palette.path)?.name ?? "the file",
   );
+  const promptText = usePluginPrompt((s) => s.prompt?.placeholder ?? s.prompt?.from ?? "");
   const title = {
     all: "Search and commands",
     move: "Add note to folder",
@@ -360,6 +364,7 @@ export function Palette() {
     newFolder: "Add folder",
     saveExternal: "Save to vault",
     moveExternal: "Move into vault",
+    plugin: "Plugin",
   }[mode];
   const placeholder = {
     all: "Search notes or type a command",
@@ -368,6 +373,7 @@ export function Palette() {
     newFolder: "Folder name, e.g. Projects/Ideas",
     saveExternal: `Save “${fileName}” in folder…`,
     moveExternal: `Move “${fileName}” into folder…`,
+    plugin: promptText,
   }[mode];
 
   return (
@@ -389,7 +395,7 @@ export function Palette() {
         {/* Mounted while open, once per mode: each open starts from an
             empty query, and typing re-renders this, not the dialog. */}
         <PaletteBody
-          key={palette.mode}
+          key={palette.mode === "plugin" ? `plugin:${palette.path}` : palette.mode}
           mode={mode}
           path={palette.path}
           moving={moving}
@@ -414,7 +420,7 @@ function PaletteBody({
   placeholder: string;
   close: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => (mode === "plugin" ? promptValue() : ""));
   const deferred = useDeferredValue(query);
   return (
     <Command shouldFilter={false} loop className="max-[720px]:min-h-0 max-[720px]:flex-1">
@@ -445,6 +451,8 @@ function PaletteBody({
           <FolderMode query={deferred} path={moving} close={close} />
         ) : mode === "noteIn" ? (
           <FolderMode query={deferred} close={close} />
+        ) : mode === "plugin" ? (
+          <PluginStep query={deferred} />
         ) : mode === "newFolder" ? (
           <NewFolderMode query={deferred} base={path ?? ""} close={close} />
         ) : (
@@ -453,7 +461,7 @@ function PaletteBody({
       </CommandList>
       <div className="flex gap-3.5 border-t border-divider px-3.5 py-[9px] text-micro text-faint max-[720px]:hidden">
         <span>↑↓ select</span>
-        <span>↵ open</span>
+        <span>{mode === "plugin" ? pluginEnterHint() : "↵ open"}</span>
         <span>esc close</span>
       </div>
     </Command>

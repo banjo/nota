@@ -97,6 +97,8 @@ Read the reference that matches the task:
   (`.nota/hooks.toml`): [references/views-and-hooks.md](references/views-and-hooks.md).
 - Colour themes as vault plugins (`.nota/plugins/<id>/manifest.json`):
   [references/themes.md](references/themes.md).
+- UI plugins (a plugin's own JavaScript adding ⌘K commands, run in a sandbox, enabled per
+  device): [references/plugins.md](references/plugins.md).
 - Syncing a vault, devices, conflicts, version history, restore and sharing a note as a web page:
   [references/sync.md](references/sync.md).
 - Running the sync server (`nota serve`, Docker, accounts, tokens, blobs, backups):

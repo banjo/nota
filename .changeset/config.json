@@ -4,7 +4,15 @@
   "access": "restricted",
   "changelog": ["@changesets/changelog-github", { "repo": "banjo/nota", "disableThanks": true }],
   "commit": false,
-  "ignore": ["@nota/app", "@nota/client", "@nota/editor", "@nota/ui", "@nota/web", "@nota/landing"],
+  "ignore": [
+    "@nota/app",
+    "@nota/client",
+    "@nota/editor",
+    "@nota/plugin-api",
+    "@nota/ui",
+    "@nota/web",
+    "@nota/landing"
+  ],
   "fixed": [],
   "linked": [],
   "updateInternalDependencies": "patch",

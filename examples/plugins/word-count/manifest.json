@@ -1,0 +1,28 @@
+{
+  "name": "Word count",
+  "version": "0.1.0",
+  "author": "Nota",
+  "description": "The open note's word count in the status bar, open todos as badges in the sidebar and in a panel under each note.",
+  "apiVersion": 1,
+  "main": "main.js",
+  "activation": "startup",
+  "permissions": ["notes:read"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "count",
+        "title": "Word count of this note",
+        "group": "Notes",
+        "keywords": ["words", "characters", "reading time"],
+        "icon": "hash"
+      },
+      {
+        "id": "badges",
+        "title": "Todo badges: on/off",
+        "group": "View",
+        "keywords": ["todo", "tasks", "sidebar"],
+        "icon": "check"
+      }
+    ]
+  }
+}

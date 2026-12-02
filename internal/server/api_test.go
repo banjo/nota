@@ -288,6 +288,61 @@ func TestWebAPINotes(t *testing.T) {
 		ps.Plugins[0].Dir != ".nota/plugins/night" || ps.Plugins[0].Contributes.Themes[0].Dark["ink"] != "#8be9fd" {
 		t.Fatalf("plugins: %d %v %+v", st, m, ps)
 	}
+	// A plugin with code: listed with its hash, its code read with the same hash.
+	code := `{"apiVersion":1,"main":"main.js","permissions":["notes:read"],"contributes":{"commands":[{"id":"go","title":"Go"}]}}`
+	if st, _, _ := e.put(tok, ".nota/plugins/coder/manifest.json", 0, code); st != 200 {
+		t.Fatal(st)
+	}
+	if st, _, _ := e.put(tok, ".nota/plugins/coder/main.js", 0, "nota.command('go', () => {})"); st != 200 {
+		t.Fatal(st)
+	}
+	if st, m := b.call("GET", api+"/plugins", nil, &ps); st != 200 || len(ps.Plugins) != 2 ||
+		ps.Plugins[0].ID != "coder" || len(ps.Plugins[0].Hash) != 64 || ps.Plugins[0].Contributes.Commands[0].Title != "Go" {
+		t.Fatalf("plugins with code: %d %v %+v", st, m, ps)
+	}
+	var pc plugins.Code
+	if st, m := b.call("GET", api+"/plugins/coder/code", nil, &pc); st != 200 || pc.Hash != ps.Plugins[0].Hash ||
+		pc.Code != "nota.command('go', () => {})" {
+		t.Fatalf("plugin code: %d %v %+v", st, m, pc)
+	}
+	if st, _ := b.call("GET", api+"/plugins/nope/code", nil, nil); st != 404 {
+		t.Fatalf("unknown plugin: %d", st)
+	}
+	if st, _ := b.call("GET", api+"/plugins/night/code", nil, nil); st != 422 {
+		t.Fatalf("plugin without code: %d", st)
+	}
+	// A plugin's storage: data.json, written as a new version that syncs.
+	var pd struct{ Data json.RawMessage }
+	if st, m := b.call("GET", api+"/plugins/coder/data", nil, &pd); st != 200 || string(pd.Data) != "null" {
+		t.Fatalf("no data yet: %d %v %s", st, m, pd.Data)
+	}
+	if st, m := b.call("PUT", api+"/plugins/coder/data", map[string]any{"data": map[string]any{"n": 1}}, nil); st != 200 {
+		t.Fatalf("set data: %d %v", st, m)
+	}
+	if st, m := b.call("GET", api+"/plugins/coder/data", nil, &pd); st != 200 || string(pd.Data) != `{"n":1}` {
+		t.Fatalf("data: %d %v %s", st, m, pd.Data)
+	}
+	synced := false
+	for _, c := range e.changes(tok, 0, 1000).Entries {
+		synced = synced || c.Path == ".nota/plugins/coder/data.json"
+	}
+	if !synced {
+		t.Fatal("data.json is not in the sync log")
+	}
+	var after struct{ Plugins []plugins.Plugin }
+	if b.call("GET", api+"/plugins", nil, &after); after.Plugins[0].Hash != ps.Plugins[0].Hash {
+		t.Fatalf("the hash changed with data.json: %+v", after.Plugins[0])
+	}
+	big := map[string]any{"data": strings.Repeat("x", plugins.MaxData)}
+	if st, _ := b.call("PUT", api+"/plugins/coder/data", big, nil); st != 413 {
+		t.Fatalf("too large: %d", st)
+	}
+	if st, _ := b.call("PUT", api+"/plugins/nope/data", map[string]any{"data": 1}, nil); st != 404 {
+		t.Fatalf("unknown plugin: %d", st)
+	}
+	if st, _ := b.call("PUT", api+"/plugins/night/data", map[string]any{"data": 1}, nil); st != 422 {
+		t.Fatalf("plugin without code: %d", st)
+	}
 	// Raw files (attachments) for the browser.
 	if st, _, _ := e.put(tok, "attachments/a.png", 0, "PNG"); st != 200 {
 		t.Fatal(st)

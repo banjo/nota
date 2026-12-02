@@ -18,7 +18,6 @@ import type {
   MoveResult,
   Note,
   NoteInfo,
-  PluginInfo,
   PropertyPatch,
   ReplaceNote,
   ReplacePick,
@@ -34,6 +33,7 @@ import type {
   ViewInfo,
   WriteResult,
 } from "./types.ts";
+import { toPluginCode, toPluginInfo } from "./plugins.ts";
 
 /** The part of EventSource the client uses, so tests can fake it. */
 export interface EventSourceLike {
@@ -359,7 +359,18 @@ export function createHttpClient(options: HttpClientOptions): NotesClient {
     },
     tags: async () => (await request<{ tags: TagCount[] }>("GET", "/tags")).tags,
     views: async () => (await request<{ views: ViewInfo[] }>("GET", "/views")).views,
-    plugins: async () => (await request<{ plugins: PluginInfo[] }>("GET", "/plugins")).plugins,
+    plugins: async () =>
+      ((await request<{ plugins: unknown[] | null }>("GET", "/plugins")).plugins ?? []).map(
+        toPluginInfo,
+      ),
+    pluginCode: async (id: string) =>
+      toPluginCode(await request<unknown>("GET", `/plugins/${encodeURIComponent(id)}/code`)),
+    pluginData: async (id: string) =>
+      (await request<{ data?: unknown }>("GET", `/plugins/${encodeURIComponent(id)}/data`)).data ??
+      null,
+    async setPluginData(id: string, data: unknown) {
+      await request("PUT", `/plugins/${encodeURIComponent(id)}/data`, { body: { data } });
+    },
     async history(path: string): Promise<HistoryEntry[]> {
       const h = await request<{ versions: ServerEntry[] }>("GET", `/history/${escapePath(path)}`);
       return h.versions.map((e) => ({

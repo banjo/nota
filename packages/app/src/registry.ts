@@ -28,6 +28,8 @@ export interface Command {
   group?: string;
   keywords?: string[];
   icon?: LucideIcon;
+  /** Who added it, shown dimmed beside the title (a plugin's name). */
+  source?: string;
   /** e.g. "mod+n", "mod+shift+i", "mod+\\" — mod is ⌘ on macOS, Ctrl elsewhere. */
   shortcut?: string;
   /** Hidden from the palette when false. */
@@ -68,6 +70,19 @@ export interface Panel {
   when?: (note: Note) => boolean;
 }
 
+/** An item in the note page's status bar (wide layouts only). */
+export interface StatusItem {
+  id: string;
+  /** Lower first. */
+  order?: number;
+  text: string;
+  tooltip?: string;
+  /** A ⌘K command (registry id) that a click runs. */
+  command?: string;
+  /** Who added it (a plugin's name). */
+  source?: string;
+}
+
 export interface Suggestion {
   /** Folder to move to ("" is the root). */
   folder: string;
@@ -90,6 +105,7 @@ interface Kinds {
   inboxSuggester: InboxSuggester;
   /** A colour theme for Settings › Appearance (theme/themes.ts). */
   theme: ColorTheme;
+  statusItem: StatusItem;
 }
 export type ContributionKind = keyof Kinds;
 
@@ -101,6 +117,7 @@ export class Registry {
     panel: new Map(),
     inboxSuggester: new Map(),
     theme: new Map(),
+    statusItem: new Map(),
   };
   private snapshots = new Map<ContributionKind, unknown[]>();
   private listeners = new Set<() => void>();
@@ -165,5 +182,6 @@ export function useRegistry(): Registry {
 /** The live list of contributions of a kind. */
 export function useContributions<K extends ContributionKind>(kind: K): Kinds[K][] {
   const r = useRegistry();
-  return useSyncExternalStore(r.subscribe, () => r.get(kind));
+  const get = () => r.get(kind);
+  return useSyncExternalStore(r.subscribe, get, get);
 }

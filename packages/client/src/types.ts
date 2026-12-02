@@ -230,6 +230,19 @@ export interface PluginTheme {
   dark?: ThemeTokens;
 }
 
+/** What a plugin's code may do (docs/plugins.md). */
+export type PluginPermission = "notes:read" | "notes:write" | "network";
+
+/** A ⌘K command a plugin declares in its manifest. */
+export interface PluginCommand {
+  id: string;
+  title: string;
+  group?: string;
+  keywords?: string[];
+  /** A lucide name from internal/plugins/icons.json. */
+  icon?: string;
+}
+
 /** A plugin from .nota/plugins/<folder>/manifest.json. */
 export interface PluginInfo {
   id: string;
@@ -237,11 +250,26 @@ export interface PluginInfo {
   version?: string;
   description?: string;
   author?: string;
-  contributes: { themes: PluginTheme[] };
+  /** The plugin API its code is written for; set with `main`. */
+  apiVersion?: number;
+  /** The plugin's code, a .js file in its folder. */
+  main?: string;
+  permissions?: PluginPermission[];
+  /** "startup": boots once the app is idle, else on its first command. */
+  activation?: "startup";
+  contributes: { themes: PluginTheme[]; commands?: PluginCommand[] };
+  /** Pins the plugin's files, for a plugin with code (docs/plugins.md). */
+  hash?: string;
   /** The plugin's folder in the vault. */
   dir: string;
   /** Why the plugin did not load; nothing else is set then. */
   error?: string;
+}
+
+/** A plugin's code with the hash of the files it was read with. */
+export interface PluginCode {
+  hash: string;
+  code: string;
 }
 
 export interface CreateInput {

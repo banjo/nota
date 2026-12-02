@@ -6,7 +6,9 @@ import {
   refreshMedia,
   replaceDoc,
   revealAnchor,
+  selectionText,
   setEditorMode,
+  textEdit,
 } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import { cn } from "@nota/ui/utils";
@@ -22,6 +24,7 @@ import { filename, joinTitle, splitTitle, stem, type TitleParts } from "../lib/n
 import type { NoteMode } from "../lib/noteMode.ts";
 import { keys, noteBase, noteWritten, setNoteBase } from "../queries.ts";
 import { useNoteMode, useUI } from "../state.ts";
+import { attachOpenNote } from "../plugins/openNote.ts";
 
 // The note's body: a title field (the first line) and the live-preview
 // editor (the rest). Edits save themselves after a short pause; a save
@@ -253,6 +256,32 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
     };
     // The editor is keyed by path; later note updates arrive below.
   }, [path]);
+
+  // A plugin writes this note through the editor, so the write is
+  // serialised with typing (plugins/openNote.ts).
+  useEffect(
+    () =>
+      attachOpenNote({
+        path,
+        flush: () => save(),
+        write: async (text) => {
+          load(text);
+          await save();
+          for (let i = 0; i < 500 && (inFlight.current || queued.current); i++)
+            await new Promise((r) => setTimeout(r, 20));
+          if (inConflict.current || saved.current !== text) throw new Error("conflict");
+        },
+        text: () => {
+          const v = view.current;
+          if (!v || modeRef.current === "reading") return null;
+          return {
+            selection: () => selectionText(v.state),
+            edit: (t, replace) => v.dispatch(textEdit(v.state, t, replace)),
+          };
+        },
+      }),
+    [path],
+  );
 
   // Images or embedded notes changed elsewhere (sync, another program):
   // they load again. The web's events don't say what changed.

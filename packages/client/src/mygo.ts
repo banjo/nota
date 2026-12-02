@@ -19,7 +19,6 @@ import type {
   NoteInfo,
   Opened,
   OpenerApi,
-  PluginInfo,
   PropertyPatch,
   ReplaceNote,
   ReplacePick,
@@ -39,6 +38,7 @@ import type {
   ViewInfo,
   WriteResult,
 } from "./types.ts";
+import { toPluginCode, toPluginInfo } from "./plugins.ts";
 
 /** A MyGo event: `events.name.on(listener)` returns an unsubscribe. */
 export interface MygoEvent<T> {
@@ -92,7 +92,12 @@ export interface MygoBindings {
     }>;
     tags(): Promise<TagCount[] | null>;
     views(): Promise<ViewInfo[] | null>;
-    plugins(): Promise<PluginInfo[] | null>;
+    // Mapped field by field (plugins.ts).
+    plugins(): Promise<unknown[] | null>;
+    pluginCode(id: string): Promise<unknown>;
+    /** JSON text: the plugin's data.json, "null" when it has none. */
+    pluginData(id: string): Promise<string>;
+    setPluginData(id: string, data: string): Promise<void>;
     history(path: string): Promise<HistoryEntry[] | null>;
     historyVersion(path: string, version: number): Promise<string | null>;
     trash(): Promise<TrashItem[] | null>;
@@ -327,7 +332,10 @@ export function createMygoClient(b: MygoBindings): NotesClient {
     },
     tags: async () => list(await v.tags()),
     views: async () => list(await v.views()),
-    plugins: async () => list(await v.plugins()),
+    plugins: async () => list(await v.plugins()).map(toPluginInfo),
+    pluginCode: async (id) => toPluginCode(await v.pluginCode(id)),
+    pluginData: async (id) => JSON.parse(await v.pluginData(id)) as unknown,
+    setPluginData: (id, data) => v.setPluginData(id, JSON.stringify(data ?? null)),
     history: async (path) => list(await v.history(path)),
     historyVersion: async (path, version) => (await v.historyVersion(path, version)) ?? null,
     restore: (path, version) => v.restore(path, version),

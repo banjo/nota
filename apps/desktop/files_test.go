@@ -3,6 +3,8 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -84,6 +86,28 @@ func TestFileScheme(t *testing.T) {
 	if c := changed(); !slices.Equal(c, []string{"Attachments/skiss.png"}) {
 		t.Fatalf("changed = %v", c)
 	}
+	// Only the app's own page may save files: not a plugin's sandbox
+	// (Origin: null) and not another page.
+	for _, origin := range []string{"null", "https://evil.example", "notafile://vault"} {
+		req := httptest.NewRequest("POST", "notafile://attach/evil.png", strings.NewReader("X"))
+		req.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		files{s}.ServeHTTP(w, req)
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("attach from %s: %d", origin, w.Code)
+		}
+	}
+	req := httptest.NewRequest("POST", "notafile://attach/ok.png", strings.NewReader("Y"))
+	req.Header.Set("Origin", "mygo://localhost")
+	ok := httptest.NewRecorder()
+	files{s}.ServeHTTP(ok, req)
+	if ok.Code != http.StatusCreated {
+		t.Fatalf("attach from the app's page: %d %q", ok.Code, ok.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Attachments", "evil.png")); !os.IsNotExist(err) {
+		t.Fatalf("a refused attach was saved: %v", err)
+	}
+	changed()
 	if w := scheme(t, s, "POST", "notafile://attach/x.md", "# Note"); w.Code != http.StatusBadRequest {
 		t.Fatalf("a note: %d", w.Code)
 	}

@@ -1151,9 +1151,9 @@ func (a *app) viewsCmd() *cobra.Command {
 }
 
 func (a *app) pluginsCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "plugins",
-		Short: "List the vault's plugins (.nota/plugins) and their themes; exit 1 if one is broken",
+		Short: "List the vault's plugins (.nota/plugins): themes, commands, permissions and hash; exit 1 if one is broken",
 		Args:  exactArgs(0, "no arguments"),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if err := a.openVault(false); err != nil {
@@ -1171,11 +1171,7 @@ func (a *app) pluginsCmd() *cobra.Command {
 					broken++
 					what = "error: " + p.Error
 				} else {
-					names := make([]string, len(p.Contributes.Themes))
-					for j, t := range p.Contributes.Themes {
-						names[j] = t.Name
-					}
-					what = "themes: " + strings.Join(names, ", ")
+					what = pluginSummary(p)
 				}
 				rows[i] = []string{p.ID, p.Dir, what}
 			}
@@ -1193,6 +1189,98 @@ func (a *app) pluginsCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.AddCommand(a.pluginsNewCmd())
+	return cmd
+}
+
+// pluginsNewCmd is `nota plugins new`: a plugin folder to start from.
+func (a *app) pluginsNewCmd() *cobra.Command {
+	var title string
+	var perms []string
+	cmd := &cobra.Command{
+		Use:   "new <id>",
+		Short: "Make a new plugin in .nota/plugins/<id>: manifest, a hello command, types for your editor",
+		Long: `Make a new plugin folder, .nota/plugins/<id>, with:
+
+  manifest.json     the name, the permissions and one command
+  main.js           the command's code: asks for a name, logs it, shows a toast
+  nota-plugin.d.ts  the plugin API's types
+  jsconfig.json     makes editors type-check main.js with no build step
+
+The id is lowercase letters, digits and dashes. The title names the plugin
+and its command in ⌘K; it defaults to the id. Every file in the folder is
+part of the plugin's hash, nota-plugin.d.ts too: changing any of them turns
+the plugin off until you enable it again (docs/plugins.md).`,
+		Example: `  nota plugins new hello
+  nota plugins new daily-links --title "Daily links" --permissions notes:read,notes:write`,
+		Args: exactArgs(1, "a plugin id"),
+		RunE: func(_ *cobra.Command, args []string) error {
+			if err := a.openVault(false); err != nil {
+				return err
+			}
+			p, err := plugins.New(a.vault, plugins.NewOptions{ID: args[0], Title: title, Permissions: perms})
+			switch {
+			case errors.Is(err, plugins.ErrExists):
+				return &Error{Code: ExitConflict, Kind: "exists", Message: strings.TrimPrefix(err.Error(), plugins.ErrExists.Error()+": ")}
+			case errors.Is(err, plugins.ErrInvalid):
+				return usageErr("%s", strings.TrimPrefix(err.Error(), plugins.ErrInvalid.Error()+": "))
+			case err != nil:
+				return err
+			}
+			a.attrs = append(a.attrs, "plugin", p.ID)
+			cmdTitle := p.Name
+			if len(p.Contributes.Commands) > 0 {
+				cmdTitle = p.Contributes.Commands[0].Title
+			}
+			if a.json {
+				return a.printJSON(map[string]any{
+					"id": p.ID, "name": p.Name, "dir": p.Dir, "files": plugins.ScaffoldFiles,
+					"permissions": p.Permissions, "command": cmdTitle, "hash": p.Hash,
+				})
+			}
+			w := a.stdout
+			fmt.Fprintf(w, "Created %s/\n", p.Dir)
+			for _, f := range plugins.ScaffoldFiles {
+				fmt.Fprintf(w, "  %s\n", f)
+			}
+			fmt.Fprintf(w, "\nNext:\n")
+			fmt.Fprintf(w, "  1. Open Nota and press ⌘K (Ctrl+K on Linux and Windows).\n")
+			fmt.Fprintf(w, "  2. Run %q and choose Enable. Type a name: a toast says hello.\n", cmdTitle)
+			fmt.Fprintf(w, "  3. Edit main.js, then run \"Plugins: Reload\" in ⌘K. A changed plugin is off\n")
+			fmt.Fprintf(w, "     until you enable it again: run %q and choose Enable.\n", cmdTitle)
+			fmt.Fprintf(w, "  4. What it logs is in Settings › Plugins › Log, or ⌘K \"Plugins: Show log…\".\n")
+			fmt.Fprintf(w, "\nGuide: https://github.com/banjo/nota/blob/main/docs/plugins.md\n")
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&title, "title", "", "the plugin's name and its command's title in ⌘K (default: from the id)")
+	cmd.Flags().StringSliceVar(&perms, "permissions", nil, "what the code may do: "+strings.Join(plugins.Permissions, ", ")+" (default: none)")
+	return cmd
+}
+
+// pluginSummary is a plugin's line in `nota plugins`: its themes, and
+// for one with code its commands, permissions and the start of its hash.
+func pluginSummary(p plugins.Plugin) string {
+	var parts []string
+	if len(p.Contributes.Themes) > 0 || p.Main == "" {
+		names := make([]string, len(p.Contributes.Themes))
+		for j, t := range p.Contributes.Themes {
+			names[j] = t.Name
+		}
+		parts = append(parts, "themes: "+strings.Join(names, ", "))
+	}
+	if p.Main != "" {
+		cmds := make([]string, len(p.Contributes.Commands))
+		for j, c := range p.Contributes.Commands {
+			cmds[j] = c.Title
+		}
+		perms := strings.Join(p.Permissions, ", ")
+		if perms == "" {
+			perms = "none"
+		}
+		parts = append(parts, "commands: "+strings.Join(cmds, ", "), "permissions: "+perms, "hash: "+p.Hash[:12])
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (a *app) backlinksCmd() *cobra.Command {

@@ -1,0 +1,96 @@
+# nota plugins new makes a plugin folder that loads, with a hello command.
+nota plugins new hello
+cmp stdout new.txt
+exists vault/.nota/plugins/hello/manifest.json
+exists vault/.nota/plugins/hello/main.js
+exists vault/.nota/plugins/hello/nota-plugin.d.ts
+exists vault/.nota/plugins/hello/jsconfig.json
+cmp vault/.nota/plugins/hello/manifest.json hello-manifest.json
+grep 'nota.command\("hello"' vault/.nota/plugins/hello/main.js
+grep 'nota.ui.input' vault/.nota/plugins/hello/main.js
+grep 'nota.ui.toast' vault/.nota/plugins/hello/main.js
+grep 'nota.log.info' vault/.nota/plugins/hello/main.js
+grep 'declare const nota: NotaPlugin.Nota;' vault/.nota/plugins/hello/nota-plugin.d.ts
+grep '"checkJs": true' vault/.nota/plugins/hello/jsconfig.json
+
+# It loads like any plugin; the d.ts is part of the hash.
+nota plugins
+stdout '^hello\s+\.nota/plugins/hello\s+commands: Hello; permissions: none; hash: [0-9a-f]{12}$'
+
+# An id that exists is refused (exit 5), the folder left as it was.
+exitcode 5 nota plugins new hello
+stderr '\.nota/plugins/hello already has the id "hello"'
+cmp vault/.nota/plugins/hello/manifest.json hello-manifest.json
+
+# So is another plugin's id, and a folder that only differs in case.
+mkdir vault/.nota/plugins/other
+cp other.json vault/.nota/plugins/other/manifest.json
+exitcode 5 nota plugins new taken
+stderr '\.nota/plugins/other already has the id "taken"'
+mkdir vault/.nota/plugins/Cased
+exitcode 5 nota plugins new cased
+! exists vault/.nota/plugins/cased/manifest.json
+rm vault/.nota/plugins/other vault/.nota/plugins/Cased
+
+# Ids are checked like internal/plugins: lowercase letters, digits, dashes.
+exitcode 2 nota plugins new Hello
+stderr 'id "Hello": use lowercase letters, digits and dashes'
+exitcode 2 nota plugins new -- -x
+exitcode 2 nota plugins new a_b
+! exists vault/.nota/plugins/a_b
+
+# --title and --permissions, and --json.
+nota plugins new daily-links --title 'Daily links' --permissions notes:read,notes:write --json
+stdout '"id": "daily-links"'
+stdout '"dir": ".nota/plugins/daily-links"'
+stdout '"command": "Daily links"'
+stdout '"notes:read",'
+stdout '"hash": "[0-9a-f]{64}"'
+grep '"name": "Daily links"' vault/.nota/plugins/daily-links/manifest.json
+grep '"title": "Daily links"' vault/.nota/plugins/daily-links/manifest.json
+
+# A permission that doesn't exist is a usage error.
+exitcode 2 nota plugins new net --permissions internet
+stderr 'unknown permission "internet"'
+
+# --json errors are JSON too.
+exitcode 5 nota plugins new hello --json
+stderr '"code": ?"exists"'
+
+-- new.txt --
+Created .nota/plugins/hello/
+  manifest.json
+  main.js
+  nota-plugin.d.ts
+  jsconfig.json
+
+Next:
+  1. Open Nota and press ⌘K (Ctrl+K on Linux and Windows).
+  2. Run "Hello" and choose Enable. Type a name: a toast says hello.
+  3. Edit main.js, then run "Plugins: Reload" in ⌘K. A changed plugin is off
+     until you enable it again: run "Hello" and choose Enable.
+  4. What it logs is in Settings › Plugins › Log, or ⌘K "Plugins: Show log…".
+
+Guide: https://github.com/banjo/nota/blob/main/docs/plugins.md
+-- hello-manifest.json --
+{
+  "name": "Hello",
+  "version": "0.1.0",
+  "description": "My first Nota plugin.",
+  "apiVersion": 1,
+  "main": "main.js",
+  "permissions": [],
+  "contributes": {
+    "commands": [
+      {
+        "id": "hello",
+        "title": "Hello",
+        "icon": "sparkles"
+      }
+    ]
+  }
+}
+-- other.json --
+{ "id": "taken", "name": "Taken" }
+-- vault/A.md --
+# A

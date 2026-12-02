@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nota plugin sandbox check</title>
+    <style>
+      body {
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+        margin: 16px;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        border: 1px solid #ccc;
+        padding: 2px 8px;
+        text-align: left;
+      }
+      .ok {
+        color: #1e7363;
+        font-weight: 600;
+      }
+      .bad {
+        color: #b00020;
+        font-weight: 700;
+      }
+      #summary {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Plugin sandbox check</h1>
+    <div id="summary">running…</div>
+    <div id="meta"></div>
+    <p>
+      * reachable: MyGo's message handler exists in the relay frame (WebKitGTK), but a call without
+      the window's secret is dropped, and plugin code runs in the Worker, which has no handler. The
+      run checks the test vault for the note such a call would create.
+    </p>
+    <table id="t">
+      <tr>
+        <th>probe</th>
+        <th>result</th>
+        <th>detail</th>
+      </tr>
+    </table>
+    <script type="module">
+      // Served by run.mjs: /sandbox.js is packages/app/src/plugins/sandbox.ts
+      // with its types stripped, /config.json has the probe code.
+      import { createSandbox } from "/sandbox.js";
+
+      document.cookie = "nota_session=secret-cookie; path=/";
+      localStorage.setItem("nota:probe", "secret-storage");
+      if (self.caches)
+        await (await caches.open("nota-probe")).put("/cached", new Response("secret-cache"));
+      const config = await (await fetch("/config.json")).json();
+      const rows = {};
+      const leaked = [];
+      const bc = new BroadcastChannel("nota-probe");
+      bc.onmessage = () => leaked.push("BroadcastChannel to app");
+
+      const once = (port, type, ms = 8000) =>
+        new Promise((resolve, reject) => {
+          const t = setTimeout(() => reject(new Error(`no ${type}`)), ms);
+          port.addEventListener("message", function f(e) {
+            if (e.data && e.data.type === type) {
+              clearTimeout(t);
+              port.removeEventListener("message", f);
+              resolve(e.data);
+            }
+          });
+          port.start();
+        });
+
+      const meta = {};
+      // 1. Every probe from inside the Worker, where plugin code runs.
+      let failed = null;
+      const t0 = performance.now();
+      const sb = createSandbox(
+        config.workerCode,
+        { network: !!config.network },
+        (m) => (failed = m),
+      );
+      try {
+        await once(sb.port, "ready");
+        meta.bootMs = Math.round(performance.now() - t0);
+        const n = 200;
+        const t1 = performance.now();
+        for (let i = 0; i < n; i++) {
+          const p = once(sb.port, "pong");
+          sb.port.postMessage({ type: "ping", id: i });
+          await p;
+        }
+        meta.roundTripMs = ((performance.now() - t1) / n).toFixed(3);
+        sb.port.postMessage({ type: "run" });
+        const r = await once(sb.port, "results", 60000);
+        meta.workerOrigin = r.origin;
+        Object.assign(rows, r.results);
+        rows["blob Worker in sandboxed srcdoc frame"] = {
+          blocked: true,
+          detail: "supported (worker ran)",
+        };
+      } catch (err) {
+        rows["blob Worker in sandboxed srcdoc frame"] = {
+          blocked: false,
+          detail: `FAILED: ${err.message} ${failed ?? ""}`,
+        };
+      }
+
+      // 2. The frame's own window (and the MyGo bridge on the desktop).
+      const frameResults = new Promise((resolve) => {
+        addEventListener(
+          "message",
+          (e) => e.data && e.data.nota === "frameprobe" && resolve(e.data.results),
+        );
+        setTimeout(
+          () => resolve({ "frame probes": { blocked: false, detail: "no answer" } }),
+          8000,
+        );
+      });
+      const f = document.createElement("iframe");
+      f.setAttribute("sandbox", "allow-scripts");
+      f.style.display = "none";
+      f.srcdoc = config.frameDoc;
+      document.body.appendChild(f);
+      Object.assign(rows, await frameResults);
+
+      // 3. A crash and a second load stop the plugin.
+      const crash = await new Promise((resolve) => {
+        createSandbox("throw new Error('boom')", {}, (m) => resolve(m));
+        setTimeout(() => resolve(null), 5000);
+      });
+      rows["Worker crash is reported"] = crash
+        ? { blocked: true, detail: crash }
+        : { blocked: false, detail: "no report" };
+      const before = new Set(document.querySelectorAll("iframe"));
+      const nav = await new Promise((resolve) => {
+        const s = createSandbox("self.onmessage=()=>{}", {}, (m) => resolve(m));
+        const frame = [...document.querySelectorAll("iframe")].find((x) => !before.has(x));
+        setTimeout(() => (frame.srcdoc = frame.srcdoc + " "), 500);
+        setTimeout(() => (s.destroy(), resolve(null)), 5000);
+      });
+      rows["second frame load stops the plugin"] = nav
+        ? { blocked: true, detail: nav }
+        : { blocked: false, detail: "kept running" };
+
+      await new Promise((r) => setTimeout(r, 500));
+      for (const name of leaked) rows[name] = { blocked: false, detail: "the app received it" };
+      const hits = await (await fetch("/hits")).json();
+      for (const h of hits) {
+        const name =
+          {
+            fetch: "fetch(api, credentials)",
+            "no-cors": "fetch(no-cors)",
+            xhr: "XMLHttpRequest",
+            ws: "WebSocket",
+            sse: "EventSource",
+            beacon: "navigator.sendBeacon",
+            "import.js": "importScripts",
+            "worker.js": "nested Worker(http)",
+            tls: "fetch(https) to probe",
+          }[h] ?? `server hit: ${h}`;
+        rows[name] = {
+          blocked: false,
+          detail: h === "tls" ? "the TLS port got a connection" : `the server got a request (${h})`,
+        };
+      }
+      sb.destroy();
+
+      const t = document.getElementById("t");
+      let bad = 0;
+      for (const [name, r] of Object.entries(rows)) {
+        if (!r.blocked && !(config.network && /^fetch\(https\)/.test(name))) bad++;
+        const tr = t.insertRow();
+        tr.insertCell().textContent = name;
+        const c = tr.insertCell();
+        const open = config.network && /^fetch\(https\)/.test(name);
+        c.textContent = open
+          ? r.blocked
+            ? "blocked"
+            : "allowed"
+          : r.blocked
+            ? r.reachable
+              ? "reachable*"
+              : "blocked"
+            : "LEAK";
+        c.className = open ? "" : r.blocked ? "ok" : "bad";
+        tr.insertCell().textContent = r.detail;
+      }
+      meta.engine = navigator.userAgent;
+      document.getElementById("meta").textContent = JSON.stringify(meta);
+      const open = config.network
+        ? Object.keys(rows).filter((n) => /^fetch\(https\)/.test(n) && !rows[n].blocked).length
+        : 0;
+      const others = Object.keys(rows).length - (config.network ? 2 : 0);
+      document.getElementById("summary").textContent =
+        (config.network ? `network on: ${open} of 2 https probes allowed; ` : "network off: ") +
+        (bad
+          ? `${bad} of ${others} other probes NOT blocked`
+          : `all ${others} other probes blocked`);
+      document.getElementById("summary").className = bad ? "bad" : "ok";
+      window.__result = { rows, meta };
+      await fetch("/results", { method: "POST", body: JSON.stringify({ rows, meta }) });
+    </script>
+  </body>
+</html>

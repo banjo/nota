@@ -1,0 +1,20 @@
+{
+  "name": "@nota/plugin-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Types and runtime of Nota's UI plugin API v1 (docs/plugins.md).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bootstrap": "./src/bootstrap.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "scripts": {
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

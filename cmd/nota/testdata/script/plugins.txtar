@@ -5,15 +5,23 @@ nota plugins --json
 stdout '"id": "night"'
 stdout '"dir": ".nota/plugins/night"'
 stdout '"background": "#011627"'
+stdout '"hash": "[0-9a-f]{64}"'
+stdout '"apiVersion": 1'
 
 # A broken manifest is listed with its error, and the command fails.
 mkdir vault/.nota/plugins/zz
 cp broken.json vault/.nota/plugins/zz/manifest.json
 exitcode 1 nota plugins
 stdout '^zz\s+\.nota/plugins/zz\s+error: theme owl: dark: unknown token "backgrond"'
-stderr '1 of 2 plugins did not load'
+stderr '1 of 3 plugins did not load'
+
+# A manifest for a newer plugin API says so.
+cp newer.json vault/.nota/plugins/zz/manifest.json
+exitcode 1 nota plugins
+stdout '^zz\s+\.nota/plugins/zz\s+error: apiVersion 2: this plugin needs a newer Nota'
 
 -- plugins.txt --
+daily  .nota/plugins/daily  commands: Daily note; permissions: notes:read, notes:write; hash: 4677584fc04b
 night  .nota/plugins/night  themes: Owl, Dim
 -- vault/A.md --
 # A
@@ -27,5 +35,17 @@ night  .nota/plugins/night  themes: Owl, Dim
     ]
   }
 }
+-- vault/.nota/plugins/daily/manifest.json --
+{
+  "name": "Daily note",
+  "apiVersion": 1,
+  "main": "main.js",
+  "permissions": ["notes:read", "notes:write"],
+  "contributes": { "commands": [{ "id": "today", "title": "Daily note", "icon": "calendar" }] }
+}
+-- vault/.nota/plugins/daily/main.js --
+nota.command("today", () => {});
+-- newer.json --
+{ "apiVersion": 2, "main": "main.js", "somethingNew": true }
 -- broken.json --
 { "contributes": { "themes": [ { "id": "owl", "dark": { "backgrond": "#000", "background": "#000", "text": "#fff", "ink": "#fff" } } ] } }

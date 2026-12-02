@@ -104,7 +104,10 @@ format.
   `<plugin>.<theme>`, for example `sunset.sunset`.
 - A manifest with an unknown field, an unknown token or something that isn't a colour does not
   load. Nota refuses `url()`, `var()` and colour names, so a theme can only change colours.
-- A plugin can't run code yet. Today it can only add themes.
+- A plugin can also run code and add ⌘K commands: see the guide, [plugins.md](plugins.md), and
+  the reference, [plugin-api.md](plugin-api.md). A theme plugin
+  meant for Nota versions older than plugin API v1 should not add `main`, `apiVersion`,
+  `permissions` or `commands`: those versions refuse the unknown keys, and its themes vanish there.
 
 ## Check a theme
 

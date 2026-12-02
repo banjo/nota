@@ -52,9 +52,17 @@ export type Route =
  * "move" files the note at `path` in a folder; "noteIn" picks a folder for a
  * new note; "newFolder" asks for a folder name, relative to the folder `path`;
  * "saveExternal" and "moveExternal" pick the folder for the outside file
- * whose preview id is `path`.
+ * whose preview id is `path`. "plugin" is a plugin's pick or input step
+ * (plugins/prompt.ts), `path` its sequence number.
  */
-export type PaletteMode = "all" | "move" | "noteIn" | "newFolder" | "saveExternal" | "moveExternal";
+export type PaletteMode =
+  | "all"
+  | "move"
+  | "noteIn"
+  | "newFolder"
+  | "saveExternal"
+  | "moveExternal"
+  | "plugin";
 
 interface UIState {
   route: Route;

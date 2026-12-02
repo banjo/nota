@@ -7,11 +7,14 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/banjo/nota/internal/vault"
+	"github.com/egoist/mygo"
 )
 
 // fileScheme serves the vault's images to the window and takes pasted,
@@ -113,7 +116,32 @@ func seekable(file fs.File, limit string) (io.ReadSeeker, error) {
 	return bytes.NewReader(data), err
 }
 
+// appOrigin reports whether a request with this Origin header may save
+// files: only the app's own page may. A UI plugin's sandbox (an opaque
+// origin, "null") or any other page may not (docs/plugins.md). The page
+// is mygo://localhost, http://mygo.localhost where the webview serves
+// custom schemes over http (WebView2), or the dev server under
+// `mygo dev`. Webviews that send no Origin to a scheme handler are
+// let through: their sandboxed frames are also kept out by the
+// sandbox's CSP (connect-src 'none').
+func appOrigin(origin string) bool {
+	switch origin {
+	case "", "mygo://localhost", "http://mygo.localhost":
+		return true
+	}
+	if mygo.IsDev() {
+		if u, err := url.Parse(os.Getenv("MYGO_DEV_URL")); err == nil && u.Host != "" && origin == u.Scheme+"://"+u.Host {
+			return true
+		}
+	}
+	return false
+}
+
 func (f files) attach(w http.ResponseWriter, r *http.Request, name string) {
+	if !appOrigin(r.Header.Get("Origin")) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxAttachment+1))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)

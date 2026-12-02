@@ -25,7 +25,8 @@ import { fail } from "../actions.ts";
 import { DeviceList } from "../auth/Devices.tsx";
 import { useSession } from "../auth/session.ts";
 import { useClient } from "../context.ts";
-import { keys, usePlugins, useVaultInfo } from "../queries.ts";
+import { keys, useVaultInfo } from "../queries.ts";
+import { PluginsList } from "../plugins/PluginsSection.tsx";
 import type { NoteMode } from "../lib/noteMode.ts";
 import type { ShowPref } from "../lib/showPref.ts";
 import { useContributions } from "../registry.ts";
@@ -43,16 +44,18 @@ import { openImport } from "./Import.tsx";
 import { TopBar } from "./TopBar.tsx";
 
 function Section({
+  id,
   title,
   description,
   children,
 }: {
+  id?: string;
   title: string;
   description?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="py-5 [section+&]:border-t [section+&]:border-divider">
+    <section id={id} className="py-5 [section+&]:border-t [section+&]:border-divider">
       <h2 className="text-[14px] font-semibold text-foreground">{title}</h2>
       {description ? <p className="mt-1 text-ui text-muted-foreground">{description}</p> : null}
       <div className="mt-4">{children}</div>
@@ -345,26 +348,16 @@ function ThemeSwatch({
   );
 }
 
-/** Plugins that did not load, and vault themes that are hard to read, for their authors. */
+/** Vault themes that are hard to read, for their authors (broken plugins show under Plugins). */
 function PluginProblems({ themes }: { themes: ColorTheme[] }) {
-  const plugins = usePlugins();
-  const broken = (plugins.data ?? []).filter((p) => p.error);
   const faint = themes
     .filter((t) => t.group === VAULT_GROUP)
     .flatMap((t) => contrastIssues(t).map((issue) => ({ id: t.id, text: `${t.name}: ${issue}` })));
-  if (broken.length === 0 && faint.length === 0) {
+  if (faint.length === 0) {
     return null;
   }
   return (
     <ul className="mt-3 flex flex-col gap-1 text-small text-muted-foreground">
-      {broken.map((p) => (
-        <li key={p.dir} className="flex gap-1.5">
-          <TriangleAlert className="mt-px size-3.5 shrink-0 text-danger" aria-hidden />
-          <span className="min-w-0 break-words">
-            <code className="font-mono">{p.dir}</code> did not load: {p.error}
-          </span>
-        </li>
-      ))}
       {faint.map((f) => (
         <li key={f.text} className="flex gap-1.5">
           <TriangleAlert className="mt-px size-3.5 shrink-0 text-warning" aria-hidden />
@@ -727,6 +720,13 @@ export function Settings() {
             <VaultActions />
           </Section>
         )}
+        <Section
+          id="plugins"
+          title="Plugins"
+          description="From the vault's .nota/plugins/ folder. A plugin with code runs only on the devices where you enable it."
+        >
+          <PluginsList />
+        </Section>
         <ImportNotes />
         <SyncAccount />
       </div>
