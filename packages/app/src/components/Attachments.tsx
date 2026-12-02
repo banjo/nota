@@ -17,6 +17,7 @@ import {
   FileText,
   FolderSearch,
   LoaderCircle,
+  Maximize2,
   Paperclip,
 } from "lucide-react";
 import { useState } from "react";
@@ -25,6 +26,8 @@ import { useClient } from "../context.ts";
 import { relativeTime } from "../lib/format.ts";
 import { keys, useTreeValue } from "../queries.ts";
 import { useUI } from "../state.ts";
+import { attachmentItems } from "../viewer/gallery.ts";
+import { openViewer } from "../viewer/store.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { TopBar } from "./TopBar.tsx";
 
@@ -136,7 +139,14 @@ export function AttachmentsView() {
       </div>
       <Dialog open={!!picked} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent showClose className="max-w-[640px]">
-          {picked ? <Details file={picked} onDone={() => setOpen(null)} /> : null}
+          {picked ? (
+            <Details
+              file={picked}
+              // The filter decides what the viewer steps through.
+              gallery={shown}
+              onDone={() => setOpen(null)}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>
@@ -199,12 +209,26 @@ const vaultLink = (file: Attachment) =>
     .map((s) => encodeURIComponent(s).replace(/\(/g, "%28").replace(/\)/g, "%29"))
     .join("/")})`;
 
-function Details({ file, onDone }: { file: Attachment; onDone: () => void }) {
+function Details({
+  file,
+  gallery,
+  onDone,
+}: {
+  file: Attachment;
+  gallery: Attachment[];
+  onDone: () => void;
+}) {
   const client = useClient();
   const navigate = useUI((s) => s.navigate);
   const embed = `![[${file.name}]]`;
   const snippet = file.image ? embed : vaultLink(file);
   const desktop = client.kind === "desktop";
+  // The images the list shows, full screen, at this one.
+  const view = () => {
+    if (!client.fileUrl) return;
+    const { items, index } = attachmentItems(gallery, file, (p) => client.fileUrl!(p));
+    openViewer(items, index);
+  };
   const copy = async () => {
     await navigator.clipboard.writeText(snippet);
     toast.success("Copied", { description: snippet });
@@ -218,8 +242,21 @@ function Details({ file, onDone }: { file: Attachment; onDone: () => void }) {
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4 px-5 pt-4 pb-5">
-        <div className="grid max-h-[52vh] min-h-32 place-items-center overflow-hidden rounded-lg bg-chip/60">
+        <div className="relative grid max-h-[52vh] min-h-32 place-items-center overflow-hidden rounded-lg bg-chip/60">
           <Preview file={file} className="max-h-[52vh] w-auto max-w-full object-contain" />
+          {file.image && client.fileUrl ? (
+            <button
+              type="button"
+              onClick={view}
+              aria-label={`View ${file.name} full screen`}
+              title="View full screen"
+              className="group absolute inset-0 cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-inset"
+            >
+              <span className="absolute top-2 right-2 grid size-7 place-items-center rounded-md bg-black/55 text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:size-9 pointer-coarse:opacity-100">
+                <Maximize2 className="size-4" aria-hidden />
+              </span>
+            </button>
+          ) : null}
         </div>
         <section>
           <h3 className="mb-1 text-small font-medium text-foreground">

@@ -1,9 +1,9 @@
-import type { AttachmentList, NotesClient } from "@nota/client";
+import type { Attachment, AttachmentList, NotesClient } from "@nota/client";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { noteHandlers } from "../src/editorHandlers.ts";
 import { keys } from "../src/queries.ts";
-import { galleryItems, imageName } from "../src/viewer/gallery.ts";
+import { attachmentItems, galleryItems, imageName } from "../src/viewer/gallery.ts";
 import { useViewer } from "../src/viewer/store.ts";
 
 vi.mock("@nota/ui/sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -133,5 +133,43 @@ describe("noteHandlers.onImageOpen", () => {
     h.onImageOpen!("pic.png", false);
     expect(useViewer.getState().current!.items[0]!.url).toBe("/f/Other/pic.png");
     expect(h.embedNote).toBeUndefined();
+  });
+});
+
+describe("attachmentItems", () => {
+  const f = (name: string, image = true, used = 0): Attachment =>
+    ({
+      path: `Attachments/${name}`,
+      name,
+      size: 1,
+      modified: "",
+      image,
+      usedBy: Array.from({ length: used }, (_, i) => `n${i}.md`),
+    }) as Attachment;
+  const url = (p: string) => `/f/${p}`;
+  const all = [f("a.png", true, 1), f("doc.pdf", false), f("b.png"), f("c.gif")];
+
+  test("steps through the images of the list, not the other files", () => {
+    const r = attachmentItems(all, all[2]!, url);
+    expect(r.items.map((i) => i.name)).toEqual(["a.png", "b.png", "c.gif"]);
+    expect(r.index).toBe(1);
+    expect(r.items[1]).toEqual({
+      url: "/f/Attachments/b.png",
+      name: "b.png",
+      path: "Attachments/b.png",
+    });
+  });
+
+  test("the filter decides: only the unused images", () => {
+    const unused = all.filter((x) => x.usedBy.length === 0);
+    const r = attachmentItems(unused, all[3]!, url);
+    expect(r.items.map((i) => i.name)).toEqual(["b.png", "c.gif"]);
+    expect(r.index).toBe(1);
+  });
+
+  test("a picked image that the list no longer holds opens alone", () => {
+    const r = attachmentItems([all[0]!], all[2]!, url);
+    expect(r.items.map((i) => i.name)).toEqual(["b.png"]);
+    expect(r.index).toBe(0);
   });
 });

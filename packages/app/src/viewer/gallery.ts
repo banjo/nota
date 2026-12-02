@@ -1,3 +1,4 @@
+import type { Attachment } from "@nota/client";
 import type { ImageGallery } from "@nota/editor";
 import { vaultPath } from "../lib/notes.ts";
 import type { ViewerItem } from "./store.ts";
@@ -44,4 +45,22 @@ export function galleryItems(
     });
   });
   return { items, index };
+}
+
+/**
+ * The viewer's items for an attachment picked from the list `shown` (what
+ * the filter leaves): the images of that list, at the picked one. A picked
+ * image the list does not hold (it was filtered away meanwhile) opens alone.
+ */
+export function attachmentItems(
+  shown: Attachment[],
+  picked: Attachment,
+  url: (path: string) => string,
+): { items: ViewerItem[]; index: number } {
+  const images = shown.filter((f) => f.image);
+  const list = images.some((f) => f.path === picked.path) ? images : [picked];
+  return {
+    items: list.map((f) => ({ url: url(f.path), name: f.name, path: f.path })),
+    index: list.findIndex((f) => f.path === picked.path),
+  };
 }
