@@ -128,6 +128,17 @@ export interface Nota {
     set(item: { id: string; text: string; tooltip?: string; command?: string }): Promise<void>;
     clear(id: string): Promise<void>;
   };
+  tree: {
+    /**
+     * Replaces this plugin's decorations of the sidebar's rows, by vault
+     * path (notes and folders). `dot` is a colour token, never a free
+     * colour: ink, success, warning, danger, faint or icon-red, -orange,
+     * -yellow, -green, -blue, -purple, -pink, -gray. `{}` clears them.
+     */
+    decorate(
+      map: Record<string, { badge?: string | number; dot?: string; label?: string }>,
+    ): Promise<void>;
+  };
   ui: {
     /** Turns ⌘K into a list; the chosen value, or null on Esc. Only while a command runs. */
     pick(opts: { items: PickItem[]; placeholder?: string }): Promise<string | null>;

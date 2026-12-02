@@ -276,6 +276,12 @@ const methods: Record<string, Method> = {
       return null;
     },
   },
+  "tree.decorate": {
+    run: async (c, [map], plugin) => {
+      surfaces(c).decorate(plugin, map);
+      return null;
+    },
+  },
   "ui.toast": {
     run: async (c, [t], plugin) => {
       c.toast(str(t, "text", TEXT_MAX), plugin);

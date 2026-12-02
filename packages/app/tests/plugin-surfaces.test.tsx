@@ -113,3 +113,49 @@ describe("status bar (AC14)", () => {
     expect(src).toContain("<StatusBar />");
   });
 });
+
+describe("tree decorations (AC15)", () => {
+  const decorate = (registry: Registry, path: string) =>
+    registry
+      .get("treeDecorator")
+      .map((d) => d.decorate({ kind: "folder", path, name: path, notes: 0 }))
+      .filter(Boolean);
+
+  test("decorate replaces the plugin's earlier decorations; dots become theme tokens", async () => {
+    const { registry, call } = setup();
+    await call("tree.decorate", {
+      "A.md": { badge: 2, dot: "warning", label: "2 open todos" },
+      Projects: { badge: "new" },
+    });
+    expect(decorate(registry, "A.md")).toEqual([
+      { badge: 2, dot: "var(--warning)", label: "2 open todos" },
+    ]);
+    expect(decorate(registry, "Projects")).toEqual([{ badge: "new", label: "Word count" }]);
+    await call("tree.decorate", { "B.md": { badge: 1 } });
+    expect(decorate(registry, "A.md")).toEqual([]);
+    expect(decorate(registry, "B.md")).toEqual([{ badge: 1, label: "Word count" }]);
+    expect(registry.get("treeDecorator").map((d) => d.id)).toEqual(["plugin:wc"]);
+    await call("tree.decorate", {});
+    expect(registry.get("treeDecorator")).toEqual([]);
+  });
+
+  test("free colours, hidden paths and long badges are refused", async () => {
+    const { call } = setup();
+    for (const bad of [
+      { "A.md": { dot: "#ff0000" } },
+      { "A.md": { dot: "red" } },
+      { "A.md": { dot: "var(--ink)" } },
+      { ".nota/x.md": { badge: 1 } },
+      { "A.md": { badge: "x".repeat(13) } },
+      { "A.md": { badge: Number.NaN } },
+    ])
+      await expect(call("tree.decorate", bad)).rejects.toMatchObject({ code: "InvalidArgument" });
+  });
+
+  test("a stopped plugin's decorations go", async () => {
+    const { registry, surfaces, call } = setup();
+    await call("tree.decorate", { "A.md": { badge: 1 } });
+    surfaces.drop("wc");
+    expect(registry.get("treeDecorator")).toEqual([]);
+  });
+});

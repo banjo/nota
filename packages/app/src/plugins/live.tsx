@@ -34,6 +34,28 @@ export function createLiveSink(registry: Registry): LiveSink & { clear(): void }
         ),
       );
     },
+    decorations(p, map) {
+      replace(
+        `tree:${p.id}`,
+        map
+          ? [
+              registry.register("treeDecorator", {
+                id: `plugin:${p.id}`,
+                decorate: (item) => {
+                  const d = Object.hasOwn(map, item.path) ? map[item.path] : undefined;
+                  if (!d) return null;
+                  return {
+                    ...(d.badge !== undefined ? { badge: d.badge } : {}),
+                    // A token, checked in surfaces.ts: the theme's colour.
+                    ...(d.dot ? { dot: `var(--${d.dot})` } : {}),
+                    label: d.label ?? p.name,
+                  };
+                },
+              }),
+            ]
+          : [],
+      );
+    },
     clear() {
       for (const key of offs.keys()) replace(key, []);
     },

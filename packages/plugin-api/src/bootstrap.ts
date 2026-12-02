@@ -87,6 +87,7 @@ export function bootstrap(scope: WorkerScope) {
       set: api("statusBar.set"),
       clear: api("statusBar.clear"),
     }),
+    tree: Object.freeze({ decorate: api("tree.decorate") }),
     editor: Object.freeze({
       selection: api("editor.selection"),
       insert: api("editor.insert"),
