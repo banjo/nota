@@ -14,6 +14,8 @@ export interface ViewerItem {
 interface ViewerState {
   /** The images being looked at and which one is on screen; null when closed. */
   current: { items: ViewerItem[]; index: number } | null;
+  /** What had focus when it opened, which gets it back on close (the editor keeps its cursor). */
+  opener: HTMLElement | null;
   open: (items: ViewerItem[], index?: number) => void;
   close: () => void;
   /** Moves by `by` images, stopping at the ends. */
@@ -21,13 +23,29 @@ interface ViewerState {
   goTo: (index: number) => void;
 }
 
+/** The element with focus, unless that is the page itself. */
+const focused = (): HTMLElement | null => {
+  if (typeof document === "undefined") return null;
+  const a = document.activeElement;
+  return a instanceof HTMLElement && a !== document.body ? a : null;
+};
+
 const clampIndex = (i: number, n: number) => Math.min(Math.max(i, 0), n - 1);
 
 /** Its own small store (not state.ts): the viewer is one overlay for the whole app. */
 export const useViewer = create<ViewerState>()((set) => ({
   current: null,
+  opener: null,
   open: (items, index = 0) =>
-    set(items.length ? { current: { items, index: clampIndex(index, items.length) } } : {}),
+    set((s) =>
+      items.length
+        ? {
+            current: { items, index: clampIndex(index, items.length) },
+            // Opening again while open (stepping from outside) keeps the first opener.
+            opener: s.current ? s.opener : focused(),
+          }
+        : s,
+    ),
   close: () => set({ current: null }),
   step: (by) =>
     set((s) =>

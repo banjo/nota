@@ -42,13 +42,20 @@ export function ImageViewer() {
           aria-label={`Image ${data.index + 1} of ${data.items.length}: ${data.items[data.index]!.name}`}
           aria-describedby={undefined}
           ref={shell}
+          // Radix would focus its trigger (there is none): give focus back to
+          // what had it, so the editor keeps its cursor.
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const back = useViewer.getState().opener;
+            if (back?.isConnected) back.focus({ preventScroll: true });
+          }}
           // Focus the viewer's own root, after the dialog noted where focus was.
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             shell.current?.querySelector<HTMLElement>("[data-viewer-root]")?.focus();
           }}
           data-slot="image-viewer"
-          className="group fixed inset-0 z-[60] touch-none overflow-hidden bg-black/90 text-white outline-none backdrop-blur-sm select-none data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
+          className="group fixed inset-0 z-[60] touch-none overflow-hidden bg-black/95 text-white outline-none select-none data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
         >
           <Viewer />
         </FullscreenContent>
@@ -96,11 +103,9 @@ function Viewer() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     switch (e.key) {
       case "ArrowLeft":
-        if (zp.zoomed) return;
         step(-1);
         break;
       case "ArrowRight":
-        if (zp.zoomed) return;
         step(1);
         break;
       case "+":
@@ -140,11 +145,7 @@ function Viewer() {
         {...zp.stageProps}
         data-testid="viewer-stage"
         className="absolute top-[calc(var(--safe-top)+52px)] bottom-(--safe-bottom) grid touch-none place-items-center overflow-hidden group-data-[state=open]:animate-pop-in"
-        style={{
-          right: "var(--safe-right)",
-          left: "var(--safe-left)",
-          cursor: zp.zoomed ? "grab" : "zoom-in",
-        }}
+        style={{ right: "var(--safe-right)", left: "var(--safe-left)" }}
       >
         {failed ? (
           <p className="rounded-md border border-dashed border-white/30 px-3 py-2 text-ui text-white/70">
@@ -172,6 +173,7 @@ function Viewer() {
               transform: `translate(${x}px, ${y}px) scale(${zp.pan.zoom})`,
               transition: zp.smooth ? "transform 180ms var(--ease-out)" : "none",
               willChange: "transform",
+              cursor: zp.zoomed ? "grab" : "zoom-in",
             }}
           />
         )}

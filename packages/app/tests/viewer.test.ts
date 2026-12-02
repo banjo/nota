@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { useViewer } from "../src/viewer/store.ts";
 import {
   FIT,
@@ -112,6 +112,29 @@ describe("viewer store", () => {
     expect(useViewer.getState().current?.index).toBe(0);
     s.close();
     expect(useViewer.getState().current).toBeNull();
+  });
+  test("remembers what had focus, and keeps the first opener while open", () => {
+    const el = { isConnected: true } as unknown as HTMLElement;
+    const other = { isConnected: true } as unknown as HTMLElement;
+    class Fake extends EventTarget {}
+    let active: unknown = el;
+    vi.stubGlobal("HTMLElement", Fake as never);
+    Object.setPrototypeOf(el, Fake.prototype);
+    Object.setPrototypeOf(other, Fake.prototype);
+    vi.stubGlobal("document", {
+      get activeElement() {
+        return active;
+      },
+      body: {},
+    });
+    const s = useViewer.getState();
+    s.open(items, 0);
+    expect(useViewer.getState().opener).toBe(el);
+    active = other;
+    s.open(items, 1);
+    expect(useViewer.getState().opener).toBe(el);
+    s.close();
+    vi.unstubAllGlobals();
   });
   test("an out-of-range index is clamped and an empty list opens nothing", () => {
     const s = useViewer.getState();
