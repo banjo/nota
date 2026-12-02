@@ -74,7 +74,12 @@ export function PluginRow({
           no code
         </p>
       ) : perms.length && state !== "broken" ? (
-        <p className="text-small text-faint">{perms.map(permissionText).join(" · ")}</p>
+        <p className="text-small text-faint">
+          {[
+            ...perms.map(permissionText),
+            ...(p.activation === "startup" ? ["Starts with the app"] : []),
+          ].join(" · ")}
+        </p>
       ) : null}
       {state === "changed" ? (
         <p className="text-small text-foreground">Changed since you enabled it.</p>

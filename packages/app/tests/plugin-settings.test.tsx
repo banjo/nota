@@ -51,6 +51,11 @@ describe("Settings › Plugins rows", () => {
     expect(html).not.toContain("Disable");
   });
 
+  test("startup plugins say so", () => {
+    const html = row({ ...plugin(), activation: "startup" }, "on");
+    expect(html).toContain("never delete) · Starts with the app");
+  });
+
   test("on: Disable and Reload", () => {
     const html = row(plugin(), "on");
     expect(html).toContain(">On<");

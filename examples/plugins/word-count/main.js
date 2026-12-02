@@ -52,7 +52,7 @@ async function render() {
     for (const [path, t] of todos)
       decorations[path] = {
         badge: t.open.length,
-        dot: "warning",
+        dot: "ink",
         label: `${t.open.length} open todo${t.open.length === 1 ? "" : "s"}`,
       };
   await nota.tree.decorate(decorations);

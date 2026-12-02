@@ -2,12 +2,12 @@
 import { hookExample } from "../data/site.ts";
 import { esc } from "../scripts/frames.ts";
 
-// Three layers (issue #1, Plugins): views and hooks ship today; the UI
-// plugin API (manifest, permissions, sandbox) does not yet.
+// Three layers (issue #1, Plugins): views, hooks and sandboxed UI
+// plugins (docs/plugins.md).
 const layers = [
   { name: "Views", text: "Saved searches as folders." },
   { name: "Hooks", text: "Scripts on note events, also on your server." },
-  { name: "UI plugins", text: "Commands, panels and editor widgets.", soon: true },
+  { name: "UI plugins", text: "Commands, panels and status bar items, sandboxed." },
 ];
 
 // A few colours for TOML, at build time.
@@ -31,7 +31,6 @@ const toml = hookExample
           <div>
             <dt>
               {l.name}
-              {l.soon && <span class="soon">Soon</span>}
             </dt>
             <dd>{l.text}</dd>
           </div>
@@ -81,15 +80,6 @@ const toml = hookExample
   dd {
     margin: 0;
     color: var(--muted);
-  }
-
-  .soon {
-    padding: 1px 7px;
-    border-radius: 99px;
-    background: var(--ink-soft);
-    color: var(--ink-strong);
-    font-size: 12px;
-    font-weight: 600;
   }
 
   .code {

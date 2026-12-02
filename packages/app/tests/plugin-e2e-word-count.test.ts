@@ -99,11 +99,11 @@ describe("examples/plugins/word-count", () => {
         }),
       ]),
     );
-    // Open todos per note, as a badge with a warning dot.
+    // Open todos per note, as a badge with an ink dot.
     await vi.waitFor(() =>
       expect(t.decoration("Projects/Plan.md")).toEqual({
         badge: 2,
-        dot: "var(--warning)",
+        dot: "var(--ink)",
         label: "2 open todos",
       }),
     );
