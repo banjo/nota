@@ -282,6 +282,18 @@ const methods: Record<string, Method> = {
       return null;
     },
   },
+  "panels.set": {
+    run: async (c, [panel], plugin) => {
+      surfaces(c).setPanel(plugin, panel);
+      return null;
+    },
+  },
+  "panels.clear": {
+    run: async (c, [id], plugin) => {
+      surfaces(c).clearPanel(plugin, id);
+      return null;
+    },
+  },
   "ui.toast": {
     run: async (c, [t], plugin) => {
       c.toast(str(t, "text", TEXT_MAX), plugin);

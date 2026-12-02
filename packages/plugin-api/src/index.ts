@@ -67,6 +67,16 @@ export interface PickItem {
   detail?: string;
 }
 
+/**
+ * A block of a panel. Markdown is rendered by the app, without HTML:
+ * tags show as text. [[Note]] and [text](Folder/Note.md) open notes,
+ * https links open outside the app.
+ */
+export type PanelBlock =
+  | { type: "markdown"; text: string }
+  | { type: "list"; items: { text: string; path?: string; badge?: string }[] }
+  | { type: "empty"; text: string };
+
 /** What a command gets when it runs. */
 export interface CommandContext {
   /** The note on screen, if any. */
@@ -138,6 +148,20 @@ export interface Nota {
     decorate(
       map: Record<string, { badge?: string | number; dot?: string; label?: string }>,
     ): Promise<void>;
+  };
+  /**
+   * Panels under the note, below "Linked from". At most 3 per plugin;
+   * setting an id again replaces that panel. `where` shows it only on
+   * notes whose frontmatter matches, as a saved view's `where` does.
+   */
+  panels: {
+    set(panel: {
+      id: string;
+      title: string;
+      blocks: PanelBlock[];
+      where?: Record<string, string | number | boolean>;
+    }): Promise<void>;
+    clear(id: string): Promise<void>;
   };
   ui: {
     /** Turns ⌘K into a list; the chosen value, or null on Esc. Only while a command runs. */

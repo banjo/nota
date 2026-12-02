@@ -1,6 +1,7 @@
 import type { PluginInfo } from "@nota/client";
 import type { Registry } from "../registry.ts";
 import { pluginCommandId } from "./commands.ts";
+import { matchesWhere, PluginPanel } from "./panels.tsx";
 import type { LiveSink } from "./surfaces.ts";
 
 // The main window's side of what running plugins show (surfaces.ts
@@ -8,8 +9,9 @@ import type { LiveSink } from "./surfaces.ts";
 // plugin's namespace: ids are `plugin:<plugin>/<id>`, so a plugin never
 // replaces a built-in.
 
-/** After the built-ins, in the order the plugin set them. */
+/** After the built-ins ("Linked from" is 100), in the order the plugin set them. */
 const STATUS_ORDER = 1000;
+const PANEL_ORDER = 1000;
 
 export function createLiveSink(registry: Registry): LiveSink & { clear(): void } {
   const offs = new Map<string, (() => void)[]>();
@@ -54,6 +56,20 @@ export function createLiveSink(registry: Registry): LiveSink & { clear(): void }
               }),
             ]
           : [],
+      );
+    },
+    panels(p, panels) {
+      replace(
+        `panel:${p.id}`,
+        panels.map((spec, i) => {
+          const where = spec.where;
+          return registry.register("panel", {
+            id: `plugin:${p.id}/${spec.id}`,
+            order: PANEL_ORDER + i,
+            component: ({ note }) => <PluginPanel panel={spec} source={p.name} note={note} />,
+            when: where ? (note) => matchesWhere(where, note) : undefined,
+          });
+        }),
       );
     },
     clear() {

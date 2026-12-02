@@ -38,7 +38,7 @@ function setup(over: Partial<ApiContext> = {}) {
     openNote: () => null,
     activeNote: () => fakeEditor(),
     events: { subscribe: vi.fn() },
-    surfaces: createSurfaces({ status: vi.fn(), decorations: vi.fn() }),
+    surfaces: createSurfaces({ status: vi.fn(), decorations: vi.fn(), panels: vi.fn() }),
     ...over,
   };
   return { client, ctx, api: createPluginApi(ctx) };
@@ -63,6 +63,8 @@ const CALLS: Record<string, unknown[]> = {
   "statusBar.set": [{ id: "words", text: "12 words" }],
   "statusBar.clear": ["words"],
   "tree.decorate": [{ "Projects/Plan.md": { badge: 2 } }],
+  "panels.set": [{ id: "todos", title: "Todos", blocks: [{ type: "empty", text: "None" }] }],
+  "panels.clear": ["todos"],
   "ui.toast": ["hi"],
   "ui.open": ["Projects/Plan.md"],
   "ui.pick": [{ items: [{ value: "a", label: "A" }] }],
