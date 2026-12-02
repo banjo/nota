@@ -70,6 +70,16 @@ the permission, each argument, hidden paths, the rate and size limits. The code 
 read together with its hash in one call, and runs only when that hash is the one enabled on
 this device, so a file swapped between the check and the run can't slip through.
 
+## Memory
+
+Nota does not measure how much memory a plugin uses. The one browser API for it,
+`performance.measureUserAgentSpecificMemory()`, needs cross-origin isolation, which the app's
+pages don't have, and does not exist in WebKit (Safari and the desktop app's webviews). A Worker
+that runs out of memory crashes; the app reports that like any other crash: the plugin stops, its
+log and Settings › Plugins say so, and the rest of the app keeps running. CPU is watched: a plugin
+that stops answering the app's ping for 15 s is stopped (see
+[plugin-api.md](plugin-api.md#heartbeat-and-measurements)).
+
 ## Checked on every engine
 
 `scripts/plugin-sandbox/run.mjs` boots a probe plugin in the real sandbox

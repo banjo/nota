@@ -150,6 +150,54 @@ example above shows as `hello ran {"name":"Ada","notePath":"Inbox/Idea.md"}`.
 
 The log keeps the last 200 lines, in memory only. It is not synced and is gone after a restart.
 
+## Keep your plugin light
+
+A plugin runs in its own Worker, so a slow plugin never freezes the editor, but it can still burn
+a CPU core, drain a laptop's battery or make the sidebar lag. Nota keeps an eye on every running
+plugin and says so in Settings › Plugins, in the warning colour under the plugin's name. Each
+warning also goes to the plugin's log once, when it starts.
+
+What Nota measures, on each device and in memory only:
+
+- **Start**: from making the sandbox to the plugin being ready, and how much of that your
+  top-level code took. Over 500 ms: **Slow to start (1.2 s)**.
+- **Commands**: how long the last one took, and the 95th percentile of the last 20. Time the user
+  spends in a pick or an input step doesn't count. A p95 over 2 s: **Commands take 3.1 s**.
+- **Calls**: API calls in the last minute. More than 600 over a full minute: **Very busy**.
+- **The app's own work**: the time Nota spends on its main thread showing your status bar items,
+  decorations and panels. More than 3 updates over 16 ms (one frame) in 10 s, or over 50 ms in
+  total in 10 s: **Slows down the app**.
+- **Answering**: every 5 s, while the window is visible, Nota pings each running plugin, and the
+  plugin's runtime answers by itself. A plugin that can't answer within 3 s is stuck in its own
+  code, a long loop in an event listener or a `setInterval` for example: **Busy**. Busy for 15 s
+  without answering, it is **stopped**: its status bar items, decorations and panels go, the
+  badge says **Stopped**, and the log says "busy for 15 s without answering (stuck in a loop?)".
+  Reload starts it again. A hidden window or a sleeping laptop is never pinged, so it never
+  counts.
+
+Log open, Settings › Plugins shows the numbers in one line, for example "Started in 84 ms · last
+command 120 ms · 12 calls/min", and above the list how long the plugins that start with the app
+took.
+
+Memory is not measured: browsers only report it per page with cross-origin isolation, and WebKit
+not at all. A plugin that runs out of memory crashes its Worker, which is logged and stops the
+plugin like any other crash.
+
+Tips:
+
+- **Debounce.** `change` and `open` can come several times a second while the user types or
+  syncs. Wait until they stop for a moment (a `setTimeout` you reset on every event) before you
+  read notes or redraw.
+- **Don't poll with `setInterval`.** Listen for `change`, `open` and `sync` instead; they arrive
+  when something happened, and cost nothing when nothing did.
+- **Decorate in batches.** `nota.tree.decorate` replaces all your decorations in one call: build
+  the whole map, then call it once, not once per note. The same for panels: one `panels.set`
+  with every block.
+- **Do the heavy work once.** Read what you need at start or on the first command and keep it,
+  rather than calling `notes.list` or `notes.search` on every event.
+- **Keep your top level short.** Register commands and listeners there; do the rest when a
+  command runs or the first event comes.
+
 ## Install an example
 
 The repository has three examples in
@@ -316,8 +364,13 @@ in a terminal shows the same, and exits with status 1. Fix the file; Nota reads 
 - a call needs a permission the manifest doesn't ask for (`PermissionDenied`);
 - the code threw: the log has the stack, and the plugin stopped. The next command starts it again.
 
-**The plugin stopped.** A toast names it, and Settings › Plugins and the log say why. A plugin is
-stopped when a command throws, when it doesn't answer for 10 seconds, or when it crashes.
+**The plugin stopped.** A toast names it, Settings › Plugins says **Stopped**, and the log says
+why. A plugin is stopped when a command throws, when a command doesn't answer for 10 seconds, when
+it is busy for 15 seconds without answering the app's ping, or when it crashes. See
+[Keep your plugin light](#keep-your-plugin-light).
+
+**"Busy", "Slow to start" or "Slows down the app".** Nota measured that the plugin is heavy; the
+log says what and how much. See [Keep your plugin light](#keep-your-plugin-light).
 
 **Limits.** At most 200 calls a second, 1 MB per message, 1000 items in a pick, 3 status bar items
 and 3 panels per plugin, 256 KB of storage, and 50 log lines a second. All limits are in

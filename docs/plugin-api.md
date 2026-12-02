@@ -203,6 +203,25 @@ plugin are kept; the rest are counted, and one line says how many were dropped.
 - At most 4 events a second per plugin; 3 status bar items, 3 panels and 256 KB of storage.
 - The log: 200 lines, 2 KB a line, 50 lines a second.
 
+### Heartbeat and measurements
+
+Measured on each device, in memory only (memory is not measured; see
+[plugin-security.md](plugin-security.md#memory)). Each warning is shown in Settings › Plugins and
+logged once at level `warn` when it starts; only the heartbeat stops a plugin.
+
+| What                      | Limit                                                                          | Then                                |
+| ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------- |
+| Heartbeat                 | A ping every 5 s while the window is visible; no answer within 3 s             | "Busy"                              |
+| Heartbeat                 | Busy for 15 s without any answer                                               | Stopped                             |
+| Start (sandbox to ready)  | Over 500 ms                                                                    | "Slow to start"                     |
+| Commands                  | p95 of the last 20 over 2 s (time in a pick or input step not counted)         | "Commands are slow"                 |
+| API calls                 | More than 600 in the last minute, over a full minute                           | "Very busy"                         |
+| Main-thread time showing status items, decorations and panels | More than 3 times over 16 ms, or over 50 ms in total, within 10 s | "Slows down the app" |
+
+The numbers are `HEARTBEAT` in `packages/app/src/plugins/heartbeat.ts` and `PERF` in
+`packages/app/src/plugins/meter.ts`. The ping is answered by the plugin's runtime, not by your
+code; it is not a message your code can see.
+
 ## Error codes
 
 The `name` (and `code`) of the `Error` a call rejects with:
