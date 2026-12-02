@@ -212,7 +212,7 @@ logged once at level `warn` when it starts; only the heartbeat stops a plugin.
 | What                      | Limit                                                                          | Then                                |
 | ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------- |
 | Heartbeat                 | A ping every 5 s while the window is visible; no answer within 3 s             | "Busy"                              |
-| Heartbeat                 | Busy for 15 s without any answer                                               | Stopped                             |
+| Heartbeat                 | A ping still unanswered after 15 s                                             | Stopped                             |
 | Start (sandbox to ready)  | Over 500 ms                                                                    | "Slow to start"                     |
 | Commands                  | p95 of the last 20 over 2 s (time in a pick or input step not counted)         | "Commands are slow"                 |
 | API calls                 | More than 600 in the last minute, over a full minute                           | "Very busy"                         |

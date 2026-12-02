@@ -169,8 +169,8 @@ What Nota measures, on each device and in memory only:
   total in 10 s: **Slows down the app**.
 - **Answering**: every 5 s, while the window is visible, Nota pings each running plugin, and the
   plugin's runtime answers by itself. A plugin that can't answer within 3 s is stuck in its own
-  code, a long loop in an event listener or a `setInterval` for example: **Busy**. Busy for 15 s
-  without answering, it is **stopped**: its status bar items, decorations and panels go, the
+  code, a long loop in an event listener or a `setInterval` for example: **Busy**. Still no answer
+  15 s after the ping, it is **stopped**: its status bar items, decorations and panels go, the
   badge says **Stopped**, and the log says "busy for 15 s without answering (stuck in a loop?)".
   Reload starts it again. A hidden window or a sleeping laptop is never pinged, so it never
   counts.
@@ -366,7 +366,7 @@ in a terminal shows the same, and exits with status 1. Fix the file; Nota reads 
 
 **The plugin stopped.** A toast names it, Settings › Plugins says **Stopped**, and the log says
 why. A plugin is stopped when a command throws, when a command doesn't answer for 10 seconds, when
-it is busy for 15 seconds without answering the app's ping, or when it crashes. See
+it leaves the app's ping unanswered for 15 seconds, or when it crashes. See
 [Keep your plugin light](#keep-your-plugin-light).
 
 **"Busy", "Slow to start" or "Slows down the app".** Nota measured that the plugin is heavy; the

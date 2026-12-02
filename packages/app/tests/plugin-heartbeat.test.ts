@@ -56,7 +56,7 @@ describe("heartbeat", () => {
     expect(t.hb.isBusy("a")).toBe(false);
   });
 
-  test("a busy loop is flagged once, then stopped after 15 s busy", () => {
+  test("a busy loop is flagged once, then stopped 15 s after the ping it left unanswered", () => {
     const t = setup(() => false);
     t.hb.add("a");
     vi.advanceTimersByTime(7_999);
@@ -64,7 +64,7 @@ describe("heartbeat", () => {
     vi.advanceTimersByTime(1);
     expect(t.events).toEqual(["ping a", "busy a"]);
     expect(t.hb.isBusy("a")).toBe(true);
-    vi.advanceTimersByTime(14_999);
+    vi.advanceTimersByTime(11_999); // the ping went out at 5 s
     expect(t.events.filter((e) => e.startsWith("stuck"))).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(t.events.filter((e) => !e.startsWith("ping"))).toEqual([
@@ -74,8 +74,39 @@ describe("heartbeat", () => {
     expect(STUCK_REASON).toBe("busy for 15 s without answering (stuck in a loop?)");
     // Gone: no more pings, no timers.
     vi.advanceTimersByTime(60_000);
-    expect(t.events.filter((e) => e.startsWith("ping")).length).toBe(4);
+    expect(t.events.filter((e) => e.startsWith("ping")).length).toBe(3);
     expect(t.hb.timers()).toBe(0);
+  });
+
+  test("a loop of 20 s with a gap between rounds is stopped in its first round", () => {
+    // Rounds of 20 s from 6 s on, with 100 ms between them: a ping that
+    // waits during a round is answered in the gap.
+    const looping = (at: number) => at >= 6_000 && (at - 6_000) % 20_100 < 20_000;
+    const queued: number[] = [];
+    const events: string[] = [];
+    let now = 0;
+    const hb = createHeartbeat({
+      ping: (id) => {
+        if (looping(now)) queued.push(now);
+        else hb.pong(id);
+      },
+      onBusy: (id) => events.push(`busy ${id} ${now}`),
+      onRecover: (id) => events.push(`recover ${id} ${now}`),
+      onStuck: (id) => events.push(`stuck ${id} ${now}`),
+      now: () => now,
+      doc: null,
+    });
+    hb.add("a");
+    for (; now <= 60_000; now += 100) {
+      vi.advanceTimersByTime(now === 0 ? 0 : 100);
+      // The gap: what waited is answered.
+      if (queued.length && !looping(now)) {
+        queued.length = 0;
+        hb.pong("a");
+      }
+      if (events.some((e) => e.startsWith("stuck"))) break;
+    }
+    expect(events).toEqual(["busy a 13000", "stuck a 25000"]);
   });
 
   test("an answer clears the busy mark, and the next episode warns again", () => {

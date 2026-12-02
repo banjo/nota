@@ -14,7 +14,7 @@ export const HEARTBEAT = {
   interval: 5_000,
   /** No answer within this: the plugin is busy. */
   answerWithin: 3_000,
-  /** Busy this long without any answer: the plugin is stopped. */
+  /** A ping unanswered this long: the plugin is stopped. */
   stopAfter: 15_000,
 };
 
@@ -62,8 +62,6 @@ export interface Heartbeat {
 interface Beat {
   /** When the oldest unanswered ping went out. */
   sent: number | null;
-  /** When the plugin was first found busy in this episode. */
-  busySince: number | null;
   busy: boolean;
 }
 
@@ -90,16 +88,19 @@ export function createHeartbeat(o: HeartbeatOptions): Heartbeat {
     checks.clear();
   };
 
+  // Busy once a ping waits `answerWithin`; stuck once it waits
+  // `stopAfter`. Checked after each ping's wait and at every ping, so a
+  // loop that lets one answer through between rounds of 20 s is still
+  // caught within its first round.
   const check = () => {
     const t = now();
     for (const [id, b] of beats) {
       if (b.sent === null || t - b.sent < cfg.answerWithin) continue;
-      b.busySince ??= t;
       if (!b.busy) {
         b.busy = true;
         o.onBusy(id);
       }
-      if (t - b.busySince >= cfg.stopAfter && beats.get(id) === b) {
+      if (t - b.sent >= cfg.stopAfter && beats.get(id) === b) {
         // The stop path calls remove() itself; this covers any other.
         o.onStuck(id, STUCK_REASON);
         if (beats.get(id) === b) beats.delete(id);
@@ -109,11 +110,13 @@ export function createHeartbeat(o: HeartbeatOptions): Heartbeat {
   };
 
   const tick = () => {
+    check();
     const t = now();
     for (const [id, b] of beats) {
       b.sent ??= t;
       o.ping(id);
     }
+    if (!beats.size) return;
     const c = setTimeout(() => {
       checks.delete(c);
       check();
@@ -127,7 +130,6 @@ export function createHeartbeat(o: HeartbeatOptions): Heartbeat {
     stopTimers();
     for (const b of beats.values()) {
       b.sent = null;
-      b.busySince = null;
     }
     update();
   };
@@ -148,7 +150,7 @@ export function createHeartbeat(o: HeartbeatOptions): Heartbeat {
 
   return {
     add(id) {
-      if (!beats.has(id)) beats.set(id, { sent: null, busySince: null, busy: false });
+      if (!beats.has(id)) beats.set(id, { sent: null, busy: false });
       update();
     },
     remove(id) {
@@ -158,7 +160,6 @@ export function createHeartbeat(o: HeartbeatOptions): Heartbeat {
       const b = beats.get(id);
       if (!b) return;
       b.sent = null;
-      b.busySince = null;
       if (b.busy) {
         b.busy = false;
         o.onRecover(id);
