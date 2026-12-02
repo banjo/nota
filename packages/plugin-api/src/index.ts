@@ -163,6 +163,15 @@ export interface Nota {
     }): Promise<void>;
     clear(id: string): Promise<void>;
   };
+  /**
+   * The plugin's own storage: its data.json in the vault, which syncs and
+   * is not part of the plugin's hash. Any JSON value up to 256 KB; null
+   * until something was set.
+   */
+  storage: {
+    get<T = unknown>(): Promise<T | null>;
+    set(value: unknown): Promise<void>;
+  };
   ui: {
     /** Turns ⌘K into a list; the chosen value, or null on Esc. Only while a command runs. */
     pick(opts: { items: PickItem[]; placeholder?: string }): Promise<string | null>;

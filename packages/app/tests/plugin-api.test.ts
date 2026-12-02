@@ -65,6 +65,8 @@ const CALLS: Record<string, unknown[]> = {
   "tree.decorate": [{ "Projects/Plan.md": { badge: 2 } }],
   "panels.set": [{ id: "todos", title: "Todos", blocks: [{ type: "empty", text: "None" }] }],
   "panels.clear": ["todos"],
+  "storage.get": [],
+  "storage.set": [{ badges: false }],
   "ui.toast": ["hi"],
   "ui.open": ["Projects/Plan.md"],
   "ui.pick": [{ items: [{ value: "a", label: "A" }] }],
@@ -247,5 +249,28 @@ describe("plugin notes API", () => {
     expect(ctx.toast).toHaveBeenCalledWith("Done", p);
     await api(p, "ui.open", ["Projects/Plan.md"], RUNNING);
     expect(ctx.open).toHaveBeenCalledWith("Projects/Plan.md");
+  });
+});
+
+describe("plugin storage (AC17)", () => {
+  test("get is null until set; set keeps JSON per plugin", async () => {
+    const { api } = setup();
+    const a = plugin([]);
+    const b = { ...plugin([]), id: "other" };
+    await expect(api(a, "storage.get", [], RUNNING)).resolves.toBeNull();
+    await api(a, "storage.set", [{ badges: false, list: [1, 2] }], RUNNING);
+    await expect(api(a, "storage.get", [], RUNNING)).resolves.toEqual({
+      badges: false,
+      list: [1, 2],
+    });
+    await expect(api(b, "storage.get", [], RUNNING)).resolves.toBeNull();
+  });
+
+  test("more than 256 KB is refused", async () => {
+    const { api } = setup();
+    await expect(
+      api(plugin([]), "storage.set", ["x".repeat(256 << 10)], RUNNING),
+    ).rejects.toMatchObject({ code: "TooLarge" });
+    await api(plugin([]), "storage.set", ["x".repeat((256 << 10) - 2)], RUNNING);
   });
 });

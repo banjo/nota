@@ -76,6 +76,7 @@ export function createMemoryClient(
 ): NotesClient {
   const inbox = opts.inbox ?? "Inbox";
   const notes = new Map<string, Stored>();
+  const pluginData = new Map<string, unknown>();
   const trashed = new Map<string, Stored>();
   const extraFolders = new Set<string>(opts.folders ?? []);
   const listeners = new Set<(e: ChangeEvent) => void>();
@@ -330,6 +331,11 @@ export function createMemoryClient(
       ),
     plugins: () => wait([]),
     pluginCode: () => Promise.reject(new NotaError("no such plugin", "not_found", 404)),
+    pluginData: (id) => wait(pluginData.get(id) ?? null),
+    setPluginData: (id, data) => {
+      pluginData.set(id, JSON.parse(JSON.stringify(data ?? null)) as unknown);
+      return wait(undefined);
+    },
     history: () => wait([]),
     historyVersion: () => wait(null),
     restore: () => wait(undefined),

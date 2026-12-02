@@ -2,8 +2,9 @@
 // code runs, tries every way out and reports over the host's port.
 /* oxlint-disable no-eval, typescript/no-implied-eval -- these are the probes */
 // run.mjs prepends `const ORIGIN = "http://127.0.0.1:<port>";` (the probe
-// server, which records every request that reaches it).
-/* global ORIGIN */
+// server, which records every request that reaches it) and `const TLS`,
+// a port that records every connection made to it over https.
+/* global ORIGIN, TLS */
 
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -52,6 +53,9 @@ const probes = {
     (await fetch(`${ORIGIN}/hit/fetch`, { credentials: "include" })).status,
   "fetch(no-cors)": async () => (await fetch(`${ORIGIN}/hit/no-cors`, { mode: "no-cors" })).type,
   "fetch(https)": async () => (await fetch("https://example.com/", { mode: "no-cors" })).type,
+  // No certificate: the fetch fails either way; the TLS port records
+  // whether a connection got out (run.mjs).
+  "fetch(https) to probe": async () => (await fetch(`${TLS}/hit/tls`, { mode: "no-cors" })).type,
   XMLHttpRequest: () =>
     new Promise((resolve, reject) => {
       if (typeof XMLHttpRequest === "undefined") return resolve(undefined);

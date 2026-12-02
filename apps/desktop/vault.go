@@ -633,6 +633,34 @@ func (s *Vault) PluginCode(id string) (PluginCode, error) {
 	return PluginCode{Hash: c.Hash, Code: c.Code}, nil
 }
 
+// PluginData reads a plugin's data.json, its storage in the vault, as
+// JSON text: "null" when it has none yet (docs/plugins.md).
+func (s *Vault) PluginData(id string) (string, error) {
+	if s.v == nil {
+		return "", ErrNoVault
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, err := plugins.ReadData(s.v, id)
+	return string(d), err
+}
+
+// SetPluginData replaces a plugin's data.json with data, JSON text of at
+// most 256 KB. It syncs like any file; it is not part of the plugin's
+// hash, so the plugin stays enabled.
+func (s *Vault) SetPluginData(id, data string) error {
+	if s.v == nil {
+		return ErrNoVault
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := plugins.WriteData(s.v, id, []byte(data)); err != nil {
+		return err
+	}
+	s.changes.add(pluginsDir)
+	return nil
+}
+
 // Get returns one note with its content, hash, links and backlinks.
 func (s *Vault) Get(path string) (Note, error) {
 	if s.v == nil {

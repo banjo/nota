@@ -347,6 +347,12 @@ export function createHttpClient(options: HttpClientOptions): NotesClient {
       ),
     pluginCode: async (id: string) =>
       toPluginCode(await request<unknown>("GET", `/plugins/${encodeURIComponent(id)}/code`)),
+    pluginData: async (id: string) =>
+      (await request<{ data?: unknown }>("GET", `/plugins/${encodeURIComponent(id)}/data`)).data ??
+      null,
+    async setPluginData(id: string, data: unknown) {
+      await request("PUT", `/plugins/${encodeURIComponent(id)}/data`, { body: { data } });
+    },
     async history(path: string): Promise<HistoryEntry[]> {
       const h = await request<{ versions: ServerEntry[] }>("GET", `/history/${escapePath(path)}`);
       return h.versions.map((e) => ({

@@ -147,10 +147,10 @@ export class PluginHost {
       failed(new PluginError("Crashed", message));
       if (r) this.fail(r, message);
     };
-    // Phase 1 has no `network`: every sandbox gets connect-src 'none'.
+    // connect-src https: with `network`, else 'none' (sandbox.ts).
     const sb = (this.o.sandbox ?? defaultSandbox)(
       `${BOOTSTRAP_SOURCE}\n;${code.code}\n`,
-      { network: false },
+      { network: (plugin.permissions ?? []).includes("network") },
       onFail,
     );
     const rpc = createRpc(sb.port, {

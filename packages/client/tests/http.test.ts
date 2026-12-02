@@ -358,6 +358,21 @@ describe("createHttpClient", () => {
     expect(f.call(1).url.pathname).toBe("/v1/api/vaults/Anteckningar/plugins/daily/code");
   });
 
+  test("a plugin's storage: GET and PUT …/plugins/{id}/data", async () => {
+    const f = mockFetch(
+      json({ data: { badges: false } }),
+      json({ data: { n: 1 } }),
+      json({ data: null }),
+    );
+    const c = client(f);
+    expect(await c.pluginData!("wc")).toEqual({ badges: false });
+    expect(f.call(0).url.pathname).toBe("/v1/api/vaults/Anteckningar/plugins/wc/data");
+    await c.setPluginData!("wc", { n: 1 });
+    expect(f.call(1).method).toBe("PUT");
+    expect(f.call(1).body).toEqual({ data: { n: 1 } });
+    expect(await c.pluginData!("wc")).toBeNull();
+  });
+
   test("throws NotaError with the API's code", async () => {
     const f = mockFetch(json({ code: "not_found", message: "no note Saknas.md" }, 404));
     const err = await client(f)

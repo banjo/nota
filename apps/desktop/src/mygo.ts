@@ -835,6 +835,11 @@ export const Vault = {
    */
   pluginCode: bind<[string], PluginCode>("Vault.PluginCode", (id: string) => [id]),
   /**
+   * PluginData reads a plugin's data.json, its storage in the vault, as
+   * JSON text: "null" when it has none yet (docs/plugins.md).
+   */
+  pluginData: bind<[string], string>("Vault.PluginData", (id: string) => [id]),
+  /**
    * Plugins returns the plugins of .nota/plugins, broken ones with their
    * error.
    */
@@ -892,6 +897,12 @@ export const Vault = {
    * both empty take them away.
    */
   setFolderIcon: bind<[string, string, string], IconLook>("Vault.SetFolderIcon", (path: string, icon: string, color: string) => [path, icon, color]),
+  /**
+   * SetPluginData replaces a plugin's data.json with data, JSON text of at
+   * most 256 KB. It syncs like any file; it is not part of the plugin's
+   * hash, so the plugin stays enabled.
+   */
+  setPluginData: bind<[string, string], void>("Vault.SetPluginData", (id: string, data: string) => [id, data]),
   /** SetViewIcon writes a saved view's icon and colour into its file. */
   setViewIcon: bind<[string, string, string], IconLook>("Vault.SetViewIcon", (id: string, icon: string, color: string) => [id, icon, color]),
   /**

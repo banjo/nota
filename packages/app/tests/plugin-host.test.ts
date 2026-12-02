@@ -2,6 +2,7 @@ import type { PluginInfo } from "@nota/client";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { PluginHost } from "../src/plugins/host.ts";
 import { createRpc, PluginError, type PortLike } from "../src/plugins/rpc.ts";
+import { sandboxCsp } from "../src/plugins/sandbox.ts";
 import { fakeSandboxes } from "./pluginSandbox.ts";
 
 const H = "a".repeat(64);
@@ -230,5 +231,32 @@ describe("createRpc", () => {
     await new Promise((r) => setTimeout(r, 0));
     port.send({ t: "reply", id: 1, ok: true, v: "done" });
     await expect(run).resolves.toBe("done");
+  });
+});
+
+describe("network (AC18)", () => {
+  test("only a plugin with `network` gets a sandbox that may connect (https only)", async () => {
+    const t = setup({ a: `nota.command("go", () => 1);`, b: `nota.command("go", () => 1);` });
+    const made: boolean[] = [];
+    const factory = t.sandboxes.factory;
+    t.sandboxes.factory = (code, opts, onFail) => (
+      made.push(opts.network),
+      factory(code, opts, onFail)
+    );
+    const host = new PluginHost({
+      client: { pluginCode: t.pluginCode },
+      trusted: () => H,
+      handle: t.handle,
+      onError: () => {},
+      sandbox: (c, o, f) => t.sandboxes.factory(c, o, f),
+    });
+    await host.run(plugin("a", { permissions: ["notes:read"] }), "go", {});
+    await host.run(plugin("b", { permissions: ["network"] }), "go", {});
+    expect(made).toEqual([false, true]);
+    expect(sandboxCsp({ nonce: "n", network: false })).toContain("connect-src 'none'");
+    expect(sandboxCsp({ nonce: "n", network: true })).toContain("connect-src https:");
+    expect(sandboxCsp({ nonce: "n", network: true })).not.toMatch(
+      /connect-src[^;]*(http:|\*|'self')/,
+    );
   });
 });

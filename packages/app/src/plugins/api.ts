@@ -64,6 +64,8 @@ type Method = {
 };
 
 export const PICK_MAX = 1000;
+/** A plugin's data.json, as the Go core caps it. */
+export const STORAGE_MAX = 256 << 10;
 const TEXT_MAX = 200;
 
 /** A note's path: a vault path ending in .md. */
@@ -291,6 +293,28 @@ const methods: Record<string, Method> = {
   "panels.clear": {
     run: async (c, [id], plugin) => {
       surfaces(c).clearPanel(plugin, id);
+      return null;
+    },
+  },
+  "storage.get": {
+    run: async (c, _a, plugin) => {
+      if (!c.client.pluginData) throw new PluginError("Failed", "storage is not available here");
+      return (await c.client.pluginData(plugin.id)) ?? null;
+    },
+  },
+  "storage.set": {
+    run: async (c, [value], plugin) => {
+      if (!c.client.setPluginData) throw new PluginError("Failed", "storage is not available here");
+      let json: string | undefined;
+      try {
+        json = JSON.stringify(value ?? null);
+      } catch {
+        throw bad("the value must be JSON");
+      }
+      if (json === undefined) throw bad("the value must be JSON");
+      if (new TextEncoder().encode(json).length > STORAGE_MAX)
+        throw new PluginError("TooLarge", `storage holds at most ${STORAGE_MAX >> 10} KB`);
+      await c.client.setPluginData(plugin.id, JSON.parse(json));
       return null;
     },
   },

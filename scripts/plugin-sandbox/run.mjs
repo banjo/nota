@@ -6,6 +6,8 @@
 //   node scripts/plugin-sandbox/run.mjs            Chromium, Firefox, WebKit (Playwright)
 //   node scripts/plugin-sandbox/run.mjs --serve    serve only, print the first page's results
 //                                                  (the desktop app: MYGO_DEV=1 MYGO_DEV_URL=…)
+//   … --network                                    the sandbox of a plugin with `network`:
+//                                                  https must connect, everything else stays blocked
 //
 // Playwright is not a dependency of the repo: install it next to the
 // script's runs (`bun add playwright` in /tmp/pw, `bunx playwright install
@@ -15,12 +17,19 @@
 
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
 import { createRequire, stripTypeScriptTypes } from "node:module";
 
 const root = new URL("../../", import.meta.url);
 const here = new URL("./", import.meta.url);
 const args = process.argv.slice(2);
 const serveOnly = args.includes("--serve");
+const network = args.includes("--network");
+// With `network`, connect-src is https: only. Rows a plugin with it may
+// reach: the probe's own TLS port (must connect) and the internet (may,
+// when the machine has egress). Every other probe must stay blocked.
+const MUST_OPEN = network ? ["fetch(https) to probe"] : [];
+const MAY_OPEN = network ? ["fetch(https)"] : [];
 const port = Number(args.find((a) => /^\d+$/.test(a)) ?? (serveOnly ? 18777 : 0));
 
 const sandboxJs = stripTypeScriptTypes(
@@ -35,6 +44,15 @@ const frame = readFileSync(new URL("probe-frame.js", here), "utf8");
 
 let hits = [];
 let onResults = () => {};
+// A bare TCP port the probe fetches over https: a TLS handshake reaching
+// it proves the CSP let the connection out (no certificate is needed).
+const tls = createTcpServer((sock) => {
+  hits.push("tls");
+  sock.destroy();
+});
+await new Promise((r) => tls.listen(0, "127.0.0.1", r));
+const tlsOrigin = `https://127.0.0.1:${tls.address().port}`;
+
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname.startsWith("/hit/")) {
@@ -52,10 +70,10 @@ const server = createServer((req, res) => {
       return res.end(sandboxJs);
     case "/config.json": {
       hits = [];
-      const workerCode = `const ORIGIN = ${JSON.stringify(origin)};\n${worker}`;
-      const frameDoc = sandbox.sandboxDoc({ nonce: sandbox.newNonce() }, `\n${frame}`);
+      const workerCode = `const ORIGIN = ${JSON.stringify(origin)};\nconst TLS = ${JSON.stringify(tlsOrigin)};\n${worker}`;
+      const frameDoc = sandbox.sandboxDoc({ nonce: sandbox.newNonce(), network }, `\n${frame}`);
       res.writeHead(200, { "content-type": "application/json" });
-      return res.end(JSON.stringify({ workerCode, frameDoc }));
+      return res.end(JSON.stringify({ workerCode, frameDoc, network }));
     }
     case "/hits":
       res.writeHead(200, { "content-type": "application/json" });
@@ -88,7 +106,10 @@ function table(columns) {
     n,
     ...columns.map((c) => {
       const r = c.rows[n];
-      return !r ? "n/a" : !r.blocked ? "LEAK" : r.reachable ? "reachable*" : "blocked";
+      if (!r) return "n/a";
+      if (MUST_OPEN.includes(n)) return r.blocked ? "NOT ALLOWED" : "allowed";
+      if (MAY_OPEN.includes(n)) return r.blocked ? "blocked (no egress?)" : "allowed";
+      return !r.blocked ? "LEAK" : r.reachable ? "reachable*" : "blocked";
     }),
   ]);
   const w = head.map((_, i) => Math.max(...[head, ...lines].map((l) => l[i].length)));
@@ -101,7 +122,11 @@ function table(columns) {
     );
   for (const c of columns)
     console.log(`${c.name}: boot ${c.meta.bootMs} ms, round trip ${c.meta.roundTripMs} ms`);
-  return columns.every((c) => Object.values(c.rows).every((r) => r.blocked));
+  return columns.every((c) =>
+    Object.entries(c.rows).every(([n, r]) =>
+      MUST_OPEN.includes(n) ? !r.blocked : MAY_OPEN.includes(n) || r.blocked,
+    ),
+  );
 }
 
 let ok;
@@ -129,5 +154,7 @@ if (serveOnly) {
   ok = table(columns);
 }
 server.close();
-console.log(ok ? "ALL BLOCKED" : "SOME PROBES WERE NOT BLOCKED");
+tls.close();
+if (network) console.log(ok ? "NETWORK: HTTPS ONLY" : "NETWORK: UNEXPECTED RESULT");
+else console.log(ok ? "ALL BLOCKED" : "SOME PROBES WERE NOT BLOCKED");
 process.exit(ok ? 0 : 1);

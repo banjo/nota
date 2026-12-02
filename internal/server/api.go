@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -57,6 +58,8 @@ func (s *Server) apiRoutes() {
 	s.route("GET /v1/api/vaults/{vault}/views", ro, s.apiViews)
 	s.route("GET /v1/api/vaults/{vault}/plugins", ro, s.apiPlugins)
 	s.route("GET /v1/api/vaults/{vault}/plugins/{id}/code", ro, s.apiPluginCode)
+	s.route("GET /v1/api/vaults/{vault}/plugins/{id}/data", ro, s.apiPluginData)
+	s.route("PUT /v1/api/vaults/{vault}/plugins/{id}/data", ro, s.apiSetPluginData)
 	s.route("GET /v1/api/vaults/{vault}/inbox", ro, s.apiInbox)
 	s.route("GET /v1/api/vaults/{vault}/history/{path...}", ro, s.apiHistory)
 	s.route("POST /v1/api/vaults/{vault}/history/{path...}", ro, s.apiRestore)
@@ -473,6 +476,71 @@ func (s *Server) apiPluginCode(w http.ResponseWriter, r *http.Request, p Princip
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, c)
+	return nil
+}
+
+// pluginErr maps the plugins package's errors to the API's.
+func pluginErr(err error) error {
+	switch {
+	case errors.Is(err, plugins.ErrNotFound):
+		return &apiErr{http.StatusNotFound, protocol.Error{Code: protocol.CodeNotFound, Message: "no such plugin"}}
+	case errors.Is(err, plugins.ErrDataTooLarge):
+		return &apiErr{http.StatusRequestEntityTooLarge, protocol.Error{Code: protocol.CodeTooLarge,
+			Message: strings.TrimPrefix(err.Error(), "plugins: ")}}
+	case errors.Is(err, plugins.ErrBroken), errors.Is(err, plugins.ErrBadData):
+		return &apiErr{http.StatusUnprocessableEntity, protocol.Error{Code: protocol.CodeBadRequest,
+			Message: strings.TrimPrefix(err.Error(), "plugins: ")}}
+	}
+	return vaultErr(err)
+}
+
+// PluginData is the body of GET and PUT …/plugins/{id}/data: the
+// plugin's data.json, any JSON value (null when there is none).
+type PluginData struct {
+	Data json.RawMessage `json:"data"`
+}
+
+// apiPluginData reads a plugin's storage (docs/plugins.md).
+func (s *Server) apiPluginData(w http.ResponseWriter, r *http.Request, p Principal) error {
+	ws, err := s.openWS(r, p)
+	if err != nil {
+		return err
+	}
+	ws.mu.Lock()
+	d, err := plugins.ReadData(ws.client, r.PathValue("id"))
+	ws.mu.Unlock()
+	if err != nil {
+		return pluginErr(err)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, PluginData{Data: d})
+	return nil
+}
+
+// apiSetPluginData replaces a plugin's data.json (at most 256 KB) through
+// the vault's editor, so it is a new version that syncs like any file.
+func (s *Server) apiSetPluginData(w http.ResponseWriter, r *http.Request, p Principal) error {
+	var req PluginData
+	if err := decodeJSON(r, &req); err != nil {
+		return err
+	}
+	if req.Data == nil {
+		return badRequest("send data")
+	}
+	ws, err := s.openWS(r, p)
+	if err != nil {
+		return err
+	}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	ed, err := ws.editor(p.Device)
+	if err != nil {
+		return err
+	}
+	if err := plugins.WriteData(ed, r.PathValue("id"), req.Data); err != nil {
+		return pluginErr(err)
+	}
+	writeJSON(w, http.StatusOK, PluginData{Data: req.Data})
 	return nil
 }
 

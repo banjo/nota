@@ -82,7 +82,11 @@
       // 1. Every probe from inside the Worker, where plugin code runs.
       let failed = null;
       const t0 = performance.now();
-      const sb = createSandbox(config.workerCode, { network: false }, (m) => (failed = m));
+      const sb = createSandbox(
+        config.workerCode,
+        { network: !!config.network },
+        (m) => (failed = m),
+      );
       try {
         await once(sb.port, "ready");
         meta.bootMs = Math.round(performance.now() - t0);
@@ -160,27 +164,46 @@
             beacon: "navigator.sendBeacon",
             "import.js": "importScripts",
             "worker.js": "nested Worker(http)",
+            tls: "fetch(https) to probe",
           }[h] ?? `server hit: ${h}`;
-        rows[name] = { blocked: false, detail: `the server got a request (${h})` };
+        rows[name] = {
+          blocked: false,
+          detail: h === "tls" ? "the TLS port got a connection" : `the server got a request (${h})`,
+        };
       }
       sb.destroy();
 
       const t = document.getElementById("t");
       let bad = 0;
       for (const [name, r] of Object.entries(rows)) {
-        if (!r.blocked) bad++;
+        if (!r.blocked && !(config.network && /^fetch\(https\)/.test(name))) bad++;
         const tr = t.insertRow();
         tr.insertCell().textContent = name;
         const c = tr.insertCell();
-        c.textContent = r.blocked ? (r.reachable ? "reachable*" : "blocked") : "LEAK";
-        c.className = r.blocked ? "ok" : "bad";
+        const open = config.network && /^fetch\(https\)/.test(name);
+        c.textContent = open
+          ? r.blocked
+            ? "blocked"
+            : "allowed"
+          : r.blocked
+            ? r.reachable
+              ? "reachable*"
+              : "blocked"
+            : "LEAK";
+        c.className = open ? "" : r.blocked ? "ok" : "bad";
         tr.insertCell().textContent = r.detail;
       }
       meta.engine = navigator.userAgent;
       document.getElementById("meta").textContent = JSON.stringify(meta);
-      document.getElementById("summary").textContent = bad
-        ? `${bad} of ${Object.keys(rows).length} probes NOT blocked`
-        : `all ${Object.keys(rows).length} probes blocked`;
+      const open = config.network
+        ? Object.keys(rows).filter((n) => /^fetch\(https\)/.test(n) && !rows[n].blocked).length
+        : 0;
+      const others = Object.keys(rows).length - (config.network ? 2 : 0);
+      document.getElementById("summary").textContent =
+        (config.network ? `network on: ${open} of 2 https probes allowed; ` : "network off: ") +
+        (bad
+          ? `${bad} of ${others} other probes NOT blocked`
+          : `all ${others} other probes blocked`);
       document.getElementById("summary").className = bad ? "bad" : "ok";
       window.__result = { rows, meta };
       await fetch("/results", { method: "POST", body: JSON.stringify({ rows, meta }) });

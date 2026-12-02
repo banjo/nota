@@ -308,6 +308,25 @@ func TestPluginCode(t *testing.T) {
 	if _, err := s.PluginCode("nope"); !errors.Is(err, plugins.ErrNotFound) {
 		t.Errorf("unknown plugin: %v", err)
 	}
+	// Storage: data.json, null until written, not part of the hash.
+	if d, err := s.PluginData("coder"); err != nil || d != "null" {
+		t.Fatalf("PluginData = %q, %v", d, err)
+	}
+	if err := s.SetPluginData("coder", `{"n":1}`); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := s.PluginData("coder"); err != nil || d != `{"n":1}` {
+		t.Fatalf("PluginData = %q, %v", d, err)
+	}
+	if raw, err := os.ReadFile(filepath.Join(p, "data.json")); err != nil || string(raw) != `{"n":1}` {
+		t.Fatalf("data.json = %q, %v", raw, err)
+	}
+	if c2, err := s.PluginCode("coder"); err != nil || c2.Hash != c.Hash {
+		t.Fatalf("hash after a data write: %+v, %v", c2, err)
+	}
+	if err := s.SetPluginData("coder", "{nope"); !errors.Is(err, plugins.ErrBadData) {
+		t.Errorf("bad JSON: %v", err)
+	}
 }
 
 func TestPluginsAndTheirChanges(t *testing.T) {
