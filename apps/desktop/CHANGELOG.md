@@ -1,5 +1,11 @@
 # @nota/desktop
 
+## 0.1.10
+
+### Patch Changes
+
+- [#82](https://github.com/banjo/nota/pull/82) [`f2205d7`](https://github.com/banjo/nota/commit/f2205d77c8cd43830ef9be87e8b4f2a16fd82d58) - View images full screen: click an image in Reading mode, or use its expand button (always visible on touch) or double-click it in Live mode, and click a preview in Attachments. The overlay fits the image to the window, zooms (click, wheel, pinch, `+` `-` `0`), pans, and steps through the note's images (or the filtered Attachments list) with ←/→ or a swipe; Esc, a click outside or a swipe down closes it. ⌘K has "Preview images in this note".
+
 ## 0.1.9
 
 ### Patch Changes
