@@ -1,5 +1,15 @@
 # @nota/desktop
 
+## 0.1.9
+
+### Patch Changes
+
+- [#79](https://github.com/banjo/nota/pull/79) [`5a79c06`](https://github.com/banjo/nota/commit/5a79c06bb424ef74518f60aeee1572734c34e86d) - Attach any file to a note: paste, drop or ⌘K "Attach file…" saves it in Attachments/ and links it as a file chip that opens on the desktop (apps and scripts are only shown in their folder) and downloads on the web. `nota attach` and the MCP tool `attach_file` do the same, and exports carry linked files. Embedded PDFs, text and CSV files, audio and video preview inline in a card (PDF pages via a lazily loaded pdf.js), with "Show as link" / "Show preview" to switch between card and chip.
+
+- [#81](https://github.com/banjo/nota/pull/81) [`ea540c7`](https://github.com/banjo/nota/commit/ea540c7709dd87792e5999db0599f55654f8c5f2) - UI plugins can do more: edit the open note's text (one undo step), listen for changes, show items in a status bar at the foot of the note page, put badges on notes in the sidebar, add panels under notes, keep their own data in the vault, and, with the `network` permission, connect to https addresses. A plugin can start with the app (`"activation": "startup"`). See docs/plugins.md and the new word-count example. Plugins have a log (`nota.log` and `console.*`, uncaught errors and why a plugin stopped) in Settings › Plugins and ⌘K "Plugins: Show log…". `nota plugins new <id>` makes a plugin to start from, with types for your editor (`nota-plugin.d.ts`). The docs are split into a guide (docs/plugins.md), a reference (docs/plugin-api.md) and the security model (docs/plugin-security.md). Nota keeps running plugins light: it pings each one every 5 s and stops a plugin that is stuck in a loop for 15 s, and Settings › Plugins warns when a plugin is slow to start, has slow commands, makes very many calls or slows down the app, with its start and command times in the log.
+
+- [#81](https://github.com/banjo/nota/pull/81) [`5e0015c`](https://github.com/banjo/nota/commit/5e0015c30d3181e5d44dee6516a9fab8e7d5d1fa) - UI plugins: a plugin in `.nota/plugins/` can run its own JavaScript in a sandbox and add ⌘K commands that read and change notes (with a pick or text step in ⌘K). Plugins are off until you enable them on each device, turn off again when their files change, and are managed in Settings › Plugins. See docs/plugins.md and the daily-note example.
+
 ## 0.1.8
 
 ### Patch Changes
