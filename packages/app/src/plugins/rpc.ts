@@ -33,6 +33,8 @@ export interface RpcOptions {
   onReady?(commands: string[]): void;
   /** A line for the plugin's log: its own, or a call the app refused. */
   onLog?(level: string, text: string): void;
+  /** The plugin answered a ping (heartbeat.ts). */
+  onPong?(): void;
   timeout?: number;
   /** Calls per second. */
   rate?: number;
@@ -46,6 +48,8 @@ export interface Rpc {
   run(cmd: string, ctx: { notePath?: string }): Promise<unknown>;
   /** Tells the plugin about an event it listens for. */
   emit(name: string, data: unknown): void;
+  /** Asks the plugin to answer (heartbeat.ts); the answer goes to onPong. */
+  ping(): void;
   /** Fails every open run and stops listening. */
   close(reason: string): void;
 }
@@ -146,6 +150,9 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
       case "log":
         o.onLog?.(String(d.level), typeof d.text === "string" ? d.text : String(d.text));
         return;
+      case "pong":
+        o.onPong?.();
+        return;
       case "ready":
         o.onReady?.(Array.isArray(d.commands) ? d.commands.map(String) : []);
         return;
@@ -194,6 +201,9 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
     },
     emit(name, data) {
       post({ t: "event", name, data });
+    },
+    ping() {
+      post({ t: "ping", id: next++ });
     },
     close,
   };

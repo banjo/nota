@@ -1,5 +1,11 @@
 import type { NotesClient, PluginInfo } from "@nota/client";
 import { BOOTSTRAP_SOURCE } from "@nota/plugin-api/bootstrap";
+import {
+  createHeartbeat,
+  type Heartbeat,
+  type HeartbeatConfig,
+  type VisibilitySource,
+} from "./heartbeat.ts";
 import { createRpc, PluginError, type PortLike, type Rpc, RPC_TIMEOUT } from "./rpc.ts";
 import { createSandbox } from "./sandbox.ts";
 
@@ -42,6 +48,12 @@ export interface HostOptions {
   /** For a call or run, and for the code to start. */
   timeout?: number;
   rate?: number;
+  /** The heartbeat's timings (heartbeat.ts); tests shrink them. */
+  heartbeat?: Partial<HeartbeatConfig>;
+  /** Where visibility comes from; defaults to `document`. */
+  visibility?: VisibilitySource | null;
+  /** A running plugin stopped or started answering pings. */
+  onBusy?(id: string, busy: boolean): void;
 }
 
 interface Running {
@@ -76,9 +88,32 @@ export class PluginHost {
   private running = new Map<string, Running>();
   private booting = new Map<string, Promise<Running>>();
   private readonly o: HostOptions;
+  private readonly beat: Heartbeat;
 
   constructor(o: HostOptions) {
     this.o = o;
+    this.beat = createHeartbeat({
+      ping: (id) => this.running.get(id)?.rpc.ping(),
+      onBusy: (id) => {
+        this.o.onLog?.(id, "warn", "Busy: did not answer for 3 s (stuck in a long loop?)");
+        this.o.onBusy?.(id, true);
+      },
+      onRecover: (id) => {
+        this.o.onLog?.(id, "info", "Answering again");
+        this.o.onBusy?.(id, false);
+      },
+      onStuck: (id, reason) => {
+        const r = this.running.get(id);
+        if (r) this.fail(r, reason);
+      },
+      config: o.heartbeat,
+      doc: o.visibility,
+    });
+  }
+
+  /** The plugin is running but did not answer the last ping in time. */
+  isBusy(id: string): boolean {
+    return this.beat.isBusy(id);
   }
 
   /** Runs one of a plugin's commands, booting the plugin first if needed. */
@@ -117,6 +152,8 @@ export class PluginHost {
     const r = this.running.get(id);
     if (!r) return;
     this.running.delete(id);
+    if (this.beat.isBusy(id)) this.o.onBusy?.(id, false);
+    this.beat.remove(id);
     this.o.onLog?.(id, level, `Stopped: ${reason}`);
     r.rpc.close(reason);
     r.destroy();
@@ -191,6 +228,7 @@ export class PluginHost {
         if (r) this.fail(r, e.message);
       },
       onReady: () => ready(),
+      onPong: () => this.beat.pong(plugin.id),
       onLog: (level, text) =>
         this.o.onLog?.(plugin.id, level, pluginStack(text, plugin.main ?? "main.js")),
       timeout,
@@ -214,6 +252,7 @@ export class PluginHost {
       clearTimeout(timer);
     }
     this.running.set(plugin.id, r);
+    this.beat.add(plugin.id);
     const version = plugin.version ? `${plugin.version}, ` : "";
     this.o.onLog?.(plugin.id, "info", `Started (${version}hash ${code.hash.slice(0, 12)})`);
     return r;

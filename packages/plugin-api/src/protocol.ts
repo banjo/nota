@@ -42,8 +42,20 @@ export interface LogMessage {
   text: string;
 }
 
-export type PluginToHost = CallMessage | ReplyMessage | ReadyMessage | LogMessage;
-export type HostToPlugin = ReplyMessage | RunMessage | EventMessage;
+/** The heartbeat: the host asks if the plugin is still answering. */
+export interface PingMessage {
+  t: "ping";
+  id: number;
+}
+
+/** The bootstrap's answer to a ping (the plugin's code never sees either). */
+export interface PongMessage {
+  t: "pong";
+  id: number;
+}
+
+export type PluginToHost = CallMessage | ReplyMessage | ReadyMessage | LogMessage | PongMessage;
+export type HostToPlugin = ReplyMessage | RunMessage | EventMessage | PingMessage;
 
 /** Error codes a call can reject with (the Error's name in the plugin). */
 export type ErrorCode =

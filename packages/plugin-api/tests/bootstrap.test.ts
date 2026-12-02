@@ -56,6 +56,20 @@ describe("bootstrap", () => {
     w.close();
   });
 
+  test("answers the heartbeat's ping itself; the plugin never sees it", async () => {
+    const w = worker();
+    bootstrap(w.scope);
+    const seen: unknown[] = [];
+    w.scope.nota!.events.on("open", (d) => void seen.push(d));
+    w.connect();
+    await w.tick();
+    w.host.postMessage({ t: "ping", id: 3 });
+    await w.tick();
+    expect(w.fromPlugin).toContainEqual({ t: "pong", id: 3 });
+    expect(seen).toEqual([]);
+    w.close();
+  });
+
   test("runs a command, makes API calls and resolves them with the host's reply", async () => {
     const w = worker();
     bootstrap(w.scope);

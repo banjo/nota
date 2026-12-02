@@ -185,6 +185,12 @@ export function bootstrap(scope: WorkerScope) {
       name?: string;
       data?: unknown;
     } | null;
+    // The heartbeat: answered here, before anything of the plugin's. A
+    // plugin stuck in a loop never gets here, which is the point.
+    if (d?.t === "ping") {
+      send({ t: "pong", id: d.id });
+      return;
+    }
     if (d?.t === "event") {
       for (const fn of Array.from(listeners.get(String(d.name)) ?? [])) {
         try {
