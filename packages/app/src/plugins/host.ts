@@ -43,6 +43,8 @@ export interface HostOptions {
   onError(plugin: PluginInfo, message: string): void;
   /** A plugin stopped (for any reason): what it added to the app goes. */
   onStop?(id: string): void;
+  /** A plugin started (again): an error from an earlier run is history. */
+  onStart?(plugin: PluginInfo): void;
   /** A line for a plugin's log (log.ts): its own, refused calls, starts and stops. */
   onLog?(id: string, level: string, text: string): void;
   sandbox?: SandboxFactory;
@@ -305,6 +307,7 @@ export class PluginHost {
     this.running.set(plugin.id, r);
     this.beat.add(plugin.id);
     this.meter.boot(plugin.id, bootEnd - bootStart, mainMs, { start: bootStart, end: bootEnd });
+    this.o.onStart?.(plugin);
     const version = plugin.version ? `${plugin.version}, ` : "";
     this.o.onLog?.(plugin.id, "info", `Started (${version}hash ${code.hash.slice(0, 12)})`);
     return r;

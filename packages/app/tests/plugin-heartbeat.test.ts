@@ -195,6 +195,7 @@ function hostWith(sandbox: SandboxFactory) {
   const log: string[] = [];
   const busy: string[] = [];
   const errors: string[] = [];
+  const started: string[] = [];
   const host = new PluginHost({
     client: { pluginCode: async () => ({ hash: H, code: "" }) },
     trusted: () => H,
@@ -202,10 +203,11 @@ function hostWith(sandbox: SandboxFactory) {
     onError: (p, m) => errors.push(`${p.id}: ${m}`),
     onLog: (id, level, text) => log.push(`${id} ${level} ${text}`),
     onBusy: (id, b) => busy.push(`${id} ${b}`),
+    onStart: (p) => started.push(p.id),
     sandbox,
     visibility: null,
   });
-  return { host, log, busy, errors };
+  return { host, log, busy, errors, started };
 }
 
 describe("PluginHost heartbeat", () => {
@@ -234,5 +236,10 @@ describe("PluginHost heartbeat", () => {
     expect(t.busy).toEqual(["loop true", "loop false"]);
     expect(t.log.filter((l) => l.includes("Busy:")).length).toBe(1);
     expect(vi.getTimerCount()).toBe(0);
+    // Started again (a command, Reload): the app hears it, to clear the old error.
+    expect(t.started).toEqual(["loop"]);
+    await t.host.activate(plugin("loop"));
+    expect(t.started).toEqual(["loop", "loop"]);
+    t.host.stop("loop");
   });
 });

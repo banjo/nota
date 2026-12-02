@@ -72,6 +72,8 @@ function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
         trusted: (id) => rt.trust?.get(id),
         onLog: (id, level, text) => void pluginLog.add(id, level, text),
         onPerf: (id, snap) => usePluginPerf.getState().set(id, snap),
+        // Running again: the row no longer says it stopped.
+        onStart: (p) => usePluginStatus.getState().clear(p.id),
         onError: (p, message) => {
           usePluginStatus.getState().setError(p.id, message);
           toast.error(`${p.name} stopped`, { id: `plugin:${p.id}`, description: message });
