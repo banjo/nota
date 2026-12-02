@@ -31,6 +31,8 @@ export interface RpcOptions {
   onFatal(error: PluginError): void;
   /** The plugin's code ran and registered these commands. */
   onReady?(commands: string[]): void;
+  /** A line for the plugin's log: its own, or a call the app refused. */
+  onLog?(level: string, text: string): void;
   timeout?: number;
   /** Calls per second. */
   rate?: number;
@@ -103,6 +105,7 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
     }
     if (++windowCalls > rate) {
       post({ t: "reply", id, ok: false, e: { code: "RateLimited", message: "too many calls" } });
+      o.onLog?.("warn", `${m}: RateLimited: too many calls`);
       return;
     }
     waiting++;
@@ -116,6 +119,7 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
           ? { code: err.code, message: err.message }
           : { code: "Failed", message: String((err as Error)?.message ?? err) };
       post({ t: "reply", id, ok: false, e });
+      o.onLog?.("warn", `${m}: ${e.code}: ${e.message}`);
     } finally {
       waiting--;
       lastSeen = now();
@@ -139,6 +143,9 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
       return;
     }
     switch (d.t) {
+      case "log":
+        o.onLog?.(String(d.level), typeof d.text === "string" ? d.text : String(d.text));
+        return;
       case "ready":
         o.onReady?.(Array.isArray(d.commands) ? d.commands.map(String) : []);
         return;

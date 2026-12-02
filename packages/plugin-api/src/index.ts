@@ -83,8 +83,22 @@ export interface CommandContext {
   notePath?: string;
 }
 
+/**
+ * The plugin's log, shown in Settings › Plugins › Log on this device.
+ * Strings are logged as they are, anything else as JSON. console.log,
+ * info, debug, warn and error go to the same log. Kept in memory only:
+ * the last 200 lines, each at most 2 KB, at most 50 lines a second.
+ */
+export interface Log {
+  info(...args: unknown[]): void;
+  warn(...args: unknown[]): void;
+  error(...args: unknown[]): void;
+}
+
 export interface Nota {
   readonly apiVersion: 1;
+  /** Writes to the plugin's log. Needs no permission. */
+  log: Log;
   /** Handles a command declared in the manifest's contributes.commands. */
   command(id: string, run: (ctx: CommandContext) => unknown): void;
   /** Needs notes:read (list, search, get, tags) or notes:write (the rest). No delete. */

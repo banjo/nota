@@ -35,7 +35,14 @@ export interface EventMessage {
   data: unknown;
 }
 
-export type PluginToHost = CallMessage | ReplyMessage | ReadyMessage;
+/** A line for the plugin's log (nota.log, console.*, uncaught errors). */
+export interface LogMessage {
+  t: "log";
+  level: "info" | "warn" | "error";
+  text: string;
+}
+
+export type PluginToHost = CallMessage | ReplyMessage | ReadyMessage | LogMessage;
 export type HostToPlugin = ReplyMessage | RunMessage | EventMessage;
 
 /** Error codes a call can reject with (the Error's name in the plugin). */
@@ -48,6 +55,8 @@ export type ErrorCode =
   | "RateLimited"
   | "UnknownMethod"
   | "UnknownCommand"
+  | "NoCommand"
+  | "Cancelled"
   | "NoEditor"
   | "TooMany"
   | "Stopped"

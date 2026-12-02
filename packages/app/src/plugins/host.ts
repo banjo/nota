@@ -36,6 +36,8 @@ export interface HostOptions {
   onError(plugin: PluginInfo, message: string): void;
   /** A plugin stopped (for any reason): what it added to the app goes. */
   onStop?(id: string): void;
+  /** A line for a plugin's log (log.ts): its own, refused calls, starts and stops. */
+  onLog?(id: string, level: string, text: string): void;
   sandbox?: SandboxFactory;
   /** For a call or run, and for the code to start. */
   timeout?: number;
@@ -94,10 +96,11 @@ export class PluginHost {
   }
 
   /** Stops a plugin (its sandbox goes away); the next command boots it again. */
-  stop(id: string, reason = "the plugin was stopped") {
+  stop(id: string, reason = "the plugin was stopped", level: "info" | "error" = "info") {
     const r = this.running.get(id);
     if (!r) return;
     this.running.delete(id);
+    this.o.onLog?.(id, level, `Stopped: ${reason}`);
     r.rpc.close(reason);
     r.destroy();
     this.o.onStop?.(id);
@@ -171,6 +174,7 @@ export class PluginHost {
         if (r) this.fail(r, e.message);
       },
       onReady: () => ready(),
+      onLog: (level, text) => this.o.onLog?.(plugin.id, level, text),
       timeout,
       rate: this.o.rate,
     });
@@ -185,18 +189,21 @@ export class PluginHost {
     } catch (err) {
       rpc.close("the plugin did not start");
       sb.destroy();
+      this.o.onLog?.(plugin.id, "error", `Did not start: ${(err as Error).message}`);
       this.o.onError(plugin, (err as Error).message);
       throw err;
     } finally {
       clearTimeout(timer);
     }
     this.running.set(plugin.id, r);
+    const version = plugin.version ? `${plugin.version}, ` : "";
+    this.o.onLog?.(plugin.id, "info", `Started (${version}hash ${code.hash.slice(0, 12)})`);
     return r;
   }
 
   private fail(r: Running, message: string) {
     if (this.running.get(r.plugin.id) !== r) return;
-    this.stop(r.plugin.id, message);
+    this.stop(r.plugin.id, message, "error");
     this.o.onError(r.plugin, message);
   }
 }

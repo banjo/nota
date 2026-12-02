@@ -1,12 +1,16 @@
 import type { PluginInfo } from "@nota/client";
 import { Button } from "@nota/ui/button";
+import { toast } from "@nota/ui/sonner";
 import { cn } from "@nota/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import { fail } from "../actions.ts";
 import { useClient } from "../context.ts";
 import { usePlugins } from "../queries.ts";
 import { reloadPlugins } from "./control.ts";
+import { logText, pluginLog, usePluginLogVersion } from "./log.ts";
+import { PluginLogView } from "./PluginLog.tsx";
 import { enablePlugin, openEnable } from "./enable.ts";
 import { permissionText } from "./permissions.ts";
 import { usePluginStatus } from "./status.ts";
@@ -42,12 +46,18 @@ export function PluginRow({
   plugin: p,
   state,
   error,
+  errorCount = 0,
+  log,
   actions,
 }: {
   plugin: PluginInfo;
   state: RowState;
   /** Why it stopped in this window (it threw, hung or crashed). */
   error?: string;
+  /** Errors in its log: a small badge beside the name. */
+  errorCount?: number;
+  /** The Log disclosure, for plugins with code. */
+  log?: ReactNode;
   actions: RowActions;
 }) {
   const badge = BADGE[state];
@@ -58,6 +68,15 @@ export function PluginRow({
       <div className="flex items-baseline gap-2">
         <span className="min-w-0 truncate font-medium text-foreground">{p.name || p.id}</span>
         {p.version ? <span className="shrink-0 text-small text-faint">{p.version}</span> : null}
+        {errorCount > 0 ? (
+          <span
+            className="shrink-0 rounded-full bg-danger/12 px-1.5 text-micro font-medium text-danger tabular-nums"
+            title={`${errorCount} error${errorCount === 1 ? "" : "s"} in the log`}
+            aria-label={`${errorCount} error${errorCount === 1 ? "" : "s"} in the log`}
+          >
+            {errorCount}
+          </span>
+        ) : null}
         <span
           className={cn(
             "ml-auto shrink-0 rounded-full px-2 py-px text-micro font-medium",
@@ -127,6 +146,7 @@ export function PluginRow({
           ) : null}
         </div>
       )}
+      {log}
     </li>
   );
 }
@@ -138,6 +158,8 @@ export function PluginsList() {
   const trust = useTrustStore();
   useTrusted(trust);
   const errors = usePluginStatus((s) => s.errors);
+  const logOpen = usePluginStatus((s) => s.logOpen);
+  usePluginLogVersion();
   const list = plugins.data ?? [];
 
   if (plugins.isError)
@@ -177,15 +199,41 @@ export function PluginsList() {
 
   return (
     <ul className="flex flex-col text-ui">
-      {list.map((p) => (
-        <PluginRow
-          key={p.dir}
-          plugin={p}
-          state={rowState(p, trust ? trust.state(p) : p.error ? "broken" : "off")}
-          error={errors[p.id]}
-          actions={actions(p)}
-        />
-      ))}
+      {list.map((p) => {
+        const state = rowState(p, trust ? trust.state(p) : p.error ? "broken" : "off");
+        const entries = pluginLog.entries(p.id);
+        const hasCode = Boolean(p.main) && state !== "themes";
+        return (
+          <PluginRow
+            key={p.dir}
+            plugin={p}
+            state={state}
+            error={errors[p.id]}
+            errorCount={pluginLog.errors(p.id)}
+            log={
+              hasCode ? (
+                <div id={`plugin-log-${p.id}`}>
+                  <PluginLogView
+                    entries={entries}
+                    open={logOpen === p.id}
+                    onToggle={() =>
+                      usePluginStatus.getState().showLog(logOpen === p.id ? null : p.id)
+                    }
+                    onCopy={() =>
+                      void navigator.clipboard
+                        ?.writeText(logText(pluginLog.entries(p.id)))
+                        .then(() => toast("Log copied"))
+                        .catch((e: unknown) => fail("Couldn't copy the log", e))
+                    }
+                    onClear={() => pluginLog.clear(p.id)}
+                  />
+                </div>
+              ) : null
+            }
+            actions={actions(p)}
+          />
+        );
+      })}
     </ul>
   );
 }

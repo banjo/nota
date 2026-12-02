@@ -9,8 +9,10 @@
 
 /** The Worker's global, as far as the bootstrap uses it. */
 interface WorkerScope {
-  addEventListener(type: "message", fn: (e: MessageEvent) => void): void;
+  addEventListener(type: string, fn: (e: MessageEvent) => void): void;
   nota?: unknown;
+  /** Its methods are forwarded to the plugin's log (nota.log). */
+  console?: unknown;
 }
 
 export function bootstrap(scope: WorkerScope) {
@@ -42,12 +44,79 @@ export function bootstrap(scope: WorkerScope) {
     };
   };
 
+  // nota.log: one line per call, in the host's log for this plugin
+  // (Settings › Plugins › Log). Strings stay as they are; anything else
+  // goes through JSON with a cycle guard, capped per argument.
+  const ARG_MAX = 2000;
+  const cap = (s: string) => (s.length > ARG_MAX ? `${s.slice(0, ARG_MAX)}…` : s);
+  const errText = (e: { name?: unknown; message?: unknown; stack?: unknown }) => {
+    const name = typeof e.name === "string" ? e.name : "Error";
+    const head = `${name}: ${typeof e.message === "string" ? e.message : ""}`;
+    const stack = typeof e.stack === "string" ? e.stack : "";
+    // V8 starts the stack with the message; WebKit and Firefox don't.
+    return stack.startsWith(head) ? stack : stack ? `${head}\n${stack}` : head;
+  };
+  const format = (v: unknown): string => {
+    if (typeof v === "string") return cap(v);
+    if (v instanceof Error) return cap(errText(v));
+    if (v === undefined || typeof v === "function" || typeof v === "symbol") return String(v);
+    if (typeof v === "bigint") return `${v}n`;
+    try {
+      const stack: unknown[] = [];
+      const s = JSON.stringify(v, function (this: unknown, _k: string, x: unknown) {
+        if (typeof x === "bigint") return `${x}n`;
+        if (typeof x === "function" || typeof x === "symbol") return String(x);
+        if (x instanceof Error) return errText(x);
+        if (typeof x !== "object" || x === null) return x;
+        while (stack.length && stack[stack.length - 1] !== this) stack.pop();
+        if (stack.includes(x)) return "[Circular]";
+        stack.push(x);
+        return x;
+      });
+      return cap(s ?? Object.prototype.toString.call(v));
+    } catch {
+      return cap(Object.prototype.toString.call(v));
+    }
+  };
+  const log = (level: "info" | "warn" | "error", args: unknown[]) => {
+    try {
+      send({ t: "log", level, text: args.map(format).join(" ") });
+    } catch {
+      // A log line is never worth a crash.
+    }
+  };
+  const con = scope.console as Record<string, unknown> | undefined;
+  if (con && typeof con === "object") {
+    const levels = { log: "info", info: "info", debug: "info", warn: "warn", error: "error" };
+    for (const [m, level] of Object.entries(levels)) {
+      const orig = con[m];
+      con[m] = (...a: unknown[]) => {
+        log(level as "info", a);
+        if (typeof orig === "function") orig.apply(con, a);
+      };
+    }
+  }
+  // Uncaught errors still stop the plugin (the relay reports them); the
+  // log gets the plugin's stack first. Unhandled rejections only log.
+  scope.addEventListener("error", (ev) => {
+    const e = ev as unknown as ErrorEvent;
+    log("error", [e.error instanceof Error ? e.error : `Uncaught ${e.message}`]);
+  });
+  scope.addEventListener("unhandledrejection", (ev) => {
+    log("error", ["Unhandled rejection:", (ev as unknown as PromiseRejectionEvent).reason]);
+  });
+
   const api =
     (m: string) =>
     (...a: unknown[]) =>
       call(m, a);
   const nota = Object.freeze({
     apiVersion: 1,
+    log: Object.freeze({
+      info: (...a: unknown[]) => log("info", a),
+      warn: (...a: unknown[]) => log("warn", a),
+      error: (...a: unknown[]) => log("error", a),
+    }),
     command(id: string, run: (ctx: unknown) => unknown) {
       if (typeof id !== "string" || typeof run !== "function")
         throw fail("InvalidArgument", "nota.command(id, run)");
@@ -148,6 +217,7 @@ export function bootstrap(scope: WorkerScope) {
         const v = await run(d.ctx ?? {});
         send({ t: "reply", id: d.id, ok: true, v: v === undefined ? null : v });
       } catch (err) {
+        log("error", [`Command "${d.cmd}" failed:`, err]);
         send({ t: "reply", id: d.id, ok: false, e: errorOf(err) });
       }
     }

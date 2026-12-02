@@ -26,9 +26,13 @@ export function fakeSandboxes(): FakeSandboxes {
       state.alive++;
       const ch = new MessageChannel();
       const listeners: ((e: { data: unknown; ports: MessagePort[] }) => void)[] = [];
+      const quiet = () => {};
       const scope = {
-        addEventListener: (_t: string, fn: (e: { data: unknown; ports: MessagePort[] }) => void) =>
-          listeners.push(fn),
+        addEventListener: (t: string, fn: (e: { data: unknown; ports: MessagePort[] }) => void) => {
+          if (t === "message") listeners.push(fn);
+        },
+        // The Worker's own console: the bootstrap forwards it to the log.
+        console: { log: quiet, info: quiet, debug: quiet, warn: quiet, error: quiet },
       };
       let dead = false;
       const destroy = () => {

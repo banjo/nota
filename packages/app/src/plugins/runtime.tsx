@@ -12,6 +12,7 @@ import { openEnable } from "./enable.ts";
 import { setRunningHost } from "./control.ts";
 import type { PluginHost } from "./host.ts";
 import { createLiveSink } from "./live.tsx";
+import { pluginLog } from "./log.ts";
 import { activeNote, openNote } from "./openNote.ts";
 import { ask } from "./prompt.ts";
 import type { PluginError } from "./rpc.ts";
@@ -68,6 +69,7 @@ function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
       {
         client,
         trusted: (id) => rt.trust?.get(id),
+        onLog: (id, level, text) => void pluginLog.add(id, level, text),
         onError: (p, message) => {
           usePluginStatus.getState().setError(p.id, message);
           toast.error(`${p.name} stopped`, { id: `plugin:${p.id}`, description: message });
@@ -109,6 +111,12 @@ export async function runPluginCommand(
     await host.run(plugin, command, { notePath });
   } catch (err) {
     const e = err as PluginError;
+    if (e?.code === "NotEnabled" || e?.code === "Broken" || !e?.code)
+      pluginLog.add(
+        plugin.id,
+        e?.code === "NotEnabled" ? "warn" : "error",
+        e?.message ?? String(err),
+      );
     if (e?.code === "NotEnabled") {
       // Its files changed since the list was read: the list catches up.
       toast.warning(e.message);

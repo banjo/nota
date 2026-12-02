@@ -8,6 +8,9 @@ interface PluginStatus {
   errors: Readonly<Record<string, string>>;
   /** Bumped by Reload: plugins that start with the app start again. */
   reloads: number;
+  /** The plugin whose log Settings › Plugins shows open (⌘K "Plugins: Show log…"). */
+  logOpen: string | null;
+  showLog(id: string | null): void;
   setError(id: string, message: string): void;
   clear(id?: string): void;
 }
@@ -15,6 +18,8 @@ interface PluginStatus {
 export const usePluginStatus = create<PluginStatus>()((set) => ({
   errors: {},
   reloads: 0,
+  logOpen: null,
+  showLog: (id) => set({ logOpen: id }),
   setError: (id, message) => set((s) => ({ errors: { ...s.errors, [id]: message } })),
   clear: (id) =>
     set((s) => {
