@@ -1,14 +1,59 @@
-import type { NotesClient } from "@nota/client";
-import type { PreviewHandlers } from "@nota/editor";
+import type { AttachmentList, NotesClient } from "@nota/client";
+import { type FileInfo, type PreviewHandlers, previewKind } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import type { QueryClient } from "@tanstack/react-query";
-import { fail, openLink, openWikilink, openWikilinkInTab } from "./actions.ts";
-import { attachmentName, relativeHref, resolveLink, splitTitle, vaultPath } from "./lib/notes.ts";
+import { fail, openLink, openVaultFile, openWikilink, openWikilinkInTab } from "./actions.ts";
+import {
+  attachmentName,
+  folderOf,
+  linkText,
+  relativeHref,
+  resolveLink,
+  splitTitle,
+  vaultPath,
+} from "./lib/notes.ts";
 import { keys } from "./queries.ts";
 import { useUI } from "./state.ts";
 
-/** Above this, a pasted image saves with a warning (it syncs to every device). */
-const LARGE_IMAGE = 10 << 20;
+/** Above this, a pasted file saves with a warning (it syncs to every device). */
+const LARGE_FILE = 10 << 20;
+/** The most a file may be (the server's default NOTA_SERVER_MAX_FILE_SIZE, the desktop's cap). */
+export const MAX_FILE = 100 << 20;
+
+const isImage = (name: string) => /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(name);
+const sameName = (a: string, b: string) =>
+  a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
+
+/**
+ * The vault file a link (src, relative to the note at `from`) or an embed
+ * (![[src]], wiki) names, found in the attachments list. A link to a file
+ * outside the attachments folder is taken at its word, without a size.
+ */
+export function findFile(
+  list: AttachmentList,
+  src: string,
+  wiki: boolean,
+  from: string,
+): FileInfo | null {
+  const files = list.files;
+  if (wiki) {
+    const t = src.replace(/^\/+/, "");
+    const near = [`${folderOf(from)}/${t}`.replace(/^\//, ""), `${list.folder}/${t}`, t];
+    const key = (x: string) => x.normalize("NFC").toLowerCase();
+    const hit =
+      near.map((p) => files.find((f) => sameName(f.path, p))).find(Boolean) ??
+      files
+        .filter((f) => key(f.path) === key(t) || key(f.path).endsWith(`/${key(t)}`))
+        .sort((a, b) => a.path.length - b.path.length)[0];
+    return hit ? { path: hit.path, size: hit.size } : null;
+  }
+  const p = vaultPath(src, from);
+  if (!p) return null;
+  const hit = files.find((f) => sameName(f.path, p.path));
+  if (hit) return { path: hit.path, size: hit.size };
+  const inFolder = list.folder && p.path.toLowerCase().startsWith(`${list.folder.toLowerCase()}/`);
+  return inFolder ? null : { path: p.path };
+}
 
 /**
  * What the editor of the note at `path` does with links, images, embeds
@@ -23,6 +68,7 @@ export function noteHandlers(
 ): PreviewHandlers {
   const fileUrl = client.fileUrl?.bind(client);
   const attach = client.attach?.bind(client);
+  const attachments = client.attachments?.bind(client);
   return {
     onWikilink: (target, heading, o) => {
       if (o?.newTab && openWikilinkInTab(qc, target, path)) return;
@@ -58,18 +104,50 @@ export function noteHandlers(
         };
       },
     }),
+    ...(client.readFile &&
+      fileUrl && {
+        readFile: (p, limit) => client.readFile!(p, limit === undefined ? undefined : { limit }),
+        fileUrl: (p) => fileUrl(p),
+      }),
+    ...(client.openFile && {
+      openLabel: client.kind === "web" ? "Download" : "Open",
+      onOpenFile: (p) => void openVaultFile(client, p),
+      fileInfo: async (src, wiki) => {
+        // fetchQuery, not ensureQueryData: a file just attached made the
+        // cached list stale, and its chip must find it.
+        const list = attachments
+          ? await qc.fetchQuery({
+              queryKey: keys.attachments,
+              queryFn: attachments,
+              staleTime: 30_000,
+            })
+          : { folder: "", files: [] };
+        return findFile(list, src, wiki, path);
+      },
+    }),
     ...(attach &&
       !opts.embedded && {
         onAttach: async (file) => {
           const name = attachmentName(file);
-          if (file.size > LARGE_IMAGE)
+          if (file.size > MAX_FILE) {
+            toast.error(`${name} is larger than 100 MB`, {
+              description: "Files up to 100 MB can be attached.",
+            });
+            return null;
+          }
+          if (file.size > LARGE_FILE)
             toast.warning(`${name} is ${Math.round(file.size / (1 << 20))} MB`, {
-              description: "Large images take long to sync to your other devices.",
+              description: "Large files take long to sync to your other devices.",
             });
           try {
             const saved = await attach(name, file);
             void qc.invalidateQueries({ queryKey: keys.tree });
-            return `![](${relativeHref(path, saved)})`;
+            void qc.invalidateQueries({ queryKey: keys.attachments });
+            const href = relativeHref(path, saved);
+            // Images and files that preview (a PDF, a CSV, a video) go in
+            // as an embed, which shows them; other files as a link (a chip).
+            if (isImage(saved) || previewKind(saved)) return `![](${href})`;
+            return `[${linkText(saved.split("/").pop() ?? name)}](${href})`;
           } catch (e) {
             fail(`Couldn't save ${name}`, e);
             return null;

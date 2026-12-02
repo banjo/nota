@@ -13,6 +13,7 @@ import {
   Globe,
   History,
   type LucideIcon,
+  Paperclip,
   PenLine,
   Pin,
   PinOff,
@@ -25,6 +26,7 @@ import { type MouseEvent, type ReactNode, useState } from "react";
 import type { Tree } from "@nota/client";
 import { createNote, createNoteIn, deleteNote, newNoteFolder, setPinned } from "../actions.ts";
 import { useClient } from "../context.ts";
+import { requestAttach } from "../lib/attach.ts";
 import { requestFind } from "../lib/find.ts";
 import { useLongPress } from "../lib/longPress.ts";
 import { folderOf } from "../lib/notes.ts";
@@ -43,7 +45,8 @@ import { openExport } from "./Export.tsx";
 // bottom sheet under a finger (a long press): one list, two skins. Every
 // action is also a ⌘K command or shares its function (note.new,
 // folder.add, note.addToFolder, note.newInFolder, note.rename,
-// folder.rename, folder.icon, note.pin, note.history, note.share, note.export, note.delete).
+// folder.rename, folder.icon, note.pin, note.history, note.share, note.export, note.delete,
+// note.attachFile).
 
 /** Puts the cursor in the open note's title field, selected: renaming it where it is. */
 export const focusNoteTitle = (): void => {
@@ -155,7 +158,8 @@ export function useRowActions(): (t: MenuTarget) => RowAction[] {
           run: () => startNewFolder(folder),
           group: 0,
         },
-        // On the note's own page (the phone's sheet): find in it.
+        // On the note's own page (the phone's sheet): find in it, attach
+        // files to it.
         ...(t.page
           ? [
               {
@@ -163,6 +167,17 @@ export function useRowActions(): (t: MenuTarget) => RowAction[] {
                 label: "Find in note",
                 icon: TextSearch,
                 run: () => requestFind(false),
+                group: 1,
+              },
+            ]
+          : []),
+        ...(t.page && client.attach
+          ? [
+              {
+                id: "attach",
+                label: "Attach file…",
+                icon: Paperclip,
+                run: () => void requestAttach(),
                 group: 1,
               },
             ]

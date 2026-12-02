@@ -17,6 +17,30 @@ func scheme(t *testing.T, s *Vault, method, url, body string) *httptest.Response
 	return w
 }
 
+func TestFileSchemePreviews(t *testing.T) {
+	s, _, _ := testVault(t, map[string]string{
+		"Attachments/notes.txt": "line 1\nline 2\nline 3\n",
+		"Attachments/clip.mp4":  "0123456789",
+		"Attachments/clip.mp3":  "ID3",
+	})
+	// A text preview reads a slice, never the whole file.
+	if w := scheme(t, s, "GET", "notafile://vault/Attachments/notes.txt?limit=6", ""); w.Code != 200 || w.Body.String() != "line 1" {
+		t.Fatalf("limit: %d %q", w.Code, w.Body)
+	}
+	// Video and audio get their media type, and a Range request a part.
+	r := httptest.NewRequest("GET", "notafile://vault/Attachments/clip.mp4", nil)
+	r.Header.Set("Range", "bytes=2-4")
+	w := httptest.NewRecorder()
+	files{s}.ServeHTTP(w, r)
+	if w.Code != http.StatusPartialContent || w.Body.String() != "234" || w.Header().Get("Content-Type") != "video/mp4" ||
+		w.Header().Get("Content-Range") != "bytes 2-4/10" {
+		t.Fatalf("range: %d %q %v", w.Code, w.Body, w.Header())
+	}
+	if w := scheme(t, s, "GET", "notafile://vault/Attachments/clip.mp3", ""); w.Code != 200 || w.Header().Get("Content-Type") != "audio/mpeg" {
+		t.Fatalf("audio: %d %v", w.Code, w.Header())
+	}
+}
+
 func TestFileScheme(t *testing.T) {
 	s, dir, changed := testVault(t, map[string]string{
 		"Projekt/Plan.md":        "# Plan\n",
@@ -60,8 +84,34 @@ func TestFileScheme(t *testing.T) {
 	if c := changed(); !slices.Equal(c, []string{"Attachments/skiss.png"}) {
 		t.Fatalf("changed = %v", c)
 	}
-	if w := scheme(t, s, "POST", "notafile://attach/x.exe", "MZ"); w.Code != http.StatusBadRequest {
-		t.Fatalf("not an image: %d", w.Code)
+	if w := scheme(t, s, "POST", "notafile://attach/x.md", "# Note"); w.Code != http.StatusBadRequest {
+		t.Fatalf("a note: %d", w.Code)
+	}
+	// Any other file is attached too; it opens through the OS, so the
+	// webview is never served it.
+	w = scheme(t, s, "POST", "notafile://attach/Kontrakt.pdf", "%PDF")
+	if w.Code != 201 || !strings.Contains(w.Body.String(), `"path":"Attachments/Kontrakt.pdf"`) {
+		t.Fatalf("attach pdf: %d %q", w.Code, w.Body)
+	}
+	if got := read(t, dir, "Attachments/Kontrakt.pdf"); got != "%PDF" {
+		t.Fatalf("saved %q", got)
+	}
+	if c := changed(); !slices.Equal(c, []string{"Attachments/Kontrakt.pdf"}) {
+		t.Fatalf("changed = %v", c)
+	}
+	// A PDF previews in its card, as plain bytes the webview can't render.
+	if w := scheme(t, s, "GET", "notafile://vault/Attachments/Kontrakt.pdf", ""); w.Code != 200 || w.Body.String() != "%PDF" ||
+		w.Header().Get("Content-Type") != "application/octet-stream" || !strings.Contains(w.Header().Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("pdf preview: %d %q %v", w.Code, w.Body, w.Header())
+	}
+
+	// A document that does not preview (docx) stays the OS's.
+	if w := scheme(t, s, "POST", "notafile://attach/Brev.docx", "PK"); w.Code != 201 {
+		t.Fatalf("attach docx: %d", w.Code)
+	}
+	changed()
+	if w := scheme(t, s, "GET", "notafile://vault/Attachments/Brev.docx", ""); w.Code != 404 {
+		t.Fatalf("served a docx: %d", w.Code)
 	}
 
 	// An image changed by another program (or sync) reloads in notes.

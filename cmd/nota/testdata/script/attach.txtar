@@ -1,0 +1,42 @@
+# nota attach copies any file into Attachments/ and prints its vault path.
+nota add --folder Projekt '# Avtal'
+nota attach Kontrakt.pdf
+stdout '^Attachments/Kontrakt.pdf$'
+cmp vault/Attachments/Kontrakt.pdf Kontrakt.pdf
+
+# The same name again gets " 2".
+nota attach Kontrakt.pdf
+stdout '^Attachments/Kontrakt 2.pdf$'
+
+# --note also links it at the end of the note: a link for a file, an image for an image.
+nota attach --note Avtal 'Avtal (slutlig).docx'
+stdout '^Attachments/Avtal \(slutlig\).docx$'
+grep '^\[Avtal \(slutlig\)\.docx\]\(\.\./Attachments/Avtal%20%28slutlig%29\.docx\)$' vault/Projekt/Avtal.md
+nota attach --note Projekt/Avtal.md skiss.png
+grep '^!\[\]\(\.\./Attachments/skiss\.png\)$' vault/Projekt/Avtal.md
+
+# --json prints the path, the link and the note.
+nota attach --json --note Avtal data.zip
+stdout '"path": "Attachments/data.zip"'
+stdout '"link": "\[data.zip\]\(../Attachments/data.zip\)"'
+stdout '"note": "Projekt/Avtal.md"'
+
+# A missing source file or a note is a usage error; a missing note is not found.
+! nota attach saknas.pdf
+stderr 'saknas.pdf'
+exitcode 2 nota attach saknas.pdf
+exitcode 2 nota attach note.md
+exitcode 2 nota attach
+exitcode 3 nota attach --note Saknas Kontrakt.pdf
+! exists vault/Attachments/note.md
+
+-- Kontrakt.pdf --
+%PDF-1.4 test
+-- Avtal (slutlig).docx --
+PK docx
+-- skiss.png --
+PNG
+-- data.zip --
+PK zip
+-- note.md --
+# A note

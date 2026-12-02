@@ -12,6 +12,16 @@ The desktop app (MyGo + React) over the demo vault from `scripts/demo-vault.sh`:
 Narrow windows switch to a navigation stack ([narrow.png](screenshots/narrow.png)), and ⌥⌘N
 opens quick capture ([light](screenshots/capture.png), [dark](screenshots/capture-dark.png)).
 
+## File previews
+
+An embedded PDF, table, text file, recording and video preview inline in cards (the web app over
+a local server; see [markdown.md](markdown.md#previews)).
+
+| | |
+| --- | --- |
+| ![Previews, light](screenshots/previews-light.png) | ![Previews, dark](screenshots/previews-dark.png) |
+| Light | Dark |
+
 ## First run
 
 The first launch, with no vault chosen yet, walks through one decision per screen (↵ continues,

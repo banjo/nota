@@ -38,7 +38,7 @@ machines.
 | Folders, tags, views | `list_folders`, `list_tags`, `list_views` | `nota folder ls`, `nota tags`, `nota views`       |
 | Folder icons         | `search_icons`, `set_folder_icon`         | `nota icons <words>`, `nota folder icon <f> <id>` |
 | Who links here       | `get_backlinks`                           | `nota backlinks <note>`                           |
-| Add an image         | none                                      | copy into `Attachments/`, embed `![[name.png]]`   |
+| Attach a file        | `attach_file` (base64, `note?`)           | `nota attach <file> --note <note>`                |
 | Export / import      | none                                      | `nota export`, `nota import` (dry run first)      |
 | Show the user a note | none                                      | `nota open --app <note or file.md>`               |
 | Delete               | none: ask the user                        | `nota rm <note>` (moves it to `.trash/`)          |

@@ -315,6 +315,27 @@ func (v *Vault) DiskPath(rel string) (string, error) {
 	return p, nil
 }
 
+// FileDiskPath is DiskPath for any file the vault holds (HasFile): an
+// attachment opened in another app.
+func (v *Vault) FileDiskPath(rel string) (string, error) {
+	rel, err := filePath(rel)
+	if err != nil {
+		return "", err
+	}
+	if !v.HasFile(rel) {
+		return "", &PathError{Op: "open", Path: rel, Err: ErrNotFound}
+	}
+	r, err := v.resolve(rel)
+	if err != nil {
+		return "", err
+	}
+	p := osPath(v.fs, r.disk)
+	if p == "" {
+		return "", errNoOSPath
+	}
+	return p, nil
+}
+
 // Read reads a note by vault-relative path. The ".md" may be left out.
 func (v *Vault) Read(rel string) (*Note, error) {
 	rel, err := NotePath(rel)

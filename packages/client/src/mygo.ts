@@ -1,4 +1,5 @@
 import { NotaError, type NotesClient } from "./client.ts";
+import { readCapped } from "./readFile.ts";
 import { escapePath } from "./http.ts";
 import type {
   IconLook,
@@ -96,6 +97,7 @@ export interface MygoBindings {
     historyVersion(path: string, version: number): Promise<string | null>;
     trash(): Promise<TrashItem[] | null>;
     attachments(): Promise<AttachmentList | null>;
+    openFile(path: string, reveal: boolean): Promise<{ revealed: boolean }>;
     trashNote(id: string): Promise<string>;
     restoreTrash(id: string, folder: string): Promise<string>;
     purgeTrash(id: string): Promise<void>;
@@ -350,7 +352,17 @@ export function createMygoClient(b: MygoBindings): NotesClient {
       fileBase("vault") +
       escapePath(path) +
       (from ? `?${new URLSearchParams({ from })}` : ""),
+    readFile: async (path, opts) => {
+      const q = opts?.limit === undefined ? "" : `?limit=${opts.limit}`;
+      const res = await fetch(fileBase("vault") + escapePath(path) + q);
+      if (!res.ok) throw new NotaError(`${res.status} ${res.statusText}`, `http_${res.status}`, res.status);
+      return readCapped(res, opts?.limit);
+    },
     attach,
+    openFile: async (path, opts) => {
+      const r = await v.openFile(path, opts?.reveal ?? false);
+      return { revealed: r.revealed };
+    },
     subscribe: (listener: (e: ChangeEvent) => void) =>
       b.events.changed.on((c) => listener({ paths: list(c.paths) })),
     sync: {

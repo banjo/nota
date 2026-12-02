@@ -22,6 +22,7 @@ import {
   noteLink,
   resolveLink,
   splitTitle,
+  vaultPath,
 } from "./lib/notes.ts";
 import { isPinned, movePin, nextPin, PINNED_KEY, pinnedNotes } from "./lib/pinned.ts";
 import { followedPath, remapFolder } from "./lib/rename.ts";
@@ -414,11 +415,38 @@ export async function openWikilink(
  * opens in Nota, a web or mail link in the browser. Other files can't be
  * opened yet.
  */
+/**
+ * Opens a vault file that is not a note: in its app (desktop) or as a
+ * download (web). An executable is only shown in its folder.
+ */
+export async function openVaultFile(
+  client: NotesClient,
+  path: string,
+  opts: { reveal?: boolean } = {},
+) {
+  const name = path.split("/").pop() ?? path;
+  if (!client.openFile) {
+    toast("Files open from the desktop app or the web.");
+    return;
+  }
+  try {
+    const r = await client.openFile(path, opts);
+    if (r.revealed && !opts.reveal)
+      toast(`Shown ${name} in its folder`, {
+        description: "Nota never opens apps or scripts from a note.",
+      });
+  } catch (e) {
+    fail(`Couldn't open ${name}`, e);
+  }
+}
+
 export async function openLink(client: NotesClient, qc: QueryClient, href: string, from: string) {
   const link = noteLink(href, from);
   if (!link) {
     if (/^[a-z][a-z0-9+.-]*:/i.test(href.trim()) || /^www\./i.test(href.trim()))
       return openExternal(href);
+    const file = vaultPath(href, from);
+    if (file && client.openFile) return openVaultFile(client, file.path);
     toast("Only links to notes and web pages open from a note.");
     return;
   }
