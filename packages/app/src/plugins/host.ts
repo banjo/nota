@@ -53,6 +53,23 @@ interface Running {
   runs: (string | undefined)[];
 }
 
+/** Lines of the Worker's script before the plugin's first line (see start()). */
+export const CODE_OFFSET = (BOOTSTRAP_SOURCE.match(/\n/g)?.length ?? 0) + 1;
+
+/**
+ * Makes a stack in a log line point at the plugin's file: the Worker runs
+ * the bootstrap and the code as one blob: script, so "blob:null/…:20:39"
+ * becomes "main.js:18:39".
+ */
+export function pluginStack(text: string, main: string, offset = CODE_OFFSET): string {
+  return text.replace(/blob:[^\s)]*?:(\d+):(\d+)/g, (m, l: string, c: string) => {
+    const line = Number(l) - offset;
+    if (line < 1) return m;
+    // The first line of the code follows a ";" in the script.
+    return `${main}:${line}:${line === 1 ? Math.max(1, Number(c) - 1) : c}`;
+  });
+}
+
 const defaultSandbox: SandboxFactory = (code, opts, onFail) => createSandbox(code, opts, onFail);
 
 export class PluginHost {
@@ -174,7 +191,8 @@ export class PluginHost {
         if (r) this.fail(r, e.message);
       },
       onReady: () => ready(),
-      onLog: (level, text) => this.o.onLog?.(plugin.id, level, text),
+      onLog: (level, text) =>
+        this.o.onLog?.(plugin.id, level, pluginStack(text, plugin.main ?? "main.js")),
       timeout,
       rate: this.o.rate,
     });

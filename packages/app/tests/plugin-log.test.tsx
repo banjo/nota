@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { registerBuiltins } from "../src/builtins/index.tsx";
 import { createRegistry } from "../src/registry.ts";
-import { PluginHost } from "../src/plugins/host.ts";
+import { PluginHost, pluginStack } from "../src/plugins/host.ts";
 import {
   createPluginLog,
   LOG_LINE_MAX,
@@ -184,6 +184,23 @@ describe("the host logs for a plugin", () => {
     await t.host.run(plugin(), "go", {});
     t.host.stop("hello", "reloaded");
     expect(t.lines.at(-1)).toBe("hello info Stopped: reloaded");
+  });
+});
+
+describe("stacks point at the plugin's file", () => {
+  test("blob: script lines become main.js lines, in WebKit, Firefox and Chromium formats", () => {
+    const at = (l: number, c: number) => `blob:null/df46d918-81b4-4372-bdf8-6f843f57d9b0:${l}:${c}`;
+    expect(pluginStack(`Error: boom\n@${at(20, 39)}`, "main.js", 2)).toBe(
+      "Error: boom\n@main.js:18:39",
+    );
+    expect(pluginStack(`    at run (${at(3, 10)})`, "src/main.js", 2)).toBe(
+      "    at run (src/main.js:1:9)",
+    );
+    expect(pluginStack(`go@blob:https://nota.example:8443/x-y:7:1`, "main.js", 2)).toBe(
+      "go@main.js:5:1",
+    );
+    // A line of the bootstrap stays as it is.
+    expect(pluginStack(`@${at(1, 5)}`, "main.js", 2)).toBe(`@${at(1, 5)}`);
   });
 });
 

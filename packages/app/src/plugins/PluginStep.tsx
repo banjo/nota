@@ -32,8 +32,11 @@ export function PluginStep({ query }: { query: string }) {
     <CommandGroup heading={p.from}>
       {rows.map((r, i) => (
         <CommandItem
-          key={`${i}:${r.value}`}
-          value={`step:${i}:${r.value}`}
+          // An input's one row keeps its key and value while you type: a
+          // row re-made per keystroke could leave ⌘K's selection on the
+          // old one, and Enter would do nothing.
+          key={p.kind === "input" ? "input" : `${i}:${r.value}`}
+          value={p.kind === "input" ? "step:input" : `step:${i}:${r.value}`}
           onSelect={() => answer(r.value)}
         >
           {p.kind === "input" ? (
