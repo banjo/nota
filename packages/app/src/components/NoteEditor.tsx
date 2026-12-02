@@ -25,6 +25,7 @@ import type { NoteMode } from "../lib/noteMode.ts";
 import { keys, noteBase, noteWritten, setNoteBase } from "../queries.ts";
 import { useNoteMode, useUI } from "../state.ts";
 import { attachOpenNote } from "../plugins/openNote.ts";
+import { attachNoteImages } from "../viewer/noteImages.ts";
 
 // The note's body: a title field (the first line) and the live-preview
 // editor (the rest). Edits save themselves after a short pause; a save
@@ -244,9 +245,11 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
     document.addEventListener("nota:focus-title", focusTitle);
     const offFind = listenFind(v);
     const offAttach = listenAttach(v, handlers);
+    const offImages = attachNoteImages(path, v, handlers);
     return () => {
       offFind();
       offAttach();
+      offImages();
       window.removeEventListener("blur", flush);
       window.removeEventListener("beforeunload", flush);
       document.removeEventListener("nota:focus-title", focusTitle);
