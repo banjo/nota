@@ -42,6 +42,8 @@ export interface RpcOptions {
 export interface Rpc {
   /** Runs a command; resolves with what the handler returned. */
   run(cmd: string, ctx: { notePath?: string }): Promise<unknown>;
+  /** Tells the plugin about an event it listens for. */
+  emit(name: string, data: unknown): void;
   /** Fails every open run and stops listening. */
   close(reason: string): void;
 }
@@ -182,6 +184,9 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
         watch();
         post({ t: "run", id, cmd, ctx });
       });
+    },
+    emit(name, data) {
+      post({ t: "event", name, data });
     },
     close,
   };

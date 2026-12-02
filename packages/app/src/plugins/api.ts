@@ -6,6 +6,7 @@ import type {
   PluginPermission,
   PropertyPatch,
 } from "@nota/client";
+import { EVENT_NAMES, type EventName } from "./events.ts";
 import type { CallInfo } from "./host.ts";
 import type { OpenNote } from "./openNote.ts";
 import { PluginError } from "./rpc.ts";
@@ -47,6 +48,8 @@ export interface ApiContext {
   openNote?: (path: string) => OpenNote | null;
   /** The note open in the editor, whichever it is. */
   activeNote?: () => OpenNote | null;
+  /** Events a plugin listens for (events.ts). */
+  events?: { subscribe(pluginId: string, name: EventName): void };
 }
 
 type Method = {
@@ -278,6 +281,17 @@ const methods: Record<string, Method> = {
     run: async (c, [t]) => {
       const text = str(t, "text", 1 << 20);
       editorText(c).edit(text, true);
+      return null;
+    },
+  },
+  "events.subscribe": {
+    permission: "notes:read",
+    run: async (c, [n], plugin) => {
+      const name = str(n, "event", 40) as EventName;
+      if (!EVENT_NAMES.includes(name))
+        throw bad(`there is no event ${name}; use ${EVENT_NAMES.join(", ")}`);
+      if (!c.events) throw new PluginError("Failed", "events are not available here");
+      c.events.subscribe(plugin.id, name);
       return null;
     },
   },

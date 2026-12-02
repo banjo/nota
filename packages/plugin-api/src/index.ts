@@ -90,6 +90,22 @@ export interface Nota {
     move(path: string, folder: string): Promise<string>;
   };
   /**
+   * Needs notes:read. At most 4 events a second reach a plugin; changes
+   * that arrive meanwhile are merged. Returns the function that stops
+   * listening.
+   */
+  events: {
+    /** Notes changed: their paths (empty: anything may have changed). */
+    on(name: "change", fn: (e: { paths: string[] }) => void): () => void;
+    /** The sync state changed (desktop with sync on). */
+    on(
+      name: "sync",
+      fn: (s: { state: string; time: string; conflicts: number; error?: string }) => void,
+    ): () => void;
+    /** The note on screen changed (null: none); once right away. */
+    on(name: "open", fn: (e: { path: string | null }) => void): () => void;
+  };
+  /**
    * The note open in the editor, in Live or Source mode. Each edit is one
    * undo step and saves itself like typing. Rejects with NoEditor when
    * no note is open or it is in Reading mode.

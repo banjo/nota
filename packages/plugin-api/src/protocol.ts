@@ -28,8 +28,15 @@ export interface ReadyMessage {
   commands: string[];
 }
 
+/** Something happened that the plugin listens for (nota.events.on). */
+export interface EventMessage {
+  t: "event";
+  name: string;
+  data: unknown;
+}
+
 export type PluginToHost = CallMessage | ReplyMessage | ReadyMessage;
-export type HostToPlugin = ReplyMessage | RunMessage;
+export type HostToPlugin = ReplyMessage | RunMessage | EventMessage;
 
 /** Error codes a call can reject with (the Error's name in the plugin). */
 export type ErrorCode =

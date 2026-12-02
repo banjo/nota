@@ -16,6 +16,7 @@ interface WorkerScope {
 export function bootstrap(scope: WorkerScope) {
   type Pending = { resolve: (v: unknown) => void; reject: (e: unknown) => void };
   const handlers = new Map<string, (ctx: unknown) => unknown>();
+  const listeners = new Map<string, Set<(data: unknown) => void>>();
   const pending = new Map<number, Pending>();
   const queue: unknown[] = [];
   let port: MessagePort | null = null;
@@ -62,6 +63,26 @@ export function bootstrap(scope: WorkerScope) {
       setProperties: api("notes.setProperties"),
       move: api("notes.move"),
     }),
+    events: Object.freeze({
+      /** Listens for an event; returns the function that stops listening. */
+      on(name: string, fn: (data: unknown) => void) {
+        if (typeof name !== "string" || typeof fn !== "function")
+          throw fail("InvalidArgument", "nota.events.on(name, fn)");
+        let set = listeners.get(name);
+        if (!set) {
+          const s = new Set<(data: unknown) => void>();
+          set = s;
+          listeners.set(name, s);
+          // The app checks the permission; without it nothing arrives.
+          call("events.subscribe", [name]).catch((err: unknown) => {
+            if (listeners.get(name) === s) listeners.delete(name);
+            console.error(`nota.events.on("${name}"):`, (err as Error)?.message ?? err);
+          });
+        }
+        set.add(fn);
+        return () => void set.delete(fn);
+      },
+    }),
     editor: Object.freeze({
       selection: api("editor.selection"),
       insert: api("editor.insert"),
@@ -85,7 +106,19 @@ export function bootstrap(scope: WorkerScope) {
       e?: { code: string; message: string };
       cmd?: string;
       ctx?: unknown;
+      name?: string;
+      data?: unknown;
     } | null;
+    if (d?.t === "event") {
+      for (const fn of Array.from(listeners.get(String(d.name)) ?? [])) {
+        try {
+          fn(d.data);
+        } catch (err) {
+          console.error(`nota.events "${d.name}" listener:`, err);
+        }
+      }
+      return;
+    }
     if (!d || typeof d.id !== "number") return;
     if (d.t === "reply") {
       const p = pending.get(d.id);

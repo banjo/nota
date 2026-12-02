@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useClient } from "../context.ts";
 import { keys, noteWritten, usePlugins } from "../queries.ts";
 import { useRegistry } from "../registry.ts";
-import { useUI } from "../state.ts";
+import { currentPath, useUI } from "../state.ts";
 import { pluginCommands, registerCommands } from "./commands.ts";
 import { EnableDialog } from "./EnableDialog.tsx";
 import { openEnable } from "./enable.ts";
@@ -42,6 +42,8 @@ function runtime(client: NotesClient, qc: QueryClient): Runtime {
   return rt;
 }
 
+const onScreen = () => currentPath(useUI.getState().route) ?? null;
+
 function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
   rt.host ??= import("./engine.ts").then(({ createEngine }) => {
     rt.loaded = createEngine(
@@ -66,6 +68,18 @@ function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
           usePluginStatus.getState().setError(p.id, message);
           toast.error(`${p.name} stopped`, { id: `plugin:${p.id}`, description: message });
         },
+      },
+      {
+        changes: (fn) => client.subscribe(fn),
+        sync: client.sync ? (fn) => client.sync!.subscribe(fn) : undefined,
+        open: (fn) => {
+          let cur = onScreen();
+          return useUI.subscribe(() => {
+            const p = onScreen();
+            if (p !== cur) fn((cur = p));
+          });
+        },
+        current: onScreen,
       },
     );
     setRunningHost(client, rt.loaded);

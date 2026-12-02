@@ -36,6 +36,7 @@ function setup(over: Partial<ApiContext> = {}) {
     prompt: vi.fn(async () => "picked"),
     openNote: () => null,
     activeNote: () => fakeEditor(),
+    events: { subscribe: vi.fn() },
     ...over,
   };
   return { client, ctx, api: createPluginApi(ctx) };
@@ -56,6 +57,7 @@ const CALLS: Record<string, unknown[]> = {
   "editor.selection": [],
   "editor.insert": ["!"],
   "editor.replaceSelection": ["Second"],
+  "events.subscribe": ["change"],
   "ui.toast": ["hi"],
   "ui.open": ["Projects/Plan.md"],
   "ui.pick": [{ items: [{ value: "a", label: "A" }] }],

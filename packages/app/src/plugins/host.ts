@@ -34,6 +34,8 @@ export interface HostOptions {
   handle(plugin: PluginInfo, method: string, args: unknown[], call: CallInfo): Promise<unknown>;
   /** A plugin crashed, hung, threw or sent garbage: it has been stopped. */
   onError(plugin: PluginInfo, message: string): void;
+  /** A plugin stopped (for any reason): what it added to the app goes. */
+  onStop?(id: string): void;
   sandbox?: SandboxFactory;
   /** For a call or run, and for the code to start. */
   timeout?: number;
@@ -81,6 +83,11 @@ export class PluginHost {
     return this.running.has(id);
   }
 
+  /** Sends an event to a running plugin (events.ts decides what and when). */
+  emit(id: string, name: string, data: unknown) {
+    this.running.get(id)?.rpc.emit(name, data);
+  }
+
   /** Stops a plugin (its sandbox goes away); the next command boots it again. */
   stop(id: string, reason = "the plugin was stopped") {
     const r = this.running.get(id);
@@ -88,6 +95,7 @@ export class PluginHost {
     this.running.delete(id);
     r.rpc.close(reason);
     r.destroy();
+    this.o.onStop?.(id);
   }
 
   stopAll(reason?: string) {
