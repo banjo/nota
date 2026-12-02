@@ -10,7 +10,13 @@ import { EnableBody } from "../src/plugins/EnableDialog.tsx";
 import { PluginHost } from "../src/plugins/host.ts";
 import { PLUGIN_ICONS } from "../src/plugins/icons.ts";
 import { stepRows } from "../src/plugins/PluginStep.tsx";
-import { answer, ask, promptValue, usePluginPrompt } from "../src/plugins/prompt.ts";
+import {
+  answer,
+  ask,
+  pluginEnterHint,
+  promptValue,
+  usePluginPrompt,
+} from "../src/plugins/prompt.ts";
 import type { PluginState } from "../src/plugins/trust.ts";
 import { rankCommands } from "../src/lib/commands.ts";
 import { useUI } from "../src/state.ts";
@@ -190,5 +196,15 @@ describe("enable dialog", () => {
     expect(renderToStaticMarkup(<EnableBody plugin={plugin({ permissions: [] })} />)).toContain(
       "without reading your notes",
     );
+  });
+});
+
+describe("⌘K footer in a plugin step", () => {
+  test("a pick says select, an input says done", () => {
+    void ask({ kind: "pick", items: [{ value: "a", label: "A" }] }, "P").catch(() => {});
+    expect(pluginEnterHint()).toBe("↵ select");
+    void ask({ kind: "input" }, "P").catch(() => {});
+    expect(pluginEnterHint()).toBe("↵ done");
+    answer(null);
   });
 });

@@ -89,6 +89,19 @@ export interface Nota {
     /** Into a folder ("/" is the root); resolves to the new path. */
     move(path: string, folder: string): Promise<string>;
   };
+  /**
+   * The note open in the editor, in Live or Source mode. Each edit is one
+   * undo step and saves itself like typing. Rejects with NoEditor when
+   * no note is open or it is in Reading mode.
+   */
+  editor: {
+    /** Needs notes:read. Offsets are in the editor's text (Live mode: below the title). */
+    selection(): Promise<{ path: string; text: string; from: number; to: number }>;
+    /** Needs notes:write. Inserts after the selection. */
+    insert(text: string): Promise<void>;
+    /** Needs notes:write. Replaces the selection (at a cursor: inserts there). */
+    replaceSelection(text: string): Promise<void>;
+  };
   ui: {
     /** Turns ⌘K into a list; the chosen value, or null on Esc. Only while a command runs. */
     pick(opts: { items: PickItem[]; placeholder?: string }): Promise<string | null>;

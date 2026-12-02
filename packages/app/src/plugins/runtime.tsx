@@ -11,7 +11,7 @@ import { EnableDialog } from "./EnableDialog.tsx";
 import { openEnable } from "./enable.ts";
 import { setRunningHost } from "./control.ts";
 import type { PluginHost } from "./host.ts";
-import { openNote } from "./openNote.ts";
+import { activeNote, openNote } from "./openNote.ts";
 import { ask } from "./prompt.ts";
 import type { PluginError } from "./rpc.ts";
 import { usePluginStatus } from "./status.ts";
@@ -57,6 +57,7 @@ function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
         toast: (text, p) => toast(text, { description: p.name }),
         prompt: (p, plugin) => ask(p, plugin.name),
         openNote,
+        activeNote,
       },
       {
         client,

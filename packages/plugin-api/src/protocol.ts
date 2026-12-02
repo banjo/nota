@@ -41,6 +41,7 @@ export type ErrorCode =
   | "RateLimited"
   | "UnknownMethod"
   | "UnknownCommand"
+  | "NoEditor"
   | "Stopped"
   | "Timeout"
   | "Failed";

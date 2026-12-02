@@ -43,7 +43,7 @@ import {
 } from "../registry.ts";
 import { currentPath, type PaletteMode, useUI } from "../state.ts";
 import { PluginStep } from "../plugins/PluginStep.tsx";
-import { promptValue, usePluginPrompt } from "../plugins/prompt.ts";
+import { pluginEnterHint, promptValue, usePluginPrompt } from "../plugins/prompt.ts";
 
 // ⌘K (the "Fokus" prototype): search notes, run commands, move notes.
 // It opens instantly: keyboard-driven, used all day, so no animation.
@@ -461,7 +461,7 @@ function PaletteBody({
       </CommandList>
       <div className="flex gap-3.5 border-t border-divider px-3.5 py-[9px] text-micro text-faint max-[720px]:hidden">
         <span>↑↓ select</span>
-        <span>↵ open</span>
+        <span>{mode === "plugin" ? pluginEnterHint() : "↵ open"}</span>
         <span>esc close</span>
       </div>
     </Command>

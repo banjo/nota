@@ -62,6 +62,11 @@ export function bootstrap(scope: WorkerScope) {
       setProperties: api("notes.setProperties"),
       move: api("notes.move"),
     }),
+    editor: Object.freeze({
+      selection: api("editor.selection"),
+      insert: api("editor.insert"),
+      replaceSelection: api("editor.replaceSelection"),
+    }),
     ui: Object.freeze({
       pick: api("ui.pick"),
       input: api("ui.input"),

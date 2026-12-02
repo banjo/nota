@@ -45,6 +45,8 @@ export interface ApiContext {
   prompt: (p: Prompt, plugin: PluginInfo) => Promise<string | null>;
   /** The editor's handle for a path, when that note is open. */
   openNote?: (path: string) => OpenNote | null;
+  /** The note open in the editor, whichever it is. */
+  activeNote?: () => OpenNote | null;
 }
 
 type Method = {
@@ -161,6 +163,18 @@ const wrote = (c: ApiContext, n: Note) => c.written?.(n);
 
 const editorOf = (c: ApiContext, path: string) => c.openNote?.(path) ?? null;
 
+/** The open note's text API, or NoEditor. */
+function editorText(c: ApiContext) {
+  const n = c.activeNote?.() ?? null;
+  const t = n?.text() ?? null;
+  if (!n || !t)
+    throw new PluginError(
+      "NoEditor",
+      n ? "the note is in Reading mode" : "no note is open in the editor",
+    );
+  return { path: n.path, ...t };
+}
+
 const conflict = (path: string) =>
   new PluginError("Conflict", `${path} changed while the plugin was writing it`);
 
@@ -242,6 +256,29 @@ const methods: Record<string, Method> = {
       c.moved?.(r.from, r.path);
       c.changed?.();
       return r.path;
+    },
+  },
+  "editor.selection": {
+    permission: "notes:read",
+    run: async (c) => {
+      const e = editorText(c);
+      return { path: e.path, ...e.selection() };
+    },
+  },
+  "editor.insert": {
+    permission: "notes:write",
+    run: async (c, [t]) => {
+      const text = str(t, "text", 1 << 20);
+      editorText(c).edit(text, false);
+      return null;
+    },
+  },
+  "editor.replaceSelection": {
+    permission: "notes:write",
+    run: async (c, [t]) => {
+      const text = str(t, "text", 1 << 20);
+      editorText(c).edit(text, true);
+      return null;
     },
   },
   "ui.toast": {

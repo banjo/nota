@@ -12,6 +12,15 @@ export interface OpenNote {
   write(body: string): Promise<void>;
   /** Saves pending edits now. */
   flush(): Promise<void>;
+  /**
+   * The editor's text API (nota.editor), null in Reading mode. Edits are
+   * typing as far as the editor is concerned: they save themselves.
+   */
+  text(): {
+    selection(): { text: string; from: number; to: number };
+    /** One change, one undo step; after the selection or in place of it. */
+    edit(text: string, replace: boolean): void;
+  } | null;
 }
 
 let current: OpenNote | null = null;
@@ -23,6 +32,9 @@ export function attachOpenNote(handle: OpenNote): () => void {
     if (current === handle) current = null;
   };
 }
+
+/** The note open in the editor, if any. */
+export const activeNote = (): OpenNote | null => current;
 
 /** The editor's handle when `path` is the note open in it. */
 export function openNote(path: string): OpenNote | null {

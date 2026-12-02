@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vite-plus/test";
 import { createMemoryClient } from "../../../scripts/perf/app/memory-client.ts";
 import { API_METHODS, type ApiContext, checkPath, createPluginApi } from "../src/plugins/api.ts";
 import type { OpenNote } from "../src/plugins/openNote.ts";
+import { fakeEditor } from "./pluginEditor.ts";
 
 function plugin(permissions: PluginPermission[]): PluginInfo {
   return {
@@ -34,6 +35,7 @@ function setup(over: Partial<ApiContext> = {}) {
     toast: vi.fn(),
     prompt: vi.fn(async () => "picked"),
     openNote: () => null,
+    activeNote: () => fakeEditor(),
     ...over,
   };
   return { client, ctx, api: createPluginApi(ctx) };
@@ -51,6 +53,9 @@ const CALLS: Record<string, unknown[]> = {
   "notes.save": ["Inbox/Idea.md", "# Idea\nchanged\n"],
   "notes.setProperties": ["Projects/Plan.md", { set: { status: "done" } }],
   "notes.move": ["Inbox/Idea.md", "Projects"],
+  "editor.selection": [],
+  "editor.insert": ["!"],
+  "editor.replaceSelection": ["Second"],
   "ui.toast": ["hi"],
   "ui.open": ["Projects/Plan.md"],
   "ui.pick": [{ items: [{ value: "a", label: "A" }] }],
@@ -129,7 +134,12 @@ describe("plugin notes API", () => {
 
   test("a save to the open note goes through the editor", async () => {
     const write = vi.fn(async () => {});
-    const editor: OpenNote = { path: "Inbox/Idea.md", write, flush: vi.fn(async () => {}) };
+    const editor: OpenNote = {
+      path: "Inbox/Idea.md",
+      write,
+      flush: vi.fn(async () => {}),
+      text: () => null,
+    };
     const save = vi.fn();
     const { api, client } = setup({ openNote: (p) => (p === editor.path ? editor : null) });
     const spy = vi.spyOn(client, "save").mockImplementation(save);

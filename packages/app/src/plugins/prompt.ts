@@ -54,6 +54,10 @@ export const promptValue = () => {
   return p?.kind === "input" ? (p.value ?? "") : "";
 };
 
+/** ⌘K's footer hint for Enter in a plugin step: a pick selects, an input is done. */
+export const pluginEnterHint = () =>
+  usePluginPrompt.getState().prompt?.kind === "input" ? "↵ done" : "↵ select";
+
 // Esc, a click outside, or another palette mode: the step is dismissed.
 useUI.subscribe((s) => {
   const p = usePluginPrompt.getState().prompt;

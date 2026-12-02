@@ -6,7 +6,9 @@ import {
   refreshMedia,
   replaceDoc,
   revealAnchor,
+  selectionText,
   setEditorMode,
+  textEdit,
 } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import { cn } from "@nota/ui/utils";
@@ -264,6 +266,14 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
           for (let i = 0; i < 500 && (inFlight.current || queued.current); i++)
             await new Promise((r) => setTimeout(r, 20));
           if (inConflict.current || saved.current !== text) throw new Error("conflict");
+        },
+        text: () => {
+          const v = view.current;
+          if (!v || modeRef.current === "reading") return null;
+          return {
+            selection: () => selectionText(v.state),
+            edit: (t, replace) => v.dispatch(textEdit(v.state, t, replace)),
+          };
         },
       }),
     [path],
