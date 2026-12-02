@@ -1,5 +1,5 @@
 import type { AttachmentList, NotesClient } from "@nota/client";
-import { type FileInfo, type PreviewHandlers, previewKind } from "@nota/editor";
+import { type FileInfo, type ImageGallery, type PreviewHandlers, previewKind } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import type { QueryClient } from "@tanstack/react-query";
 import { fail, openLink, openVaultFile, openWikilink, openWikilinkInTab } from "./actions.ts";
@@ -14,6 +14,8 @@ import {
 } from "./lib/notes.ts";
 import { keys } from "./queries.ts";
 import { useUI } from "./state.ts";
+import { galleryItems } from "./viewer/gallery.ts";
+import { openViewer } from "./viewer/store.ts";
 
 /** Above this, a pasted file saves with a warning (it syncs to every device). */
 const LARGE_FILE = 10 << 20;
@@ -69,6 +71,11 @@ export function noteHandlers(
   const fileUrl = client.fileUrl?.bind(client);
   const attach = client.attach?.bind(client);
   const attachments = client.attachments?.bind(client);
+  const resolveAsset = (src: string, wiki: boolean) => {
+    if (wiki) return fileUrl!(src, path);
+    const p = vaultPath(src, path);
+    return p ? fileUrl!(p.path) : null;
+  };
   return {
     onWikilink: (target, heading, o) => {
       if (o?.newTab && openWikilinkInTab(qc, target, path)) return;
@@ -77,10 +84,17 @@ export function noteHandlers(
     onTag: (tag) => useUI.getState().navigate({ kind: "list", list: { type: "tag", tag } }),
     onLink: (href) => void openLink(client, qc, href, path),
     ...(fileUrl && {
-      resolveAsset: (src, wiki) => {
-        if (wiki) return fileUrl(src, path);
-        const p = vaultPath(src, path);
-        return p ? fileUrl(p.path) : null;
+      resolveAsset,
+      // The image full screen, with the note's other images to step through.
+      onImageOpen: (src: string, wiki: boolean, gallery?: ImageGallery) => {
+        const cached = qc.getQueryData<AttachmentList>(keys.attachments);
+        const { items, index } = galleryItems(
+          gallery ?? { images: [{ src, wiki, alt: "" }], index: 0 },
+          path,
+          resolveAsset,
+          cached && ((s) => findFile(cached, s, true, path)?.path),
+        );
+        openViewer(items, index);
       },
     }),
     ...(!opts.embedded && {

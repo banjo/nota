@@ -1,7 +1,7 @@
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownKeymap, markdownLanguage } from "@codemirror/lang-markdown";
-import { syntaxHighlighting } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import {
   Annotation,
@@ -37,6 +37,7 @@ export {
   findSection,
   footnotes,
   headingSlug,
+  imageSpecs,
   isVaultFile,
   previewSpecs,
   tableSpecs,
@@ -45,6 +46,7 @@ export {
   type CalloutKind,
   type DecoSpec,
   type Footnotes,
+  type ImageRef,
   type PreviewOptions,
   type TableSpec,
 } from "./decorations.ts";
@@ -74,6 +76,7 @@ export {
   type FileKind,
   type MediaContext,
   type PreviewContext,
+  type ImageGallery,
   type PreviewHandlers,
   type PreviewRender,
   wikilinkNewTab,
@@ -99,6 +102,13 @@ export const notaMarkdown = () =>
 
 /** Extensions shared by every editor instance (no DOM handlers). */
 export const extensions: Extension[] = [notaMarkdown(), EditorView.lineWrapping];
+
+/** A parsed state of some markdown, without a view: to read a note's structure (its images). */
+export function docState(doc: string): EditorState {
+  const state = EditorState.create({ doc, extensions });
+  ensureSyntaxTree(state, doc.length, 200);
+  return state.update({}).state;
+}
 
 /**
  * Under a finger, scrolling to the caret leaves room for the page's

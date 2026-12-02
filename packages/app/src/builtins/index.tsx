@@ -17,6 +17,7 @@ import {
   Globe,
   GlobeLock,
   History,
+  Images,
   Inbox,
   Link2,
   ListTree,
@@ -75,6 +76,7 @@ import { openExport, printNote } from "../components/Export.tsx";
 import { openImport } from "../components/Import.tsx";
 import { startRename } from "../components/Rename.tsx";
 import { keys } from "../queries.ts";
+import { hasNoteImages, previewNoteImages } from "../viewer/noteImages.ts";
 import type { Registry } from "../registry.ts";
 
 import { suggestFolders } from "../lib/suggest.ts";
@@ -260,6 +262,15 @@ export function registerBuiltins(r: Registry): () => void {
       run: () => {
         if (!requestAttach()) toast("Open a note to attach files to it.");
       },
+    }),
+    r.register("command", {
+      id: "image.preview",
+      title: "Preview images in this note",
+      group: "Notes",
+      keywords: ["image", "images", "picture", "gallery", "full screen", "zoom", "bilder"],
+      icon: Images,
+      when: (ctx) => ctx.route.kind === "note" && hasNoteImages(ctx.notePath),
+      run: (ctx) => void previewNoteImages(ctx.notePath),
     }),
     r.register("command", {
       id: "file.toggleEmbed",

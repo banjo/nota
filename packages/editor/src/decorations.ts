@@ -593,6 +593,33 @@ export function previewSpecs(state: EditorState, opts: PreviewOptions): DecoSpec
   return collect(state, opts, false);
 }
 
+/** An image of a note, as written in it. */
+export interface ImageRef {
+  /** The path as written in ![](src), or an embed's target from ![[src]]. */
+  src: string;
+  /** From ![[…]]: src is found by name. */
+  wiki: boolean;
+  alt: string;
+  /** Where the image is in the document. */
+  from: number;
+  to: number;
+}
+
+/**
+ * The images of a document in reading order, from the text and not from
+ * what is on screen: the editor only renders the widgets in view.
+ */
+export function imageSpecs(state: EditorState): ImageRef[] {
+  ensureSyntaxTree(state, state.doc.length, 200);
+  return previewSpecs(state, { activeLines: new Set(), reading: true, images: true })
+    .flatMap((s) =>
+      s.type === "widget" && s.widget === "image" && s.src
+        ? [{ src: s.src, wiki: !!s.wiki, alt: s.alt ?? "", from: s.from, to: s.to }]
+        : [],
+    )
+    .sort((a, b) => a.from - b.from);
+}
+
 /** inTable: decorating the inside of a table's cells, for its widget. */
 function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): DecoSpec[] {
   const doc = state.doc;

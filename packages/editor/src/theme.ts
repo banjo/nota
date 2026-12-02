@@ -313,6 +313,44 @@ export const notaTheme = EditorView.theme({
   },
   ".cm-image-block img": { display: "block" },
   ".cm-image-block.cm-media-missing": { width: "auto" },
+  // Live mode: the image sits in a frame, so the expand button is at the
+  // image's own top-right corner, not the line's.
+  ".cm-image-frame": {
+    position: "relative",
+    display: "inline-block",
+    maxWidth: "100%",
+    verticalAlign: "bottom",
+  },
+  ".cm-image-expand": {
+    position: "absolute",
+    top: "6px",
+    right: "6px",
+    display: "grid",
+    placeItems: "center",
+    width: "28px",
+    height: "28px",
+    padding: 0,
+    border: "none",
+    borderRadius: "6px",
+    background: "rgb(0 0 0 / 0.58)",
+    color: "#fff",
+    cursor: "pointer",
+    opacity: 0,
+    transition: "opacity 120ms ease-out",
+  },
+  ".cm-image-frame:hover .cm-image-expand, .cm-image-expand:focus-visible": { opacity: 1 },
+  ".cm-image-expand:hover": { background: "rgb(0 0 0 / 0.78)" },
+  ".cm-image-expand:focus-visible": {
+    outline: `2px solid ${v("ink", "#1e7363")}`,
+    outlineOffset: "1px",
+  },
+  // Reading mode: the image itself is the button.
+  ".cm-image-openable img": { cursor: "zoom-in" },
+  // A finger has no hover: always there, and big enough to hit.
+  "@media (hover: none), (pointer: coarse)": {
+    ".cm-image-expand": { opacity: 1, width: "36px", height: "36px", top: "8px", right: "8px" },
+  },
+  "@media (prefers-reduced-motion: reduce)": { ".cm-image-expand": { transition: "none" } },
   ".cm-image-source": { color: v("faint", "#9ca0a8") },
   ".cm-media-missing": {
     display: "inline-block",
