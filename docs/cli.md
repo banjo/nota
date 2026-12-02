@@ -30,6 +30,7 @@ nota icons house                               # Find an icon: Lucide, Tabler, e
 nota inbox
 nota ls --view drafts                          # .nota/views/drafts.yaml
 nota plugins                                   # .nota/plugins: themes, or why one is broken
+nota plugins new hello [--title "Hello"] [--permissions notes:read]  # a new plugin to start from
 nota settings                                  # Theme, palette, note mode, properties, and where each comes from.
 nota settings edit                             # ~/.config/nota/settings.toml, for your dotfiles.
 nota backlinks Plan
