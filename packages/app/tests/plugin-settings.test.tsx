@@ -6,7 +6,13 @@ import { registerBuiltins } from "../src/builtins/index.tsx";
 import { createRegistry } from "../src/registry.ts";
 import { reloadPlugins, setRunningHost } from "../src/plugins/control.ts";
 import { enablePlugin } from "../src/plugins/enable.ts";
-import { PluginRow, type RowState, rowState } from "../src/plugins/PluginsSection.tsx";
+import { PluginLogView } from "../src/plugins/PluginLog.tsx";
+import {
+  PluginRow,
+  type RowState,
+  rowState,
+  StartupSummary,
+} from "../src/plugins/PluginsSection.tsx";
 import { usePluginStatus } from "../src/plugins/status.ts";
 import { createTrustStore } from "../src/plugins/trust.ts";
 
@@ -76,6 +82,70 @@ describe("Settings › Plugins rows", () => {
       "did not load: unknown permission &quot;camera&quot;",
     );
     expect(row(plugin(), "on", "today: boom")).toContain("Stopped: today: boom");
+  });
+
+  test("stopped with an error: the badge says Stopped, not On, in the Broken style", () => {
+    expect(rowState(plugin(), "on", "busy for 15 s without answering (stuck in a loop?)")).toBe(
+      "stopped",
+    );
+    expect(rowState(plugin(), "on")).toBe("on");
+    expect(rowState(plugin(), "off", "boom")).toBe("off");
+    const html = row(plugin(), "stopped", "busy for 15 s without answering (stuck in a loop?)");
+    expect(html).toContain(">Stopped</span>");
+    expect(html).toContain("bg-danger/12 text-danger");
+    expect(html).not.toContain(">On</span>");
+    expect(html).toContain("Stopped: busy for 15 s without answering (stuck in a loop?)");
+    expect(html).toContain("Disable");
+    expect(html).toContain("Reload");
+  });
+
+  test("how heavy it is: one warning line in the warning colour, or none", () => {
+    const warn = (warnings: string[]) =>
+      renderToStaticMarkup(
+        <PluginRow plugin={plugin()} state="on" warnings={warnings} actions={noop} />,
+      );
+    expect(warn([])).not.toContain("data-perf-warnings");
+    for (const w of [
+      "Busy",
+      "Slow to start (1.2 s)",
+      "Commands take 3.1 s",
+      "Very busy",
+      "Slows down the app",
+    ]) {
+      const html = warn([w]);
+      expect(html).toContain(w);
+      expect(html).toMatch(/data-perf-warnings[^>]*>|text-warning[^>]*data-perf-warnings/);
+      expect(html).toContain("text-warning");
+      expect(html).toContain(">On</span>"); // the badge stays as it is
+    }
+    expect(warn(["Busy", "Slow to start (1.2 s)"])).toContain("Busy · Slow to start (1.2 s)");
+  });
+
+  test("the log's stats line, when the plugin has run", () => {
+    const log = (summary?: string) =>
+      renderToStaticMarkup(
+        <PluginLogView
+          entries={[]}
+          summary={summary}
+          open
+          onToggle={vi.fn()}
+          onCopy={vi.fn()}
+          onClear={vi.fn()}
+        />,
+      );
+    expect(log("Started in 84 ms · last command 120 ms · 12 calls/min")).toContain(
+      "Started in 84 ms · last command 120 ms · 12 calls/min",
+    );
+    expect(log("")).not.toContain("data-perf-stats");
+    expect(log(undefined)).not.toContain("data-perf-stats");
+  });
+
+  test("startup plugins: how long they took, above the list; nothing without any", () => {
+    expect(renderToStaticMarkup(<StartupSummary ms={140} />)).toContain(
+      "Plugins that start with the app took 140 ms",
+    );
+    expect(renderToStaticMarkup(<StartupSummary ms={1_234} />)).toContain("took 1.2 s");
+    expect(renderToStaticMarkup(<StartupSummary ms={null} />)).toBe("");
   });
 
   test("themes-only plugins are listed, with nothing to enable", () => {

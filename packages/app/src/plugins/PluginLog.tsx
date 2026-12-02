@@ -16,12 +16,15 @@ const LEVEL_TONE: Record<LogEntry["level"], string> = {
 
 export function PluginLogView({
   entries,
+  summary,
   open,
   onToggle,
   onCopy,
   onClear,
 }: {
   entries: readonly LogEntry[];
+  /** How heavy it is: "Started in 84 ms · last command 120 ms · 12 calls/min". */
+  summary?: string;
   open: boolean;
   onToggle: () => void;
   onCopy: () => void;
@@ -49,6 +52,11 @@ export function PluginLogView({
       </button>
       {open ? (
         <div className="mt-1.5 flex flex-col gap-1.5">
+          {summary ? (
+            <p className="text-small text-muted-foreground tabular-nums" data-perf-stats="">
+              {summary}
+            </p>
+          ) : null}
           {entries.length ? (
             <div
               ref={box}

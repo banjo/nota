@@ -12,6 +12,7 @@ import { reloadPlugins } from "./control.ts";
 import { logText, pluginLog, usePluginLogVersion } from "./log.ts";
 import { PluginLogView } from "./PluginLog.tsx";
 import { enablePlugin, openEnable } from "./enable.ts";
+import { msText, startupMs, statsLine, usePluginPerf, warningTexts } from "./perf.ts";
 import { permissionText } from "./permissions.ts";
 import { usePluginStatus } from "./status.ts";
 import type { PluginState } from "./trust.ts";
@@ -20,19 +21,24 @@ import { useTrusted, useTrustStore } from "./useTrust.ts";
 // Settings › Plugins (AC9): every plugin of the vault, themes-only ones
 // too, with its state on this device and what to do about it.
 
-/** A row's state as shown: "themes" is a plugin without code (nothing to enable). */
-export type RowState = PluginState | "themes";
+/**
+ * A row's state as shown: "themes" is a plugin without code (nothing to
+ * enable), "stopped" one that is on but was stopped with an error here.
+ */
+export type RowState = PluginState | "themes" | "stopped";
 
 const BADGE: Record<RowState, { text: string; tone: string }> = {
   on: { text: "On", tone: "bg-ink/12 text-ink" },
   off: { text: "Off", tone: "bg-chip text-muted-foreground" },
   changed: { text: "Changed", tone: "bg-warning/15 text-warning" },
   broken: { text: "Broken", tone: "bg-danger/12 text-danger" },
+  stopped: { text: "Stopped", tone: "bg-danger/12 text-danger" },
   themes: { text: "Themes", tone: "bg-chip text-muted-foreground" },
 };
 
-export function rowState(p: PluginInfo, state: PluginState): RowState {
-  return state === "on" && (!p.main || !p.hash) && !p.error ? "themes" : state;
+export function rowState(p: PluginInfo, state: PluginState, error?: string): RowState {
+  if (state === "on" && (!p.main || !p.hash) && !p.error) return "themes";
+  return state === "on" && error ? "stopped" : state;
 }
 
 export interface RowActions {
@@ -47,6 +53,7 @@ export function PluginRow({
   state,
   error,
   errorCount = 0,
+  warnings = [],
   log,
   actions,
 }: {
@@ -56,6 +63,8 @@ export function PluginRow({
   error?: string;
   /** Errors in its log: a small badge beside the name. */
   errorCount?: number;
+  /** How heavy it is, in words (perf.ts): "Busy", "Slow to start (1.2 s)", … */
+  warnings?: readonly string[];
   /** The Log disclosure, for plugins with code. */
   log?: ReactNode;
   actions: RowActions;
@@ -103,6 +112,12 @@ export function PluginRow({
       {state === "changed" ? (
         <p className="text-small text-foreground">Changed since you enabled it.</p>
       ) : null}
+      {warnings.length ? (
+        <p className="flex gap-1.5 text-small text-warning" data-perf-warnings="">
+          <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0">{warnings.join(" · ")}</span>
+        </p>
+      ) : null}
       {problem ? (
         <p className="flex gap-1.5 text-small text-muted-foreground">
           <TriangleAlert className="mt-px size-3.5 shrink-0 text-danger" aria-hidden />
@@ -134,7 +149,7 @@ export function PluginRow({
               </Button>
             </>
           ) : null}
-          {state === "on" || state === "changed" ? (
+          {state === "on" || state === "changed" || state === "stopped" ? (
             <Button size="sm" variant="ghost" onClick={actions.disable}>
               Disable
             </Button>
@@ -159,6 +174,7 @@ export function PluginsList() {
   useTrusted(trust);
   const errors = usePluginStatus((s) => s.errors);
   const logOpen = usePluginStatus((s) => s.logOpen);
+  const perf = usePluginPerf((s) => s.perf);
   usePluginLogVersion();
   const list = plugins.data ?? [];
 
@@ -197,43 +213,64 @@ export function PluginsList() {
     reload: () => void reloadPlugins(client, qc, p.id),
   });
 
+  const startup = trust ? startupMs(list, (p) => trust.state(p) === "on", perf) : null;
+
   return (
-    <ul className="flex flex-col text-ui">
-      {list.map((p) => {
-        const state = rowState(p, trust ? trust.state(p) : p.error ? "broken" : "off");
-        const entries = pluginLog.entries(p.id);
-        const hasCode = Boolean(p.main) && state !== "themes";
-        return (
-          <PluginRow
-            key={p.dir}
-            plugin={p}
-            state={state}
-            error={errors[p.id]}
-            errorCount={pluginLog.errors(p.id)}
-            log={
-              hasCode ? (
-                <div id={`plugin-log-${p.id}`}>
-                  <PluginLogView
-                    entries={entries}
-                    open={logOpen === p.id}
-                    onToggle={() =>
-                      usePluginStatus.getState().showLog(logOpen === p.id ? null : p.id)
-                    }
-                    onCopy={() =>
-                      void navigator.clipboard
-                        ?.writeText(logText(pluginLog.entries(p.id)))
-                        .then(() => toast("Log copied"))
-                        .catch((e: unknown) => fail("Couldn't copy the log", e))
-                    }
-                    onClear={() => pluginLog.clear(p.id)}
-                  />
-                </div>
-              ) : null
-            }
-            actions={actions(p)}
-          />
-        );
-      })}
-    </ul>
+    <>
+      <StartupSummary ms={startup} />
+      <ul className="flex flex-col text-ui">
+        {list.map((p) => {
+          const state = rowState(
+            p,
+            trust ? trust.state(p) : p.error ? "broken" : "off",
+            errors[p.id],
+          );
+          const entries = pluginLog.entries(p.id);
+          const hasCode = Boolean(p.main) && state !== "themes";
+          return (
+            <PluginRow
+              key={p.dir}
+              plugin={p}
+              state={state}
+              error={errors[p.id]}
+              errorCount={pluginLog.errors(p.id)}
+              warnings={warningTexts(perf[p.id])}
+              log={
+                hasCode ? (
+                  <div id={`plugin-log-${p.id}`}>
+                    <PluginLogView
+                      entries={entries}
+                      summary={statsLine(perf[p.id]?.stats)}
+                      open={logOpen === p.id}
+                      onToggle={() =>
+                        usePluginStatus.getState().showLog(logOpen === p.id ? null : p.id)
+                      }
+                      onCopy={() =>
+                        void navigator.clipboard
+                          ?.writeText(logText(pluginLog.entries(p.id)))
+                          .then(() => toast("Log copied"))
+                          .catch((e: unknown) => fail("Couldn't copy the log", e))
+                      }
+                      onClear={() => pluginLog.clear(p.id)}
+                    />
+                  </div>
+                ) : null
+              }
+              actions={actions(p)}
+            />
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** "Plugins that start with the app took 140 ms", above the list; nothing without any. */
+export function StartupSummary({ ms }: { ms: number | null }) {
+  if (ms === null) return null;
+  return (
+    <p className="mb-1 text-small text-muted-foreground">
+      Plugins that start with the app took {msText(ms)}
+    </p>
   );
 }
