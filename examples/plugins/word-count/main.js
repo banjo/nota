@@ -7,6 +7,7 @@ const TODO = /^\s*[-*+] \[ \] (.+)$/gm;
 const words = (text) => (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The note on screen. @type {string | null} */
 let current = null;
 let settings = { badges: true };
 /** Open todos per note path. */
