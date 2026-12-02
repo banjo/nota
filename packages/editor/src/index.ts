@@ -37,6 +37,7 @@ export {
   findSection,
   footnotes,
   headingSlug,
+  imageSpecs,
   isVaultFile,
   previewSpecs,
   tableSpecs,
@@ -45,6 +46,7 @@ export {
   type CalloutKind,
   type DecoSpec,
   type Footnotes,
+  type ImageRef,
   type PreviewOptions,
   type TableSpec,
 } from "./decorations.ts";
@@ -74,6 +76,7 @@ export {
   type FileKind,
   type MediaContext,
   type PreviewContext,
+  type ImageGallery,
   type PreviewHandlers,
   type PreviewRender,
   wikilinkNewTab,

@@ -361,7 +361,7 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
   }, [mode]);
 
   // A click in Reading mode starts editing there, unless it opened a
-  // link, ticked a task or selected text.
+  // link or an image, ticked a task or selected text.
   useEffect(() => {
     const v = view.current;
     const el = host.current;
@@ -371,7 +371,7 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
       const t = e.target as HTMLElement | null;
       if (
         t?.closest(
-          ".cm-task-checkbox, [data-wikilink], [data-tag], [data-href], [data-footnote], [data-footnote-def], .cm-embed, a",
+          ".cm-task-checkbox, [data-wikilink], [data-tag], [data-href], [data-footnote], [data-footnote-def], .cm-embed, .cm-image-openable, a",
         )
       )
         return;

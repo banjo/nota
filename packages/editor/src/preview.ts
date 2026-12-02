@@ -23,6 +23,7 @@ import {
   findSection,
   footnotes,
   type InlineSpec,
+  imageSpecs,
   previewSpecs,
   type TableCell,
   type TableSpec,
@@ -324,16 +325,43 @@ const br = Decoration.replace({ widget: new BreakWidget() });
 /** A placeholder for an image or embed that isn't there. */
 function missing(el: HTMLElement, text: string) {
   el.classList.add("cm-media-missing");
+  el.classList.remove("cm-image-openable");
   el.replaceChildren(text);
+}
+
+/** The ⤢ on a rendered image in Live mode: opens it full screen. */
+const EXPAND_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+
+/** Where `wrap` sits among the document's images, for the viewer to step through. */
+function galleryAt(view: EditorView, wrap: HTMLElement, src: string): ImageGallery | undefined {
+  const images = imageSpecs(view.state);
+  if (!images.length) return undefined;
+  let pos = -1;
+  try {
+    pos = view.posAtDOM(wrap);
+  } catch {
+    // Detached while the click ran: fall back to the first image of that source.
+  }
+  let index = images.findIndex((i) => i.from === pos);
+  if (index < 0) index = images.findIndex((i) => pos >= i.from && pos <= i.to);
+  if (index < 0) index = images.findIndex((i) => i.src === src);
+  return {
+    images: images.map(({ src, wiki, alt }) => ({ src, wiki, alt })),
+    index: Math.max(index, 0),
+  };
 }
 
 class ImageWidget extends WidgetType {
   constructor(
     readonly src: string,
+    readonly wiki: boolean,
     readonly url: string | null,
     readonly alt: string,
     readonly width: number | undefined,
     readonly block: boolean,
+    readonly open: PreviewHandlers["onImageOpen"],
+    readonly reading: boolean,
   ) {
     super();
   }
@@ -341,12 +369,15 @@ class ImageWidget extends WidgetType {
     return (
       other.url === this.url &&
       other.src === this.src &&
+      other.wiki === this.wiki &&
       other.alt === this.alt &&
       other.width === this.width &&
-      other.block === this.block
+      other.block === this.block &&
+      other.open === this.open &&
+      other.reading === this.reading
     );
   }
-  toDOM() {
+  toDOM(view: EditorView) {
     const wrap = document.createElement("span");
     wrap.className = this.block ? "cm-image cm-image-block" : "cm-image";
     const name = this.src.split("/").pop() ?? this.src;
@@ -363,11 +394,56 @@ class ImageWidget extends WidgetType {
     img.draggable = false;
     if (this.width) img.style.width = `${this.width}px`;
     img.addEventListener("error", () => missing(wrap, `Image not found: ${name}`), { once: true });
-    wrap.append(img);
+    const open = this.open;
+    if (!open) {
+      wrap.append(img);
+      return wrap;
+    }
+    wrap.classList.add("cm-image-openable");
+    const go = () => {
+      if (wrap.classList.contains("cm-image-openable"))
+        open(this.src, this.wiki, galleryAt(view, wrap, this.src));
+    };
+    if (this.reading) {
+      // Nothing to edit here: a click on the image opens it.
+      img.addEventListener("click", (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        go();
+      });
+      wrap.append(img);
+      return wrap;
+    }
+    // Live: a click still puts the cursor in the line (the link is
+    // editable), so opening is a button or a double-click.
+    const frame = document.createElement("span");
+    frame.className = "cm-image-frame";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-image-expand";
+    button.title = "View full screen";
+    button.setAttribute("aria-label", "View image full screen");
+    button.innerHTML = EXPAND_ICON;
+    // Not through the editor: no cursor move, and its focus stays.
+    button.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    button.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      go();
+    });
+    img.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      go();
+    });
+    frame.append(img, button);
+    wrap.append(frame);
     return wrap;
   }
-  ignoreEvent() {
-    return false;
+  ignoreEvent(event: Event) {
+    return !!(event.target as Element | null)?.closest?.(".cm-image-expand");
   }
 }
 
@@ -811,6 +887,8 @@ export interface MediaContext {
   epoch?: { files: number; notes: number };
   /** Files preview (canPreview): a link chip of one offers "Show preview". */
   previews?: boolean;
+  /** Reading mode: images open on a click instead of getting a button. */
+  reading?: boolean;
 }
 
 /** Turns specs into a sorted decoration set. */
@@ -849,7 +927,16 @@ export function toDecorations(specs: DecoSpec[], ctx: MediaContext = {}): Decora
       } else if (s.widget === "image") {
         let url = ctx.handlers?.resolveAsset?.(s.src ?? "", !!s.wiki) ?? null;
         if (url && epoch.files) url += `${url.includes("?") ? "&" : "?"}v=${epoch.files}`;
-        widget = new ImageWidget(s.src ?? "", url, s.alt ?? "", s.width, !!s.block);
+        widget = new ImageWidget(
+          s.src ?? "",
+          !!s.wiki,
+          url,
+          s.alt ?? "",
+          s.width,
+          !!s.block,
+          ctx.handlers?.onImageOpen,
+          !!ctx.reading,
+        );
       } else {
         widget = new EmbedWidget(s.src ?? "", s.heading, epoch.notes, ctx.handlers ?? {});
       }
@@ -916,6 +1003,12 @@ export function wikilinkNewTab(
   return e.button === 1 || (!onSourceLine && e.button === 0 && (e.metaKey || e.ctrlKey));
 }
 
+/** The images of a note and which one was opened. */
+export interface ImageGallery {
+  images: { src: string; wiki: boolean; alt: string }[];
+  index: number;
+}
+
 export interface PreviewHandlers {
   /**
    * A click on a rendered [[wikilink]]. `newTab`: ⌘/Ctrl-click on a
@@ -933,6 +1026,12 @@ export interface PreviewHandlers {
    * Without it, images are links.
    */
   resolveAsset?: (src: string, wiki: boolean) => string | null;
+  /**
+   * A rendered image asked to open full screen: a click in Reading mode, the
+   * button or a double-click in Live. `gallery` is every image of the note
+   * in reading order, with the one clicked. Without it, images do not open.
+   */
+  onImageOpen?: (src: string, wiki: boolean, gallery?: ImageGallery) => void;
   /** The note ![[target#heading]] embeds, or null. Without it, embeds are links. */
   embedNote?: (target: string, heading?: string) => Promise<EmbeddedNote | null>;
   /**
@@ -1161,7 +1260,7 @@ export function livePreview(
             files: !!(handlers.fileInfo && handlers.onOpenFile),
             previews: canPreview(handlers),
           }),
-          { handlers, epoch: view.state.field(epochs), previews: canPreview(handlers) },
+          { handlers, epoch: view.state.field(epochs), previews: canPreview(handlers), reading },
         );
       }
     },
