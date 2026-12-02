@@ -1,4 +1,4 @@
-// Word count and open todos (docs/plugins.md, Phase 2): a word count of
+// Word count and open todos (docs/plugins.md): a word count of
 // the open note in the status bar, a badge with the number of open todos
 // on each note in the sidebar, and an "Open todos" panel under every
 // note. Whether the badges show is kept in the plugin's data.json.

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { bootstrap, BOOTSTRAP_SOURCE } from "../src/bootstrap.ts";
 import { definePlugin, type Nota } from "../src/index.ts";
 
@@ -90,13 +90,15 @@ describe("bootstrap", () => {
       ok: false,
       e: { code: "PermissionDenied", message: "needs notes:write" },
     });
-    await w.tick();
-    expect(w.fromPlugin.at(-1)).toEqual({
-      t: "reply",
-      id: 1,
-      ok: false,
-      e: { code: "PermissionDenied", message: "needs notes:write" },
-    });
+    // The failed command logs a line first; the reply comes after it.
+    await vi.waitFor(() =>
+      expect(w.fromPlugin.at(-1)).toEqual({
+        t: "reply",
+        id: 1,
+        ok: false,
+        e: { code: "PermissionDenied", message: "needs notes:write" },
+      }),
+    );
     w.close();
   });
 
@@ -148,7 +150,7 @@ describe("nota.log", () => {
     nota.log.error("big", "x".repeat(5000));
     nota.log.info({ n: 10n, f() {} });
     w.connect();
-    await w.tick();
+    await vi.waitFor(() => expect(logs(w.fromPlugin)).toHaveLength(4));
     const l = logs(w.fromPlugin);
     expect(l[0]).toEqual({
       t: "log",
@@ -171,7 +173,7 @@ describe("nota.log", () => {
     const err = new Error("boom");
     w.scope.nota!.log.error("failed:", err);
     w.connect();
-    await w.tick();
+    await vi.waitFor(() => expect(logs(w.fromPlugin)).toHaveLength(1));
     const t = logs(w.fromPlugin)[0]!.text;
     expect(t.startsWith("failed: Error: boom")).toBe(true);
     expect(t).toContain("bootstrap.test.ts");
@@ -188,7 +190,7 @@ describe("nota.log", () => {
     c.warn!("w");
     c.error!("e");
     w.connect();
-    await w.tick();
+    await vi.waitFor(() => expect(logs(w.fromPlugin)).toHaveLength(5));
     expect(logs(w.fromPlugin).map((m) => `${m.level} ${m.text}`)).toEqual([
       'info a {"b":1}',
       "info i",
@@ -209,7 +211,7 @@ describe("nota.log", () => {
     w.fire("error", { error: err, message: "Uncaught TypeError: x is not a function" });
     w.fire("error", { error: null, message: "Script error" });
     w.fire("unhandledrejection", { reason: new Error("nope") });
-    await w.tick();
+    await vi.waitFor(() => expect(logs(w.fromPlugin)).toHaveLength(3));
     const l = logs(w.fromPlugin);
     expect(l[0]!.level).toBe("error");
     expect(l[0]!.text).toMatch(/^TypeError: x is not a function\n\s+at /);
@@ -227,7 +229,7 @@ describe("nota.log", () => {
     w.connect();
     await w.tick();
     w.host.postMessage({ t: "run", id: 3, cmd: "go", ctx: {} });
-    await w.tick();
+    await vi.waitFor(() => expect(w.fromPlugin.at(-1)).toMatchObject({ t: "reply", id: 3 }));
     const l = logs(w.fromPlugin);
     expect(l[0]!.level).toBe("error");
     expect(l[0]!.text).toMatch(/^Command "go" failed: Error: boom\n\s+at /);

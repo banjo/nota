@@ -1,4 +1,4 @@
-// The sandbox a UI plugin runs in (docs/plugins.md, security model).
+// The sandbox a UI plugin runs in (docs/plugin-security.md).
 //
 // One hidden <iframe sandbox="allow-scripts" srcdoc=…> per running
 // plugin. The frame has an opaque origin (no cookies, storage or

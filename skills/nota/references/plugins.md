@@ -3,9 +3,11 @@
 A UI plugin is a folder in the vault's `.nota/plugins/<id>/` with a `manifest.json` and one
 JavaScript file (`main`). It adds ⌘K commands to the desktop and web app that can read and
 change notes through a small API, and can show a status bar item, badges in the sidebar and
-panels under notes. The full reference is `docs/plugins.md` in the Nota repository; working
-examples are `examples/plugins/daily-note` (a command with a pick step) and
-`examples/plugins/word-count` (status bar, badges, panel, events, storage).
+panels under notes. In the Nota repository the guide is `docs/plugins.md`, the API reference
+`docs/plugin-api.md` and the security model `docs/plugin-security.md`; working examples are
+`examples/plugins/daily-note` (a command with a pick step), `examples/plugins/word-count`
+(status bar, badges, panel, events, storage) and `examples/plugins/recipes` (every recipe of the
+guide).
 
 ## What to know before writing one for the user
 
@@ -14,6 +16,9 @@ examples are `examples/plugins/daily-note` (a command with a pick step) and
   its files turns it off again until it is re-enabled. You can't enable it for them: say so.
 - Plugins run only in the app's main window. Not in the CLI, MCP, the server or Quick Capture.
   For automation on note events use hooks instead ([views-and-hooks.md](views-and-hooks.md)).
+- Start a new plugin with `nota plugins new <id> [--title "…"] [--permissions notes:read,…]`
+  (exit 5 if the id is taken): manifest, a hello command, `nota-plugin.d.ts` and a
+  `jsconfig.json` so editors type-check `main.js`. Every file in the folder is in the hash.
 - `nota plugins --json` lists the vault's plugins with their permissions, commands, hash and
   any error. Check it after writing a manifest: an unknown key, permission or icon, or a `main`
   outside the folder, makes the plugin broken.
@@ -69,7 +74,7 @@ API: `nota.notes.list(query?)`, `search(q, query?)`, `get(path)`, `tags()`, `cre
 `toast(text)`, `open(path)`. There is no delete. Paths with a part starting with `.` are
 refused. A call without the permission rejects with an error named `PermissionDenied`.
 
-Phase 2 API (details and limits in `docs/plugins.md`):
+More of the API (details and limits in `docs/plugin-api.md`):
 
 - `nota.editor.selection()`, `insert(text)`, `replaceSelection(text)`: the note open in the
   editor, one undo step each; `NoEditor` outside a note or in Reading mode.
@@ -83,6 +88,10 @@ Phase 2 API (details and limits in `docs/plugins.md`):
   `empty`.
 - `nota.storage.get()` / `set(json)`: `.nota/plugins/<id>/data.json`, ≤ 256 KB, syncs, not part
   of the hash.
+
+- `nota.log.info|warn|error(...args)`, and `console.*`: the plugin's log on that device
+  (Settings › Plugins › Log, ⌘K "Plugins: Show log…"), with uncaught errors, refused calls and
+  why it stopped. In memory only, 200 lines. Ask the user to read it when a command does nothing.
 
 A command that throws, or a call that gets no answer for 10 s, stops the plugin with a toast;
 it starts again on its next command (or with "Plugins: Reload").

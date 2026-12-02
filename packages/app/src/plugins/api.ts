@@ -15,7 +15,7 @@ import { PluginError } from "./rpc.ts";
 
 export { checkPath };
 
-// Notes API v1 (docs/plugins.md): the method table a plugin's calls are
+// Notes API v1 (docs/plugin-api.md): the method table a plugin's calls are
 // answered from. Every method names the permission it needs, checked
 // here on the host against the manifest, and checks its arguments.
 // Writes go through NotesClient, so they land in history and sync; a

@@ -134,7 +134,6 @@ describe("the host logs for a plugin", () => {
     });
     return { host, lines, errors };
   }
-  const tick = () => new Promise((r) => setTimeout(r, 10));
 
   test("nota.log and console.* from the Worker, with the start", async () => {
     const t = setup(`
@@ -142,19 +141,20 @@ describe("the host logs for a plugin", () => {
       nota.command("go", async () => { nota.log.info("ran"); console.warn("careful"); });
     `);
     await t.host.run(plugin(), "go", {});
-    await tick();
-    expect(t.lines).toEqual([
-      `hello info Started (0.1.0, hash ${H.slice(0, 12)})`,
-      'hello info loaded {"n":1}',
-      "hello info ran",
-      "hello warn careful",
-    ]);
+    await vi.waitFor(() =>
+      expect(t.lines).toEqual([
+        `hello info Started (0.1.0, hash ${H.slice(0, 12)})`,
+        'hello info loaded {"n":1}',
+        "hello info ran",
+        "hello warn careful",
+      ]),
+    );
   });
 
   test("a command that throws: its stack, then why the plugin stopped", async () => {
     const t = setup(`nota.command("go", () => { throw new Error("boom"); });`);
     await expect(t.host.run(plugin(), "go", {})).rejects.toMatchObject({ message: "boom" });
-    await tick();
+    await vi.waitFor(() => expect(t.lines.filter((l) => l.includes(" error ")).length).toBe(2));
     const errs = t.lines.filter((l) => l.startsWith("hello error"));
     expect(errs[0]).toMatch(/^hello error Command "go" failed: Error: boom\n\s+at /);
     expect(errs[1]).toBe("hello error Stopped: go: boom");
@@ -166,9 +166,10 @@ describe("the host logs for a plugin", () => {
       try { await nota.notes.save("A.md", "x"); } catch {}
     });`);
     await t.host.run(plugin(), "go", {});
-    await tick();
-    expect(t.lines).toContain(
-      "hello warn notes.save: PermissionDenied: notes.save needs notes:write",
+    await vi.waitFor(() =>
+      expect(t.lines).toContain(
+        "hello warn notes.save: PermissionDenied: notes.save needs notes:write",
+      ),
     );
   });
 

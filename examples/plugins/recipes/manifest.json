@@ -1,0 +1,23 @@
+{
+  "name": "Recipes",
+  "version": "0.1.0",
+  "author": "Nota",
+  "description": "The recipes of the plugin guide: a pick, a date at the cursor, a status bar item, a panel, a stored setting and an https call.",
+  "apiVersion": 1,
+  "main": "main.js",
+  "activation": "startup",
+  "permissions": ["notes:read", "notes:write", "network"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "open-tagged",
+        "title": "Open the newest note with a tag",
+        "group": "Go to",
+        "icon": "tag"
+      },
+      { "id": "insert-date", "title": "Insert today's date", "group": "Notes", "icon": "calendar" },
+      { "id": "greeting", "title": "Recipes: set the greeting", "icon": "pen-line" },
+      { "id": "zen", "title": "GitHub zen", "icon": "sparkles" }
+    ]
+  }
+}

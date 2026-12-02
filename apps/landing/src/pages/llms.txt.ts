@@ -48,7 +48,7 @@ Plugins live in the vault's \`.nota/\` folder and sync with it.
 - Views: \`.nota/views/*.yaml\` are saved queries shown as virtual folders (\`name\`, \`where\`, \`tag\`, \`folder\`, \`sort\`, \`limit\`). \`nota ls --view <id>\`.
 - Hooks: \`.nota/hooks.toml\` runs shell commands on \`note.created\`, \`note.saved\`, \`note.moved\`, \`note.deleted\`, \`inbox.added\`, \`sync.completed\`, with the event as JSON on stdin. \`transform\` hooks (on \`note.created\` and \`inbox.added\`) print a patch such as \`{"folder": "Recipes", "tags": {"add": ["x"]}, "set": {"status": "todo"}}\`. The server runs them too with \`NOTA_SERVER_HOOKS=on\`. \`nota hooks list\`, \`nota hooks test <event> <note>\`.
 - Themes: \`.nota/plugins/<id>/manifest.json\` contributes colour themes (\`contributes.themes\`: \`background\`, \`text\` and \`ink\` per mode, other tokens optional). \`nota plugins\` lists them. Nine classics (Dracula, Nord, Solarized, Gruvbox, Catppuccin, Tokyo Night, Rosé Pine, One, GitHub) are built in.
-- UI plugins that run code (commands, panels, editor widgets with permissions) are planned, not released.
+- UI plugins: \`.nota/plugins/<id>/\` with a \`manifest.json\` and a \`main.js\` that runs in a sandboxed Worker with one global, \`nota\` (⌘K commands with a pick or input step, notes read/write by permission, edits in the open note, status bar items, sidebar badges, panels, storage, https with \`network\`, \`nota.log\`). Off on every device until the user enables it there; any file change turns it off again. \`nota plugins new <id>\` makes one with types (https://nota.banjoanton.com/plugins/nota-plugin.d.ts). Guide: ${site.repo}/blob/main/docs/plugins.md, reference: ${site.repo}/blob/main/docs/plugin-api.md.
 
 ## Sync
 
