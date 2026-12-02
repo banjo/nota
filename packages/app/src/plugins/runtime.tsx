@@ -15,6 +15,7 @@ import { createLiveSink } from "./live.tsx";
 import { activeNote, openNote } from "./openNote.ts";
 import { ask } from "./prompt.ts";
 import type { PluginError } from "./rpc.ts";
+import { startupPlugins, whenIdle } from "./startup.ts";
 import { usePluginStatus } from "./status.ts";
 import type { TrustStore } from "./trust.ts";
 import { useTrusted, useTrustStore } from "./useTrust.ts";
@@ -119,6 +120,19 @@ export async function runPluginCommand(
   }
 }
 
+/**
+ * Boots an enabled plugin whose manifest says `activation: "startup"`,
+ * so its status bar items, decorations and panels show without running
+ * a command first. Failures are reported by the host.
+ */
+async function activatePlugin(client: NotesClient, qc: QueryClient, plugin: PluginInfo) {
+  try {
+    await (await loadHost(client, runtime(client, qc))).activate(plugin);
+  } catch {
+    // The host has reported it (toast, Settings › Plugins).
+  }
+}
+
 /** Mounted once in the main window, through PluginRuntimeGate. */
 export function PluginRuntime() {
   const client = useClient();
@@ -149,6 +163,22 @@ export function PluginRuntime() {
       }),
     );
   }, [registry, plugins, trust, trusted, client, qc]);
+
+  // Plugins that start with the app, once it is idle. Only enabled ones:
+  // with none, nothing loads (AC10). Reload starts them again.
+  const reloads = usePluginStatus((s) => s.reloads);
+  useEffect(() => {
+    if (!plugins || !trust) return;
+    const startup = startupPlugins(plugins, {
+      state: (p) => trust.state(p),
+      running: (id) => rt.loaded?.isRunning(id) ?? false,
+      failed: (id) => id in usePluginStatus.getState().errors,
+    });
+    if (!startup.length) return;
+    return whenIdle(() => {
+      for (const p of startup) void activatePlugin(client, qc, p);
+    });
+  }, [plugins, trust, trusted, client, qc, rt, reloads]);
 
   return <EnableDialog />;
 }

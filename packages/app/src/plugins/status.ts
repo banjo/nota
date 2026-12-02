@@ -6,12 +6,15 @@ import { create } from "zustand";
 
 interface PluginStatus {
   errors: Readonly<Record<string, string>>;
+  /** Bumped by Reload: plugins that start with the app start again. */
+  reloads: number;
   setError(id: string, message: string): void;
   clear(id?: string): void;
 }
 
 export const usePluginStatus = create<PluginStatus>()((set) => ({
   errors: {},
+  reloads: 0,
   setError: (id, message) => set((s) => ({ errors: { ...s.errors, [id]: message } })),
   clear: (id) =>
     set((s) => {

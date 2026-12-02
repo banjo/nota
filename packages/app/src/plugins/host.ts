@@ -79,6 +79,11 @@ export class PluginHost {
     }
   }
 
+  /** Boots a plugin without running a command (manifest activation "startup"). */
+  async activate(plugin: PluginInfo): Promise<void> {
+    await this.boot(plugin);
+  }
+
   isRunning(id: string): boolean {
     return this.running.has(id);
   }

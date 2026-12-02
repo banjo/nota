@@ -40,6 +40,7 @@ export function toPluginInfo(raw: unknown): PluginInfo {
   if (str(p.main)) out.main = str(p.main);
   const perms = strs(p.permissions);
   if (perms?.length) out.permissions = perms as PluginPermission[];
+  if (p.activation === "startup") out.activation = "startup";
   if (Array.isArray(contributes.commands))
     out.contributes.commands = (contributes.commands as Raw[]).map(command);
   if (str(p.hash)) out.hash = str(p.hash);

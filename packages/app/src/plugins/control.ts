@@ -25,5 +25,6 @@ export function reloadPlugins(client: NotesClient, qc: QueryClient, id?: string)
   if (id) host?.stop(id, "reloaded");
   else host?.stopAll("reloaded");
   usePluginStatus.getState().clear(id);
+  usePluginStatus.setState((s) => ({ reloads: s.reloads + 1 }));
   return qc.invalidateQueries({ queryKey: keys.plugins });
 }

@@ -315,6 +315,7 @@ describe("createHttpClient", () => {
             apiVersion: 1,
             main: "main.js",
             permissions: ["notes:read", "notes:write"],
+            activation: "startup",
             contributes: {
               themes: [],
               commands: [{ id: "today", title: "Daily note", icon: "calendar", extra: 1 }],
@@ -336,6 +337,7 @@ describe("createHttpClient", () => {
         apiVersion: 1,
         main: "main.js",
         permissions: ["notes:read", "notes:write"],
+        activation: "startup",
         contributes: {
           themes: [],
           commands: [{ id: "today", title: "Daily note", icon: "calendar" }],

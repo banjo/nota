@@ -255,6 +255,8 @@ export interface PluginInfo {
   /** The plugin's code, a .js file in its folder. */
   main?: string;
   permissions?: PluginPermission[];
+  /** "startup": boots once the app is idle, else on its first command. */
+  activation?: "startup";
   contributes: { themes: PluginTheme[]; commands?: PluginCommand[] };
   /** Pins the plugin's files, for a plugin with code (docs/plugins.md). */
   hash?: string;

@@ -37,6 +37,10 @@ func TestParseCode(t *testing.T) {
 	if p.Contributes.Themes == nil {
 		t.Error("themes is nil")
 	}
+	if p, err := Parse([]byte(`{"apiVersion": 1, "main": "main.js", "activation": "startup"}`), "x"); err != nil ||
+		p.Activation != ActivationStartup {
+		t.Errorf("activation startup: %+v, %v", p, err)
+	}
 
 	code := func(extra string) string {
 		return `{"apiVersion": 1, "main": "main.js"` + extra + `}`
@@ -61,6 +65,8 @@ func TestParseCode(t *testing.T) {
 		code(`, "contributes": {"commands": [{"id": "a", "title": "x"}, {"id": "a", "title": "y"}]}`):    "used twice",
 		code(`, "contributes": {"commands": [{"id": "a", "title": "x", "icon": "skull"}]}`):              `unknown icon "skull"`,
 		code(`, "contributes": {"commands": [{"id": "a", "title": "x", "shortcut": "mod+d"}]}`):          `unknown field "shortcut"`,
+		code(`, "activation": "always"`):                                                                 `activation "always"`,
+		`{"activation": "startup"}`:                                                                      `activation needs "main"`,
 		code(`, "hash": "0000"`):                                                                         `unknown field "hash"`,
 		code(`, "contributes": {"commands": [{"id": "a", "title": "` + strings.Repeat("x", 81) + `"}]}`): "too long",
 	}

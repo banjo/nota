@@ -76,6 +76,10 @@ var Required = []string{"background", "text", "ink"}
 // APIVersion is the plugin API this Nota runs (docs/plugins.md).
 const APIVersion = 1
 
+// ActivationStartup is the one activation a manifest may set: boot the
+// code when the app is idle, not when a command first runs.
+const ActivationStartup = "startup"
+
 // Permissions are what a plugin with code may ask for.
 var Permissions = []string{"notes:read", "notes:write", "network"}
 
@@ -108,7 +112,11 @@ type Plugin struct {
 	// Main is the plugin's code, a .js file in its folder.
 	Main string `json:"main,omitempty"`
 	// Permissions are what the code may do (Permissions).
-	Permissions []string    `json:"permissions,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+	// Activation "startup" boots the code once the app is idle, so its
+	// status bar items, decorations and panels show without a command
+	// first. Empty: the code boots the first time one of its commands runs.
+	Activation  string      `json:"activation,omitempty"`
 	Contributes Contributes `json:"contributes"`
 	// Hash pins the plugin's files (see Hash), for a plugin with Main.
 	// The app runs the code only while it matches the hash approved on
@@ -130,6 +138,7 @@ type manifest struct {
 	APIVersion  int         `json:"apiVersion"`
 	Main        string      `json:"main"`
 	Permissions []string    `json:"permissions"`
+	Activation  string      `json:"activation"`
 	Contributes Contributes `json:"contributes"`
 }
 
@@ -267,7 +276,8 @@ func Parse(data []byte, dir string) (Plugin, error) {
 	}
 	p := Plugin{
 		ID: m.ID, Name: m.Name, Version: m.Version, Description: m.Description, Author: m.Author,
-		APIVersion: m.APIVersion, Main: m.Main, Permissions: m.Permissions, Contributes: m.Contributes,
+		APIVersion: m.APIVersion, Main: m.Main, Permissions: m.Permissions, Activation: m.Activation,
+		Contributes: m.Contributes,
 	}
 	if p.ID == "" {
 		p.ID = strings.ToLower(dir)
@@ -313,8 +323,13 @@ func checkCode(p *Plugin) error {
 			return errors.New(`permissions need "main", the plugin's code`)
 		case len(p.Contributes.Commands) > 0:
 			return errors.New(`commands need "main", the plugin's code`)
+		case p.Activation != "":
+			return errors.New(`activation needs "main", the plugin's code`)
 		}
 		return nil
+	}
+	if p.Activation != "" && p.Activation != ActivationStartup {
+		return fmt.Errorf("activation %q: use %q or leave it out", p.Activation, ActivationStartup)
 	}
 	if p.APIVersion != APIVersion {
 		return fmt.Errorf("apiVersion %d: use %d", p.APIVersion, APIVersion)
