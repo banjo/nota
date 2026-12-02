@@ -83,6 +83,10 @@ export function bootstrap(scope: WorkerScope) {
         return () => void set.delete(fn);
       },
     }),
+    statusBar: Object.freeze({
+      set: api("statusBar.set"),
+      clear: api("statusBar.clear"),
+    }),
     editor: Object.freeze({
       selection: api("editor.selection"),
       insert: api("editor.insert"),

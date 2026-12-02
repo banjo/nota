@@ -118,6 +118,16 @@ export interface Nota {
     /** Needs notes:write. Replaces the selection (at a cursor: inserts there). */
     replaceSelection(text: string): Promise<void>;
   };
+  /**
+   * Items in the status bar at the foot of the note page (wide layouts).
+   * At most 3 per plugin, text up to 40 characters; `command` is one of
+   * the plugin's own commands, run on a click. Setting an id again
+   * replaces that item.
+   */
+  statusBar: {
+    set(item: { id: string; text: string; tooltip?: string; command?: string }): Promise<void>;
+    clear(id: string): Promise<void>;
+  };
   ui: {
     /** Turns ⌘K into a list; the chosen value, or null on Esc. Only while a command runs. */
     pick(opts: { items: PickItem[]; placeholder?: string }): Promise<string | null>;

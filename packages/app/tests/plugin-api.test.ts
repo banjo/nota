@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vite-plus/test";
 import { createMemoryClient } from "../../../scripts/perf/app/memory-client.ts";
 import { API_METHODS, type ApiContext, checkPath, createPluginApi } from "../src/plugins/api.ts";
 import type { OpenNote } from "../src/plugins/openNote.ts";
+import { createSurfaces } from "../src/plugins/surfaces.ts";
 import { fakeEditor } from "./pluginEditor.ts";
 
 function plugin(permissions: PluginPermission[]): PluginInfo {
@@ -37,6 +38,7 @@ function setup(over: Partial<ApiContext> = {}) {
     openNote: () => null,
     activeNote: () => fakeEditor(),
     events: { subscribe: vi.fn() },
+    surfaces: createSurfaces({ status: vi.fn() }),
     ...over,
   };
   return { client, ctx, api: createPluginApi(ctx) };
@@ -58,6 +60,8 @@ const CALLS: Record<string, unknown[]> = {
   "editor.insert": ["!"],
   "editor.replaceSelection": ["Second"],
   "events.subscribe": ["change"],
+  "statusBar.set": [{ id: "words", text: "12 words" }],
+  "statusBar.clear": ["words"],
   "ui.toast": ["hi"],
   "ui.open": ["Projects/Plan.md"],
   "ui.pick": [{ items: [{ value: "a", label: "A" }] }],

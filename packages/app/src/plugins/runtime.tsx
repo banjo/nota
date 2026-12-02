@@ -11,6 +11,7 @@ import { EnableDialog } from "./EnableDialog.tsx";
 import { openEnable } from "./enable.ts";
 import { setRunningHost } from "./control.ts";
 import type { PluginHost } from "./host.ts";
+import { createLiveSink } from "./live.tsx";
 import { activeNote, openNote } from "./openNote.ts";
 import { ask } from "./prompt.ts";
 import type { PluginError } from "./rpc.ts";
@@ -29,6 +30,8 @@ interface Runtime {
   /** Loaded and made the first time a command runs; nothing runs before. */
   host?: Promise<PluginHost>;
   loaded?: PluginHost;
+  /** Puts what running plugins show into the registry. */
+  sink?: ReturnType<typeof createLiveSink>;
 }
 
 const runtimes = new WeakMap<NotesClient, Runtime>();
@@ -70,16 +73,19 @@ function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
         },
       },
       {
-        changes: (fn) => client.subscribe(fn),
-        sync: client.sync ? (fn) => client.sync!.subscribe(fn) : undefined,
-        open: (fn) => {
-          let cur = onScreen();
-          return useUI.subscribe(() => {
-            const p = onScreen();
-            if (p !== cur) fn((cur = p));
-          });
+        sink: rt.sink,
+        events: {
+          changes: (fn) => client.subscribe(fn),
+          sync: client.sync ? (fn) => client.sync!.subscribe(fn) : undefined,
+          open: (fn) => {
+            let cur = onScreen();
+            return useUI.subscribe(() => {
+              const p = onScreen();
+              if (p !== cur) fn((cur = p));
+            });
+          },
+          current: onScreen,
         },
-        current: onScreen,
       },
     );
     setRunningHost(client, rt.loaded);
@@ -124,6 +130,7 @@ export function PluginRuntime() {
   const rt = runtime(client, qc);
   rt.trust = trust;
   rt.qc = qc;
+  rt.sink ??= createLiveSink(registry);
 
   // A plugin whose files changed, or that was disabled (here or in
   // another window), stops right away, not only at its next boot.

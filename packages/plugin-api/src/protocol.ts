@@ -49,6 +49,7 @@ export type ErrorCode =
   | "UnknownMethod"
   | "UnknownCommand"
   | "NoEditor"
+  | "TooMany"
   | "Stopped"
   | "Timeout"
   | "Failed";

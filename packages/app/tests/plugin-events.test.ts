@@ -149,7 +149,7 @@ describe("events through the host", () => {
         onError: (_p, m) => errors.push(m),
         sandbox: sandboxes.factory,
       },
-      { changes: src.subscribe },
+      { events: { changes: src.subscribe } },
     );
     const reader = plugin("reader", ["notes:read"]);
     const blind = plugin("blind", []);

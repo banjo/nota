@@ -8,8 +8,12 @@ import type {
 } from "@nota/client";
 import { EVENT_NAMES, type EventName } from "./events.ts";
 import type { CallInfo } from "./host.ts";
+import type { Surfaces } from "./surfaces.ts";
 import type { OpenNote } from "./openNote.ts";
+import { bad, checkPath, obj, optStr, str, strings } from "./args.ts";
 import { PluginError } from "./rpc.ts";
+
+export { checkPath };
 
 // Notes API v1 (docs/plugins.md): the method table a plugin's calls are
 // answered from. Every method names the permission it needs, checked
@@ -50,6 +54,8 @@ export interface ApiContext {
   activeNote?: () => OpenNote | null;
   /** Events a plugin listens for (events.ts). */
   events?: { subscribe(pluginId: string, name: EventName): void };
+  /** What plugins show in the app: status bar, tree, panels (surfaces.ts). */
+  surfaces?: Surfaces;
 }
 
 type Method = {
@@ -59,48 +65,6 @@ type Method = {
 
 export const PICK_MAX = 1000;
 const TEXT_MAX = 200;
-
-const bad = (message: string) => new PluginError("InvalidArgument", message);
-
-function str(v: unknown, name: string, max = 10_000): string {
-  if (typeof v !== "string") throw bad(`${name} must be a string`);
-  if (v.length > max) throw bad(`${name} is longer than ${max} characters`);
-  return v;
-}
-
-function optStr(v: unknown, name: string, max?: number): string | undefined {
-  return v === undefined || v === null ? undefined : str(v, name, max);
-}
-
-function obj(v: unknown, name: string): Record<string, unknown> {
-  if (v === undefined || v === null) return {};
-  if (typeof v !== "object" || Array.isArray(v)) throw bad(`${name} must be an object`);
-  return v as Record<string, unknown>;
-}
-
-function strings(v: unknown, name: string): string[] | undefined {
-  if (v === undefined || v === null) return undefined;
-  if (!Array.isArray(v) || v.some((x) => typeof x !== "string"))
-    throw bad(`${name} must be a list of strings`);
-  return v as string[];
-}
-
-/**
- * A vault path a plugin may touch: relative, no empty, `.` or `..`
- * segments, and no segment that starts with a dot, so `.nota/` (hooks,
- * plugins, the index) and other hidden files stay out of reach.
- */
-export function checkPath(v: unknown, name = "path"): string {
-  const p = str(v, name, 1024);
-  if (!p) throw bad(`${name} is empty`);
-  if (p.startsWith("/") || p.includes("\\") || p.includes("\0"))
-    throw bad(`${name} must be a path inside the vault`);
-  for (const seg of p.split("/")) {
-    if (!seg) throw bad(`${name} has an empty segment`);
-    if (seg.startsWith(".")) throw bad(`${name} may not name a hidden file or folder`);
-  }
-  return p;
-}
 
 /** A note's path: a vault path ending in .md. */
 function notePath(v: unknown, name = "path"): string {
@@ -176,6 +140,11 @@ function editorText(c: ApiContext) {
       n ? "the note is in Reading mode" : "no note is open in the editor",
     );
   return { path: n.path, ...t };
+}
+
+function surfaces(c: ApiContext): Surfaces {
+  if (!c.surfaces) throw new PluginError("Failed", "this is not available here");
+  return c.surfaces;
 }
 
 const conflict = (path: string) =>
@@ -292,6 +261,18 @@ const methods: Record<string, Method> = {
         throw bad(`there is no event ${name}; use ${EVENT_NAMES.join(", ")}`);
       if (!c.events) throw new PluginError("Failed", "events are not available here");
       c.events.subscribe(plugin.id, name);
+      return null;
+    },
+  },
+  "statusBar.set": {
+    run: async (c, [item], plugin) => {
+      surfaces(c).setStatus(plugin, item);
+      return null;
+    },
+  },
+  "statusBar.clear": {
+    run: async (c, [id], plugin) => {
+      surfaces(c).clearStatus(plugin, id);
       return null;
     },
   },

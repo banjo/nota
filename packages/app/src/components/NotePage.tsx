@@ -11,6 +11,7 @@ import { ModeSwitch } from "./ModeSwitch.tsx";
 import { NoteMenu } from "./NoteRow.tsx";
 import { OpenedNoteStrip } from "./OpenBanner.tsx";
 import { PropertiesSection } from "./PropertiesSection.tsx";
+import { StatusBar } from "./StatusBar.tsx";
 import { TopBar } from "./TopBar.tsx";
 
 /** One note: breadcrumbs, title, properties, the editor and the panels. */
@@ -48,7 +49,7 @@ export function NotePage({ path }: { path: string }) {
   const folders = n.folder ? n.folder.split("/") : [];
 
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <TopBar
         crumbs={[
           ...folders.map((name, i) => {
@@ -89,6 +90,7 @@ export function NotePage({ path }: { path: string }) {
             <p.component key={p.id} note={n} />
           ))}
       </article>
-    </>
+      <StatusBar />
+    </div>
   );
 }
