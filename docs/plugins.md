@@ -2,7 +2,8 @@
 
 A plugin is a folder in the vault's `.nota/plugins/` with a `manifest.json`. It can contribute
 colour themes as data ([themes.md](themes.md)) and, since plugin API v1, run its own JavaScript in
-a sandbox to add ⌘K commands that read and change notes.
+a sandbox: ⌘K commands that read and change notes, text edits in the open note, items in the
+note page's status bar, badges in the sidebar, panels under notes, and storage of its own.
 
 ## Manifest
 
@@ -31,7 +32,8 @@ a sandbox to add ⌘K commands that read and change notes.
 | `name`, `version`, `author`, `description` | Shown in Settings › Plugins and the enable dialog.                         |
 | `apiVersion`            | `1`. Required with `main`. A higher number shows "this plugin needs a newer Nota".            |
 | `main`                  | The plugin's code: one `.js` file, a relative path inside the folder (no `..`, nothing hidden). |
-| `permissions`           | Any of `notes:read`, `notes:write`, `network` (`network` has no effect yet: no plugin can connect anywhere). |
+| `permissions`           | Any of `notes:read`, `notes:write`, `network` (https connections, see the security model). |
+| `activation`            | `"startup"`: start the code once the app is idle, so its status bar items, badges and panels show without running a command first. Leave it out and the code starts the first time one of its commands runs. |
 | `contributes.commands`  | ⌘K commands: `id`, `title` (≤ 80), optional `group` (≤ 40), `keywords`, `icon`.               |
 | `contributes.themes`    | Colour themes, see [themes.md](themes.md).                                                    |
 
@@ -58,8 +60,8 @@ plugin broken.
 ## Writing a plugin
 
 `main` is plain JavaScript, run as a classic script in a Web Worker (see the security model
-below). The global `nota` is the whole API; there is no DOM, no `import`, no `eval` and no
-network. Bundle TypeScript or several files into the one `main` file yourself; the types are in
+below). The global `nota` is the whole API; there is no DOM, no `import` and no `eval`, and no
+network unless the manifest asks for `network`. Bundle TypeScript or several files into the one `main` file yourself; the types are in
 `@nota/plugin-api` (`packages/plugin-api` in this repository), with a `definePlugin()` helper.
 
 ```js
@@ -76,6 +78,10 @@ Each command in `contributes.commands` needs a handler registered with
 screen, if any) and may return a promise. A full example is
 [examples/plugins/daily-note](../examples/plugins/daily-note): pick a template from
 `Templates/`, create today's note in `Journal/` and open it.
+[examples/plugins/word-count](../examples/plugins/word-count) uses the rest: it starts with the
+app, shows the open note's word count in the status bar (a click runs its command), a badge with
+the open todos on each note in the sidebar, an "Open todos" panel under every note, and keeps a
+setting in its storage.
 
 ### In the app
 
@@ -92,8 +98,13 @@ screen, if any) and may return a promise. A full example is
   error, and Enable / Disable / Reload. ⌘K has "Plugins: Manage…" and "Plugins: Reload".
 - Plugins run in the main window of the desktop app and in the web app. They never run in Quick
   Capture, in shared notes, on the server, in the CLI or in MCP.
-- Nothing is loaded for plugins until the vault has one with code, and a plugin's sandbox starts
-  the first time one of its commands runs.
+- Nothing is loaded for plugins until the vault has one with code. A plugin's sandbox starts the
+  first time one of its commands runs, or, for a plugin with `"activation": "startup"`, once the
+  app is idle after it opens (`requestIdleCallback`). Only plugins enabled on this device ever
+  start: with none enabled, no plugin code, sandbox or engine is loaded at all. "Plugins: Reload"
+  starts the startup ones again; one that stopped with an error waits for Reload.
+- What a running plugin shows (status bar items, badges, panels) goes away when it stops, and
+  comes back when it starts again.
 
 ### API v1
 
@@ -114,6 +125,17 @@ Every call returns a promise. A call that is not allowed or fails rejects with a
 | `nota.ui.input({ placeholder?, value? })` | none       | Turns ⌘K into a text field; the text, or `null` on Esc. Only while a command runs. |
 | `nota.ui.toast(text)`                  | none          | Shows a short message (≤ 200 characters) with the plugin's name.          |
 | `nota.ui.open(path)`                   | none          | Opens a note.                                                             |
+| `nota.editor.selection()`              | `notes:read`  | `{ path, text, from, to }` of the note open in the editor (offsets in the editor's text; in Live mode that is the body below the title). |
+| `nota.editor.insert(text)`             | `notes:write` | Inserts after the selection. One undo step; it saves itself like typing.  |
+| `nota.editor.replaceSelection(text)`   | `notes:write` | Replaces the selection (at a cursor: inserts there). One undo step.       |
+| `nota.events.on(name, fn)`             | `notes:read`  | Listens; returns the function that stops. `change` → `{ paths }` (empty: anything), `sync` → `{ state, time, conflicts, error? }`, `open` → `{ path }` (the note on screen, `null` for none; once right away). |
+| `nota.statusBar.set({ id, text, tooltip?, command? })` | none | An item in the status bar at the foot of the note page. `command` is one of the plugin's own commands, run on a click. The same id replaces it. |
+| `nota.statusBar.clear(id)`             | none          | Removes an item.                                                          |
+| `nota.tree.decorate({ [path]: { badge?, dot?, label? } })` | none | Replaces all of the plugin's decorations of sidebar rows (notes and folders). `{}` clears them. |
+| `nota.panels.set({ id, title, blocks, where? })` | none | A panel under the note, below "Linked from". The same id replaces it.     |
+| `nota.panels.clear(id)`                | none          | Removes a panel.                                                          |
+| `nota.storage.get()`                   | none          | The plugin's stored value (any JSON), `null` until set.                   |
+| `nota.storage.set(value)`              | none          | Stores a JSON value of at most 256 KB.                                    |
 
 A note in a result is `{ path, folder, title, tags, properties, created?, updated?, modified }`,
 plain JSON in camelCase. There is no delete. Writes go through the same code as the app's own,
@@ -127,7 +149,52 @@ other plugins, the index).
 Error codes: `PermissionDenied` (the manifest doesn't ask for it), `InvalidArgument`,
 `NotFound`, `Conflict` (the note changed while the plugin was writing it), `TooLarge`,
 `RateLimited`, `UnknownMethod`, `NoCommand` (`pick`/`input` outside a command), `Cancelled`
-(a newer pick or input replaced this one), `Stopped`, `Failed`.
+(a newer pick or input replaced this one), `NoEditor` (no note is open in the editor, or it is
+in Reading mode), `TooMany` (over a limit below), `Stopped`, `Failed`.
+
+### Editor
+
+`nota.editor` acts on the note open in the editor, in Live and Source mode, through the editor
+itself: each `insert` or `replaceSelection` is one change and one undo step (⌘Z takes it back as
+a whole, never merged with typing around it), and it is saved the way typing is. In Reading mode,
+or with no note open (Settings, a list), the calls reject with `NoEditor`.
+
+### Events
+
+A plugin gets at most 4 events a second. Events that arrive while it waits are merged (the
+`paths` of several changes become one list), so none is lost, and paths with a part starting with
+`.` (the vault's `.nota/`) never reach a plugin. Listening needs `notes:read`; without it the
+call is refused and nothing arrives.
+
+### Status bar, badges and panels
+
+- **Status bar**: a strip at the foot of the note page with the items of every running plugin,
+  on wide windows on the desktop and the web; it is hidden on phones and narrow windows. At most
+  3 items per plugin, `text` up to 40 characters, `tooltip` up to 200.
+- **Badges**: `badge` is a short text (≤ 12 characters) or a number, `dot` a colour token, never a
+  free colour: `ink`, `success`, `warning`, `danger`, `faint`, `icon-red`, `icon-orange`,
+  `icon-yellow`, `icon-green`, `icon-blue`, `icon-purple`, `icon-pink`, `icon-gray`. They follow
+  the theme. `label` (≤ 100) is read by screen readers. At most 10 000 paths.
+- **Panels**: at most 3 per plugin, under the built-in panels. `blocks` (at most 50) are data:
+  - `{ type: "markdown", text }` (≤ 20 000 characters), rendered by the app: headings,
+    paragraphs, lists and tasks, code, `**bold**`, `*italic*`, links. There is no HTML: a tag
+    such as `<script>` shows as text. `[[Note]]` and `[text](Folder/Note.md)` open the note,
+    `https:` links open outside the app, any other scheme stays text.
+  - `{ type: "list", items: [{ text, path?, badge? }] }` (at most 200 items): an item with a
+    `path` opens that note.
+  - `{ type: "empty", text }`: a quiet line for "nothing here".
+
+  `where` shows the panel only on notes whose frontmatter matches, the way a saved view's
+  `where` does: `{ "status": "active" }` (case-insensitive; a list property matches when one of
+  its items does; `tags` matches the note's tags).
+
+### Storage
+
+`nota.storage` keeps one JSON value per plugin in `.nota/plugins/<id>/data.json` (at most
+256 KB), read and written by Nota's core: the desktop app writes the file, the web app goes
+through the server (`GET`/`PUT …/plugins/{id}/data`, [api.md](api.md)). It syncs with the vault
+like any file and is the one file not in the plugin's hash, so writing it doesn't turn the plugin
+off. A plugin can't reach any other file in `.nota/`.
 
 ### Limits
 
@@ -137,6 +204,7 @@ Error codes: `PermissionDenied` (the manifest doesn't ask for it), `InvalidArgum
   Plugins; other plugins keep running, and the next command starts it again.
 - At most 200 calls a second per plugin (more reject with `RateLimited`), 1 MB per message, and
   1000 items in a pick.
+- At most 4 events a second per plugin; 3 status bar items, 3 panels and 256 KB of storage.
 
 ## Security model
 
@@ -162,8 +230,12 @@ base-uri 'none'; form-action 'none'
 
 So inside the Worker there is no `eval`/`new Function`, no `importScripts`, no nested Worker
 from the network, and no `fetch`, XHR, WebSocket or EventSource. With the `network` permission
-(Phase 2) `connect-src` becomes `https:`. The hash pins the plugin's files, not what an enabled
-plugin with `network` downloads at run time.
+`connect-src` becomes `https:`: connections to `https:` (and `wss:`) addresses are allowed,
+plain `http:` and `ws:` (the local network, the API over http) stay blocked, and the frame's
+opaque origin still keeps cookies and the app's API out of reach (a credentialed request to the
+API is refused by CORS). The hash pins the plugin's files, not what an enabled plugin with
+`network` downloads at run time; `eval` and `importScripts` stay blocked, so downloaded text
+can't run as code.
 
 **The MyGo bridge (desktop).** MyGo injects its bridge into the top frame only, and Go carries
 out a call only when the message starts with the window's random secret, which no frame sees.
@@ -206,6 +278,15 @@ not the app's.
 ² The MyGo handler is reachable from the relay frame (see above); the probe's call without the
 secret was dropped (no note appeared in the test vault).
 
+**With `network` (Phase 2).** `node scripts/plugin-sandbox/run.mjs --network` runs the same
+probes in a sandbox with `connect-src https:`. The probe server also opens a bare TCP port that
+the Worker fetches over `https:`: a TLS handshake reaching it proves the connection got out (no
+certificate needed). Every target: `fetch(https)` and the https probe are **allowed**, every
+other probe (cookies, storage, the API with credentials, `http:`/`ws:`, `Image`, `sendBeacon`,
+`importScripts`, `eval`, the bridge, `notafile:`) still **blocked**; without `--network` the https
+probe is blocked too. Chromium 159, Firefox 159, WebKit 27.2 (Playwright) and the Linux desktop
+app (WebKitGTK 2.52); macOS WKWebView is still to confirm on a Mac.
+
 **Decision: Worker, always.** A `blob:` Worker inside the sandboxed srcdoc frame works in all
 engines tested, inherits the frame's CSP everywhere, and a round trip costs well under a
 millisecond, so there is no reason to run plugin code in the frame.
@@ -215,6 +296,7 @@ Run it yourself (not part of CI: Playwright is not a dependency of the repo):
 ```sh
 mkdir -p /tmp/pw && cd /tmp/pw && bun add playwright && bunx playwright install --with-deps chromium firefox webkit
 cd - && node scripts/plugin-sandbox/run.mjs          # the three engines
+node scripts/plugin-sandbox/run.mjs --network        # a plugin with `network`: https only
 node scripts/plugin-sandbox/run.mjs --serve 18777   # then open it in the desktop app:
 MYGO_DEV_URL=http://127.0.0.1:18777/ go run ./apps/desktop
 ```

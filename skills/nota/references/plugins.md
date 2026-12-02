@@ -2,8 +2,10 @@
 
 A UI plugin is a folder in the vault's `.nota/plugins/<id>/` with a `manifest.json` and one
 JavaScript file (`main`). It adds ⌘K commands to the desktop and web app that can read and
-change notes through a small API. The full reference is `docs/plugins.md` in the Nota repository;
-a working example is `examples/plugins/daily-note`.
+change notes through a small API, and can show a status bar item, badges in the sidebar and
+panels under notes. The full reference is `docs/plugins.md` in the Nota repository; working
+examples are `examples/plugins/daily-note` (a command with a pick step) and
+`examples/plugins/word-count` (status bar, badges, panel, events, storage).
 
 ## What to know before writing one for the user
 
@@ -33,8 +35,12 @@ a working example is `examples/plugins/daily-note`.
 }
 ```
 
-- `permissions`: `notes:read` (list, search, get, tags), `notes:write` (create, save,
-  setProperties, move). Ask only for what the plugin uses. `network` grants nothing yet.
+- `permissions`: `notes:read` (list, search, get, tags, editor selection, events),
+  `notes:write` (create, save, setProperties, move, editor insert/replace), `network` (https
+  connections only). Ask only for what the plugin uses.
+- `"activation": "startup"` starts the plugin when the app is idle, so its status bar item,
+  badges and panels show without running a command. Without it the plugin starts on its first
+  command. Either way only once the user enabled it on that device.
 - Command `icon` is one of: archive, bookmark, calendar, check, clipboard, clock, file-plus,
   file-text, flag, folder, hash, heart, inbox, lightbulb, link, list, pen-line, puzzle, search,
   sparkles, star, sun, tag, wand. Commands can't have keyboard shortcuts.
@@ -43,7 +49,7 @@ a working example is `examples/plugins/daily-note`.
 ## main.js
 
 Plain JavaScript in a sandboxed Worker: the global `nota`, no DOM, no `import`, no `eval`, no
-network. Register a handler for every command in the manifest:
+network unless the manifest asks for `network`. Register a handler for every command in the manifest:
 
 ```js
 nota.command("today", async ({ notePath }) => {
@@ -63,5 +69,20 @@ API: `nota.notes.list(query?)`, `search(q, query?)`, `get(path)`, `tags()`, `cre
 `toast(text)`, `open(path)`. There is no delete. Paths with a part starting with `.` are
 refused. A call without the permission rejects with an error named `PermissionDenied`.
 
+Phase 2 API (details and limits in `docs/plugins.md`):
+
+- `nota.editor.selection()`, `insert(text)`, `replaceSelection(text)`: the note open in the
+  editor, one undo step each; `NoEditor` outside a note or in Reading mode.
+- `nota.events.on("change" | "sync" | "open", fn)`: needs `notes:read`, at most 4 a second.
+- `nota.statusBar.set({ id, text, tooltip?, command? })` / `clear(id)`: ≤ 3 items, text ≤ 40,
+  `command` is one of the plugin's own commands. Hidden on phones.
+- `nota.tree.decorate({ [path]: { badge?, dot?, label? } })`: replaces all its decorations;
+  `dot` is a token (`ink`, `success`, `warning`, `danger`, `faint`, `icon-<colour>`).
+- `nota.panels.set({ id, title, blocks, where? })` / `clear(id)`: ≤ 3 panels under the note;
+  blocks `markdown` (no HTML; `[[Note]]` links open notes), `list` (`{ text, path?, badge? }`),
+  `empty`.
+- `nota.storage.get()` / `set(json)`: `.nota/plugins/<id>/data.json`, ≤ 256 KB, syncs, not part
+  of the hash.
+
 A command that throws, or a call that gets no answer for 10 s, stops the plugin with a toast;
-it starts again on its next command.
+it starts again on its next command (or with "Plugins: Reload").
