@@ -6,6 +6,7 @@ import {
   type HeartbeatConfig,
   type VisibilitySource,
 } from "./heartbeat.ts";
+import { createMeter, type Meter, type PerfSnapshot } from "./meter.ts";
 import { createRpc, PluginError, type PortLike, type Rpc, RPC_TIMEOUT } from "./rpc.ts";
 import { createSandbox } from "./sandbox.ts";
 
@@ -54,6 +55,8 @@ export interface HostOptions {
   visibility?: VisibilitySource | null;
   /** A running plugin stopped or started answering pings. */
   onBusy?(id: string, busy: boolean): void;
+  /** A plugin's measurements or warnings changed (meter.ts). */
+  onPerf?(id: string, snap: PerfSnapshot): void;
 }
 
 interface Running {
@@ -63,7 +66,14 @@ interface Running {
   destroy(): void;
   /** Commands running now, with the note each started on. */
   runs: (string | undefined)[];
+  /** ms its commands spent waiting on the user (a pick or input step). */
+  waited: number;
 }
+
+/** API calls that wait on the user: not counted in a command's time. */
+const ASKS = new Set(["ui.pick", "ui.input"]);
+
+const clock = () => performance.now();
 
 /** Lines of the Worker's script before the plugin's first line (see start()). */
 export const CODE_OFFSET = (BOOTSTRAP_SOURCE.match(/\n/g)?.length ?? 0) + 1;
@@ -89,19 +99,26 @@ export class PluginHost {
   private booting = new Map<string, Promise<Running>>();
   private readonly o: HostOptions;
   private readonly beat: Heartbeat;
+  private readonly meter: Meter;
 
   constructor(o: HostOptions) {
     this.o = o;
+    this.meter = createMeter({
+      onChange: (id, snap) => this.o.onPerf?.(id, snap),
+      onWarn: (id, text) => this.o.onLog?.(id, "warn", text),
+    });
     this.beat = createHeartbeat({
       ping: (id) => this.running.get(id)?.rpc.ping(),
       onBusy: (id) => {
-        this.o.onLog?.(id, "warn", "Busy: did not answer for 3 s (stuck in a long loop?)");
+        this.meter.busy(id, true);
         this.o.onBusy?.(id, true);
       },
       onRecover: (id) => {
         this.o.onLog?.(id, "info", "Answering again");
+        this.meter.busy(id, false);
         this.o.onBusy?.(id, false);
       },
+      onTick: () => this.meter.tick(),
       onStuck: (id, reason) => {
         const r = this.running.get(id);
         if (r) this.fail(r, reason);
@@ -116,13 +133,27 @@ export class PluginHost {
     return this.beat.isBusy(id);
   }
 
+  /** The app spent `ms` on the main thread showing what a running plugin set. */
+  measureApply(id: string, ms: number) {
+    if (this.running.has(id)) this.meter.apply(id, ms);
+  }
+
+  /** A plugin's measurements, while it runs and after it stopped. */
+  perf(id: string): PerfSnapshot | undefined {
+    return this.meter.snapshot(id);
+  }
+
   /** Runs one of a plugin's commands, booting the plugin first if needed. */
   async run(plugin: PluginInfo, cmd: string, ctx: { notePath?: string }): Promise<unknown> {
     const r = await this.boot(plugin);
     r.runs.push(ctx.notePath);
+    const t0 = clock();
+    const w0 = r.waited;
+    let done = true;
     try {
       return await r.rpc.run(cmd, ctx);
     } catch (err) {
+      done = (err as PluginError)?.code !== "Stopped";
       const e = err as PluginError;
       // A plugin that throws is stopped like one that crashes (AC8);
       // "Stopped" means it already was, and has been reported.
@@ -130,6 +161,8 @@ export class PluginHost {
       throw err;
     } finally {
       r.runs.splice(r.runs.indexOf(ctx.notePath), 1);
+      if (done && this.running.get(plugin.id) === r)
+        this.meter.command(plugin.id, Math.max(0, clock() - t0 - (r.waited - w0)));
     }
   }
 
@@ -154,6 +187,7 @@ export class PluginHost {
     this.running.delete(id);
     if (this.beat.isBusy(id)) this.o.onBusy?.(id, false);
     this.beat.remove(id);
+    this.meter.stopped(id);
     this.o.onLog?.(id, level, `Stopped: ${reason}`);
     r.rpc.close(reason);
     r.destroy();
@@ -198,10 +232,14 @@ export class PluginHost {
         enabled ? `${plugin.name} changed since you enabled it` : `${plugin.name} is not enabled`,
       );
     const timeout = this.o.timeout ?? RPC_TIMEOUT;
-    let ready!: () => void;
+    let ready!: (mainMs?: number) => void;
     let failed!: (e: PluginError) => void;
+    let mainMs: number | undefined;
     const started = new Promise<void>((res, rej) => {
-      ready = res;
+      ready = (ms) => {
+        mainMs = ms;
+        res();
+      };
       failed = rej;
     });
     let r: Running | null = null;
@@ -210,31 +248,43 @@ export class PluginHost {
       if (r) this.fail(r, message);
     };
     // connect-src https: with `network`, else 'none' (sandbox.ts).
+    const bootStart = clock();
     const sb = (this.o.sandbox ?? defaultSandbox)(
       `${BOOTSTRAP_SOURCE}\n;${code.code}\n`,
       { network: (plugin.permissions ?? []).includes("network") },
       onFail,
     );
     const rpc = createRpc(sb.port, {
-      handle: (m, a) => {
+      handle: async (m, a) => {
         const runs = r?.runs ?? [];
-        return this.o.handle(plugin, m, a, {
+        const call = this.o.handle(plugin, m, a, {
           active: runs.length > 0,
           notePath: runs[runs.length - 1],
         });
+        if (!ASKS.has(m) || !r) return call;
+        const t = clock();
+        const running = r;
+        try {
+          return await call;
+        } finally {
+          running.waited += clock() - t;
+        }
+      },
+      onCall: () => {
+        if (r && this.running.get(plugin.id) === r) this.meter.call(plugin.id);
       },
       onFatal: (e) => {
         failed(e);
         if (r) this.fail(r, e.message);
       },
-      onReady: () => ready(),
+      onReady: (_commands, ms) => ready(ms),
       onPong: () => this.beat.pong(plugin.id),
       onLog: (level, text) =>
         this.o.onLog?.(plugin.id, level, pluginStack(text, plugin.main ?? "main.js")),
       timeout,
       rate: this.o.rate,
     });
-    r = { plugin, hash: code.hash, rpc, destroy: () => sb.destroy(), runs: [] };
+    r = { plugin, hash: code.hash, rpc, destroy: () => sb.destroy(), runs: [], waited: 0 };
     const timer = setTimeout(
       () =>
         failed(new PluginError("Timeout", `did not start within ${Math.round(timeout / 1000)} s`)),
@@ -251,8 +301,10 @@ export class PluginHost {
     } finally {
       clearTimeout(timer);
     }
+    const bootEnd = clock();
     this.running.set(plugin.id, r);
     this.beat.add(plugin.id);
+    this.meter.boot(plugin.id, bootEnd - bootStart, mainMs, { start: bootStart, end: bootEnd });
     const version = plugin.version ? `${plugin.version}, ` : "";
     this.o.onLog?.(plugin.id, "info", `Started (${version}hash ${code.hash.slice(0, 12)})`);
     return r;

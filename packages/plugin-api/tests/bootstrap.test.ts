@@ -56,6 +56,22 @@ describe("bootstrap", () => {
     w.close();
   });
 
+  test("says how long the plugin's top-level code took", async () => {
+    const w = worker();
+    bootstrap(w.scope);
+    const until = Date.now() + 30;
+    while (Date.now() < until) {
+      // The plugin's code, busy at the top level.
+    }
+    await Promise.resolve();
+    w.connect();
+    await w.tick();
+    const ready = w.fromPlugin[0] as { t: string; mainMs: number };
+    expect(ready.t).toBe("ready");
+    expect(ready.mainMs).toBeGreaterThanOrEqual(25);
+    w.close();
+  });
+
   test("answers the heartbeat's ping itself; the plugin never sees it", async () => {
     const w = worker();
     bootstrap(w.scope);

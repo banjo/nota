@@ -16,6 +16,23 @@ export interface EngineParts {
   sink?: LiveSink;
 }
 
+/** The sink, with each call timed on the main thread. */
+export function timed(sink: LiveSink, report: (id: string, ms: number) => void): LiveSink {
+  const time = (id: string, fn: () => void) => {
+    const t = performance.now();
+    try {
+      fn();
+    } finally {
+      report(id, performance.now() - t);
+    }
+  };
+  return {
+    status: (p, items) => time(p.id, () => sink.status(p, items)),
+    decorations: (p, map) => time(p.id, () => sink.decorations(p, map)),
+    panels: (p, panels) => time(p.id, () => sink.panels(p, panels)),
+  };
+}
+
 export function createEngine(
   api: ApiContext,
   host: Omit<HostOptions, "handle">,
@@ -28,7 +45,10 @@ export function createEngine(
         deliver: (id, name, data) => h?.emit(id, name, data),
       })
     : null;
-  const surfaces = parts.sink ? createSurfaces(parts.sink) : api.surfaces;
+  // What the app does on the main thread for a plugin's items is timed
+  // (meter.ts, "Slows down the app").
+  const sink = parts.sink ? timed(parts.sink, (id, ms) => h?.measureApply(id, ms)) : null;
+  const surfaces = sink ? createSurfaces(sink) : api.surfaces;
   h = new PluginHost({
     ...host,
     handle: createPluginApi({ ...api, events: hub ?? api.events, surfaces }),

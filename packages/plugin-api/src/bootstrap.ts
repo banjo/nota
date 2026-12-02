@@ -229,6 +229,15 @@ export function bootstrap(scope: WorkerScope) {
     }
   };
 
+  // The plugin's code runs right after this function, in the same
+  // script; the first microtask runs once all of it has.
+  const clock = () => (typeof performance === "undefined" ? Date.now() : performance.now());
+  const t0 = clock();
+  let mainMs: number | undefined;
+  queueMicrotask(() => {
+    mainMs = clock() - t0;
+  });
+
   scope.addEventListener("message", (e: MessageEvent) => {
     const d = e.data as { nota?: string } | null;
     if (port || d?.nota !== "port" || !e.ports[0]) return;
@@ -236,7 +245,11 @@ export function bootstrap(scope: WorkerScope) {
     port.onmessage = onMessage;
     // The plugin's code ran synchronously before the port came: its
     // commands are known now.
-    port.postMessage({ t: "ready", commands: [...handlers.keys()] });
+    port.postMessage({
+      t: "ready",
+      commands: [...handlers.keys()],
+      ...(mainMs === undefined ? {} : { mainMs }),
+    });
     for (const m of queue.splice(0)) port.postMessage(m);
   });
 }

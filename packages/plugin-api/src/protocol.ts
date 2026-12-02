@@ -26,6 +26,8 @@ export interface RunMessage {
 export interface ReadyMessage {
   t: "ready";
   commands: string[];
+  /** How long the plugin's top-level code took to run, in ms. */
+  mainMs?: number;
 }
 
 /** Something happened that the plugin listens for (nota.events.on). */

@@ -29,8 +29,10 @@ export interface RpcOptions {
   handle(method: string, args: unknown[]): Promise<unknown>;
   /** The plugin hung, sent garbage or flooded: the host stops it. */
   onFatal(error: PluginError): void;
-  /** The plugin's code ran and registered these commands. */
-  onReady?(commands: string[]): void;
+  /** The plugin's code ran (in `mainMs`) and registered these commands. */
+  onReady?(commands: string[], mainMs?: number): void;
+  /** The plugin made an API call (counted, even when refused). */
+  onCall?(method: string): void;
   /** A line for the plugin's log: its own, or a call the app refused. */
   onLog?(level: string, text: string): void;
   /** The plugin answered a ping (heartbeat.ts). */
@@ -102,6 +104,7 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
   };
 
   async function onCall(id: number, m: string, a: unknown[]) {
+    o.onCall?.(m);
     const t = now();
     if (t - windowStart >= 1000) {
       windowStart = t;
@@ -154,7 +157,10 @@ export function createRpc(port: PortLike, o: RpcOptions): Rpc {
         o.onPong?.();
         return;
       case "ready":
-        o.onReady?.(Array.isArray(d.commands) ? d.commands.map(String) : []);
+        o.onReady?.(
+          Array.isArray(d.commands) ? d.commands.map(String) : [],
+          typeof d.mainMs === "number" && Number.isFinite(d.mainMs) ? d.mainMs : undefined,
+        );
         return;
       case "call":
         if (typeof d.id !== "number" || typeof d.m !== "string" || !Array.isArray(d.a))

@@ -14,6 +14,7 @@ import type { PluginHost } from "./host.ts";
 import { createLiveSink } from "./live.tsx";
 import { pluginLog } from "./log.ts";
 import { activeNote, openNote } from "./openNote.ts";
+import { usePluginPerf } from "./perf.ts";
 import { ask } from "./prompt.ts";
 import type { PluginError } from "./rpc.ts";
 import { startupPlugins, whenIdle } from "./startup.ts";
@@ -70,6 +71,7 @@ function loadHost(client: NotesClient, rt: Runtime): Promise<PluginHost> {
         client,
         trusted: (id) => rt.trust?.get(id),
         onLog: (id, level, text) => void pluginLog.add(id, level, text),
+        onPerf: (id, snap) => usePluginPerf.getState().set(id, snap),
         onError: (p, message) => {
           usePluginStatus.getState().setError(p.id, message);
           toast.error(`${p.name} stopped`, { id: `plugin:${p.id}`, description: message });
