@@ -42,6 +42,14 @@ type Resolver interface {
 	Image(target string, wiki bool) (src string, ok bool)
 }
 
+// FileResolver is a Resolver that also links the vault's other files (a
+// PDF, a zip): target is the vault path of [x](path) or ![](path), or a
+// ![[name]] as written (wiki). Without it (shared pages) such links show
+// their text only.
+type FileResolver interface {
+	File(target string, wiki bool) (href string, ok bool)
+}
+
 // Options are the note's place in the vault and its Resolver.
 type Options struct {
 	// Path is the note's vault path; relative links resolve from its folder.
@@ -302,9 +310,34 @@ func (t *transformer) link(n *ast.Link, folder string) {
 				n.SetAttributeString("class", []byte("internal"))
 				return
 			}
+		} else if ok && file {
+			if href, ok := t.file(l.Target, false); ok {
+				n.Destination = []byte(href)
+				n.SetAttributeString("class", []byte("file"))
+				return
+			}
 		}
 	}
 	unwrap(n, "unresolved")
+}
+
+// file is the URL of a vault file that is not a note or an image, when
+// the Resolver links files.
+func (t *transformer) file(target string, wiki bool) (string, bool) {
+	fr, ok := t.o.Resolver.(FileResolver)
+	if !ok {
+		return "", false
+	}
+	return fr.File(target, wiki)
+}
+
+// fileLink puts a link to a file in place of an image node.
+func fileLink(n *ast.Image, href, label string) {
+	link := ast.NewLink()
+	link.Destination = []byte(href)
+	link.SetAttributeString("class", []byte("file"))
+	link.AppendChild(link, ast.NewString([]byte(label)))
+	n.Parent().ReplaceChild(n.Parent(), n, link)
 }
 
 func (t *transformer) image(n *ast.Image, folder string, src []byte) {
@@ -323,6 +356,15 @@ func (t *transformer) image(n *ast.Image, folder string, src []byte) {
 		inner, _ := url.PathUnescape(strings.TrimPrefix(dest, embedScheme))
 		l := markdown.ParseWiki(inner)
 		if !isImage(l.Target) {
+			// An embedded file (![[a.pdf]]) is a link to it.
+			if href, ok := t.file(l.Target, true); ok {
+				label := l.Alias
+				if label == "" {
+					label = path.Base(l.Target)
+				}
+				fileLink(n, href, label)
+				return
+			}
 			// An embedded note is shown as a link to it: its text is not
 			// part of this page.
 			label := l.Alias
@@ -362,6 +404,16 @@ func (t *transformer) image(n *ast.Image, folder string, src []byte) {
 		return
 	default:
 		l, file, ok := markdown.ParseLocalLink(dest, folder)
+		if ok && file && !isImage(l.Target) {
+			if href, ok := t.file(l.Target, false); ok {
+				label := alt
+				if label == "" {
+					label = path.Base(l.Target)
+				}
+				fileLink(n, href, label)
+				return
+			}
+		}
 		if !ok || !file || !isImage(l.Target) {
 			replaceText(n, alt, "unresolved")
 			return

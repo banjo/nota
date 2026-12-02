@@ -170,10 +170,11 @@ func (s *Server) allowedOrigin(origin string) bool {
 
 // exposed are the response headers the web app may read.
 var exposed = strings.Join([]string{protocol.HeaderProtocol, protocol.HeaderVersion, protocol.HeaderHash,
-	protocol.HeaderKind, protocol.HeaderDevice, protocol.HeaderModifiedAt, protocol.HeaderMovedFrom, "ETag", "Retry-After", "Content-Disposition"}, ", ")
+	protocol.HeaderKind, protocol.HeaderDevice, protocol.HeaderModifiedAt, protocol.HeaderMovedFrom, "ETag", "Retry-After", "Content-Disposition", "Content-Range"}, ", ")
 
+// Range: a text preview reads only the first bytes of a file.
 var allowedHeaders = strings.Join([]string{"Content-Type", "Authorization", HeaderClient, protocol.HeaderProtocol,
-	protocol.HeaderBaseVersion, protocol.HeaderHash, protocol.HeaderModifiedAt, "Last-Event-ID"}, ", ")
+	protocol.HeaderBaseVersion, protocol.HeaderHash, protocol.HeaderModifiedAt, "Last-Event-ID", "Range"}, ", ")
 
 // cors adds CORS headers for the configured web origins (credentials
 // allowed) and answers preflight requests.

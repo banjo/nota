@@ -1,0 +1,54 @@
+{
+  "_comment": "Shared by internal/vault (PreviewType, MediaType) and packages/editor (previewKind): which embedded files Nota previews inline, and the media type served for audio and video.",
+  "kinds": {
+    "pdf": ["a.pdf", "Kontrakt.PDF", "Avtal (slutlig).pdf"],
+    "text": [
+      "notes.txt",
+      "server.log",
+      "data.json",
+      "config.yaml",
+      "config.yml",
+      "Cargo.toml",
+      "feed.xml",
+      "main.go",
+      "app.ts",
+      "App.tsx",
+      "script.py",
+      "style.css",
+      "query.sql",
+      "deploy.sh",
+      "fix.diff",
+      "settings.ini"
+    ],
+    "csv": ["data.csv", "Export.TSV"],
+    "audio": ["clip.mp3", "memo.m4a", "take.wav", "song.ogg", "master.flac"],
+    "video": ["clip.mp4", "screen.webm", "IMG_0001.MOV", "film.m4v"],
+    "": [
+      "a.docx",
+      "sheet.xlsx",
+      "deck.pptx",
+      "archive.zip",
+      "photo.png",
+      "photo.HEIC",
+      "film.mkv",
+      "README",
+      "Plan.md",
+      "a.",
+      "page.html"
+    ]
+  },
+  "media": {
+    "clip.mp3": "audio/mpeg",
+    "memo.m4a": "audio/mp4",
+    "take.wav": "audio/wav",
+    "song.ogg": "audio/ogg",
+    "master.flac": "audio/flac",
+    "clip.mp4": "video/mp4",
+    "film.m4v": "video/mp4",
+    "screen.webm": "video/webm",
+    "IMG_0001.MOV": "video/quicktime",
+    "a.pdf": "",
+    "notes.txt": "",
+    "photo.png": ""
+  }
+}

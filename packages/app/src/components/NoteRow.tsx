@@ -13,6 +13,7 @@ import {
   FolderInput,
   Globe,
   History,
+  Paperclip,
   MoreHorizontal,
   Pin,
   PinOff,
@@ -30,6 +31,7 @@ import { useNarrow } from "../lib/viewport.ts";
 import { useTreeValue } from "../queries.ts";
 import { useContributions } from "../registry.ts";
 import { useUI } from "../state.ts";
+import { requestAttach } from "../lib/attach.ts";
 import { openHistory } from "./History.tsx";
 import { openShare } from "./Share.tsx";
 import { openExport } from "./Export.tsx";
@@ -178,6 +180,11 @@ export function NoteMenu({
         <DropdownMenuItem onSelect={() => openHistory(path)}>
           <History /> History
         </DropdownMenuItem>
+        {inBar && client.attach ? (
+          <DropdownMenuItem onSelect={() => void requestAttach()}>
+            <Paperclip /> Attach file…
+          </DropdownMenuItem>
+        ) : null}
         {client.shares ? (
           <DropdownMenuItem onSelect={() => openShare(path)}>
             <Globe /> Share…

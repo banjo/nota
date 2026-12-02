@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,18 +17,26 @@ import (
 	"github.com/egoist/mygo"
 )
 
-// fileScheme serves the vault's images to the window and takes pasted
-// ones, streamed by Go rather than sent through the bindings:
+// fileScheme serves the vault's images to the window and takes pasted,
+// dropped and attached files of any type, streamed by Go rather than sent
+// through the bindings:
 //
-//	GET  notafile://vault/<path>              the image at a vault path
+//	GET  notafile://vault/<path>              the image or previewed file at a vault path
 //	GET  notafile://vault/<name>?from=<note>  an embed's target (![[name]])
+//	GET  notafile://vault/<path>?limit=<n>    its first n bytes (text previews)
 //	POST notafile://attach/<name>             saves the body to Attachments/
+//
+// Previewed files are those vault.PreviewType knows (PDF, text, CSV,
+// audio, video); audio and video get their media type and Range. Other
+// files are never served to the webview: they open through the OS
+// (OpenFile).
 //
 // WebView2 (Windows) loads them from http://vault.notafile.localhost/ and
 // http://attach.notafile.localhost/ (packages/client's mygo.ts).
 const fileScheme = "notafile"
 
-// maxAttachment caps a pasted or dropped file, as the server does.
+// maxAttachment caps a pasted, dropped or attached file, as the server
+// does.
 const maxAttachment = 100 << 20
 
 // files is the http.Handler of fileScheme.
@@ -57,14 +67,29 @@ func (f files) serve(w http.ResponseWriter, r *http.Request, name string) {
 	} else if !s.v.HasFile(name) {
 		err = vault.ErrNotFound
 	}
-	var data []byte
+	ct := vault.ImageType(p)
+	if err == nil && ct == "" && vault.PreviewType(p) == "" {
+		err = vault.ErrNotFound
+	}
+	var file fs.File
 	if err == nil {
-		data, err = s.v.ReadFile(p)
+		file, err = s.v.OpenFile(p)
 	}
 	s.mu.Unlock()
-	ct := vault.ImageType(p)
-	if err != nil || ct == "" {
+	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	defer file.Close()
+	if ct == "" {
+		ct = vault.MediaType(p)
+	}
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	content, err := seekable(file, r.URL.Query().Get("limit"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	h := w.Header()
@@ -72,7 +97,23 @@ func (f files) serve(w http.ResponseWriter, r *http.Request, name string) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
 	h.Set("Cache-Control", "no-cache")
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+	// ServeContent answers Range requests (206): a video seeks without
+	// reading the whole file.
+	http.ServeContent(w, r, "", time.Time{}, content)
+}
+
+// seekable is what serve sends of an open file: the first limit bytes
+// when a text preview asks for ?limit=N, else the file itself.
+func seekable(file fs.File, limit string) (io.ReadSeeker, error) {
+	if n, err := strconv.ParseInt(limit, 10, 64); err == nil && n >= 0 {
+		data, err := io.ReadAll(io.LimitReader(file, n))
+		return bytes.NewReader(data), err
+	}
+	if rs, ok := file.(io.ReadSeeker); ok {
+		return rs, nil
+	}
+	data, err := io.ReadAll(file)
+	return bytes.NewReader(data), err
 }
 
 // appOrigin reports whether a request with this Origin header may save
@@ -116,7 +157,7 @@ func (f files) attach(w http.ResponseWriter, r *http.Request, name string) {
 	s.mu.Unlock()
 	if err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, vault.ErrNotImage) || errors.Is(err, vault.ErrInvalidPath) {
+		if errors.Is(err, vault.ErrNotNote) || errors.Is(err, vault.ErrInvalidPath) {
 			status = http.StatusBadRequest
 		}
 		http.Error(w, strings.TrimPrefix(err.Error(), "vault: "), status)

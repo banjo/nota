@@ -353,6 +353,15 @@ export interface NoteInfo {
   snippet?: string;
 }
 
+/** OpenFileResult says what OpenFile did. */
+export interface OpenFileResult {
+  /**
+   * Revealed is true when the file was shown in its folder instead of
+   * opened: it was asked for, or the file is an executable.
+   */
+  revealed: boolean;
+}
+
 /** Opened is a file the OS opened with the app. */
 export interface Opened {
   /** ID names an outside file for Read, Save and the rest; "" for notes. */
@@ -408,6 +417,12 @@ export interface Plugin {
   main?: string;
   /** Permissions are what the code may do (Permissions). */
   permissions?: string[];
+  /**
+   * Activation "startup" boots the code once the app is idle, so its
+   * status bar items, decorations and panels show without a command
+   * first. Empty: the code boots the first time one of its commands runs.
+   */
+  activation?: string;
   contributes: Contributes;
   /**
    * Hash pins the plugin's files (see Hash), for a plugin with Main.
@@ -823,6 +838,13 @@ export const Vault = {
    * the vault root).
    */
   move: bind<[string, string], MoveResult>("Vault.Move", (path: string, folder: string) => [path, folder]),
+  /**
+   * OpenFile opens a vault file (an attachment a note links) in the OS's
+   * default app, or shows it in the file manager when reveal is set.
+   * Executables (vault.IsExecutable) are never opened, only shown: a vault
+   * syncs between devices, so a click must not run a file from elsewhere.
+   */
+  openFile: bind<[string, boolean], OpenFileResult>("Vault.OpenFile", (path: string, reveal: boolean) => [path, reveal]),
   /**
    * Patch edits a note's frontmatter (set and unset keys, add and remove
    * tags); only the touched lines change. baseHash works as in Save.

@@ -17,7 +17,9 @@ import type {
   ViewInfo,
   WriteResult,
 } from "@nota/client";
-import { NotaError } from "@nota/client";
+// A value import: scripts/ has no node_modules of its own, so it is
+// resolved by path (type imports above are erased).
+import { NotaError } from "../../../packages/client/src/client.ts";
 
 export interface SeedNote {
   path: string;

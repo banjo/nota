@@ -416,8 +416,8 @@ func TestWebAPIAttachments(t *testing.T) {
 	if st, p := attach("Pasted image 1.png", "PNG2"); st != 201 || p != "Attachments/Pasted image 1 2.png" {
 		t.Fatalf("attach again: %d %q", st, p)
 	}
-	if st, _ := attach("x.html", "<script>"); st != 400 {
-		t.Fatalf("not an image: %d", st)
+	if st, _ := attach("x.md", "# Note"); st != 400 {
+		t.Fatalf("a note: %d", st)
 	}
 	if st, _ := attach("big.png", strings.Repeat("x", 65)); st != 413 {
 		t.Fatalf("too large: %d", st)

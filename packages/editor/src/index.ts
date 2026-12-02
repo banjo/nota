@@ -37,8 +37,10 @@ export {
   findSection,
   footnotes,
   headingSlug,
+  isVaultFile,
   previewSpecs,
   tableSpecs,
+  toggleEmbedAt,
   toggleTaskAt,
   type CalloutKind,
   type DecoSpec,
@@ -56,16 +58,27 @@ export {
   type EditorMode,
 } from "./mode.ts";
 export {
+  attachFiles,
   attachments,
+  droppedFiles,
+  ownLine,
+  fileKind,
+  formatSize,
   livePreview,
   refreshMedia,
   revealAnchor,
   toDecorations,
+  toggleFileEmbed,
   type EmbeddedNote,
+  type FileInfo,
+  type FileKind,
   type MediaContext,
+  type PreviewContext,
   type PreviewHandlers,
+  type PreviewRender,
   wikilinkNewTab,
 } from "./preview.ts";
+export { previewKind, type PreviewKind } from "./previewKind.ts";
 export { findTags, notaSyntax, parseWikilink, tagLength, type Wikilink } from "./syntax.ts";
 export { notaTheme } from "./theme.ts";
 export { selectionText, textEdit, type EditorSelectionText } from "./text.ts";

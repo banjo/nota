@@ -17,6 +17,8 @@ import type {
   NoteInfo,
   OpenerApi,
   PluginCode,
+  OpenFileOptions,
+  OpenFileResult,
   PluginInfo,
   PropertyPatch,
   ServerVaultApi,
@@ -141,10 +143,22 @@ export interface NotesClient {
    */
   fileUrl?(path: string, from?: string): string;
   /**
-   * Saves an image pasted or dropped into a note to the vault's
-   * Attachments folder, under a free name, and resolves to its path.
+   * Saves a file pasted, dropped or attached into a note (any type but a
+   * note) to the vault's Attachments folder, under a free name, and
+   * resolves to its path.
    */
   attach?(name: string, data: Blob): Promise<string>;
+  /**
+   * Opens a vault file that is not a note. Desktop: in the OS's default
+   * app, or shown in its folder with `reveal` (always for executables;
+   * `revealed` says so). Web: downloads it under its own name.
+   */
+  openFile?(path: string, opts?: OpenFileOptions): Promise<OpenFileResult>;
+  /**
+   * A vault file's bytes for a preview card, or its first `limit` bytes
+   * (a Range request on the web, ?limit= on the desktop).
+   */
+  readFile?(path: string, opts?: { limit?: number }): Promise<ArrayBuffer>;
   /** The files in the attachments folder, with the notes that use each one. */
   attachments?(): Promise<AttachmentList>;
   /**

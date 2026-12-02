@@ -1,4 +1,5 @@
 import type { IconLook, NoteInfo, Tree } from "@nota/client";
+import { isVaultFile } from "@nota/editor";
 import { lookOf } from "./icons.ts";
 
 // Pure helpers about notes, titles and the folder tree.
@@ -197,23 +198,69 @@ export function relativeHref(from: string, to: string): string {
   let i = 0;
   while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
   return [...a.slice(i).map(() => ".."), ...b.slice(i)]
-    .map((s) => (s === ".." ? s : encodeURIComponent(s)))
+    .map((s) =>
+      s === ".." ? s : encodeURIComponent(s).replace(/\(/g, "%28").replace(/\)/g, "%29"),
+    )
     .join("/");
 }
 
+/** Extensions for the types a nameless pasted file may have. */
+const FILE_TYPES: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "application/zip": ".zip",
+  "application/json": ".json",
+  "text/plain": ".txt",
+  "text/csv": ".csv",
+  "text/html": ".html",
+  "audio/mpeg": ".mp3",
+  "video/mp4": ".mp4",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+};
+
 /**
- * The name a pasted image is saved under: its own, unless the browser
- * made one up ("image.png"), then "Pasted image 20261125143012.png" as in
- * Obsidian.
+ * The name a pasted or dropped file is saved under: its own, unless the
+ * browser made one up ("image.png") or gave none, then
+ * "Pasted image 20261125143012.png" as in Obsidian, or "Pasted file …"
+ * for other files.
  */
 export function attachmentName(file: { name: string; type: string }, now = new Date()): string {
-  const ext =
-    file.name.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ??
-    `.${file.type.split("/")[1]?.replace("jpeg", "jpg").replace("svg+xml", "svg") ?? "png"}`;
-  if (file.name && !/^image\.[a-z0-9]+$/i.test(file.name)) return file.name;
+  const madeUp = file.type.startsWith("image/") && /^image\.[a-z0-9]+$/i.test(file.name);
+  if (file.name && !madeUp) return file.name;
   const p = (n: number) => String(n).padStart(2, "0");
   const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
-  return `Pasted image ${stamp}${ext}`;
+  const own = file.name.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase();
+  if (file.type.startsWith("image/") || (own && !file.type)) {
+    const ext =
+      own ??
+      `.${file.type.split("/")[1]?.replace("jpeg", "jpg").replace("svg+xml", "svg") ?? "png"}`;
+    return `Pasted image ${stamp}${ext}`;
+  }
+  return `Pasted file ${stamp}${own ?? FILE_TYPES[file.type] ?? ""}`;
+}
+
+/** A link's text with the characters that would end it escaped. */
+export function linkText(text: string): string {
+  return text.replace(/[\\[\]]/g, "\\$&");
+}
+
+/** Markdown links and embeds on a line: [text](src), ![alt](src), ![[src]]. */
+const LINKS =
+  /!?\[\[([^\]|#]+)[^\]]*\]\]|!?\[(?:\\.|[^\]\\])*\]\(\s*(<[^>]*>|[^\s)]*(?:\([^\s)]*\)[^\s)]*)*)[^)]*\)/g;
+
+/**
+ * The vault file (not a note, not an image) linked or embedded at `pos`
+ * of `line`: its src as written, and whether it is a ![[name]].
+ */
+export function fileLinkAt(line: string, pos: number): { src: string; wiki: boolean } | null {
+  for (const m of line.matchAll(LINKS)) {
+    if (pos < m.index || pos > m.index + m[0].length) continue;
+    const wiki = m[1] !== undefined;
+    const src = (wiki ? m[1]! : m[2]!).trim().replace(/^<(.*)>$/, "$1");
+    return isVaultFile(src) ? { src, wiki } : null;
+  }
+  return null;
 }
 
 /** Finds the note a [[wikilink]] target names: by path, file name or title. */

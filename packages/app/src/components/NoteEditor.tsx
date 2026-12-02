@@ -17,6 +17,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { fail, reportLinks } from "../actions.ts";
 import { useClient } from "../context.ts";
 import { noteHandlers } from "../editorHandlers.ts";
+import { listenAttach } from "../lib/attach.ts";
 import { listenFind } from "../lib/find.ts";
 import { label } from "../lib/shortcuts.ts";
 import { filename, joinTitle, splitTitle, stem, type TitleParts } from "../lib/notes.ts";
@@ -211,6 +212,7 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
     saved.current = note.body;
     if (titleRef.current) titleRef.current.value = parts.current.title;
     autosize();
+    const handlers = noteHandlers(client, qc, path);
     const v = createEditor(host.current!, {
       doc: editorText(modeRef.current, parts.current),
       mode: modeRef.current,
@@ -225,7 +227,7 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
         }
         schedule();
       },
-      ...noteHandlers(client, qc, path),
+      ...handlers,
     });
     view.current = v;
     const flush = () => void save();
@@ -241,8 +243,10 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
     };
     document.addEventListener("nota:focus-title", focusTitle);
     const offFind = listenFind(v);
+    const offAttach = listenAttach(v, handlers);
     return () => {
       offFind();
+      offAttach();
       window.removeEventListener("blur", flush);
       window.removeEventListener("beforeunload", flush);
       document.removeEventListener("nota:focus-title", focusTitle);
@@ -287,7 +291,10 @@ export function NoteEditor({ note, between }: { note: Note; between?: ReactNode 
         const v = view.current;
         if (!v) return;
         refreshMedia(v, {
-          files: paths.some((p) => /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(p)),
+          // Images, and any other file a chip may show (not notes, not Nota's own).
+          files: paths.some(
+            (p) => !/\.md$/i.test(p) && /\.[a-z0-9]+$/i.test(p) && !p.startsWith(".nota/"),
+          ),
           notes: paths.some((p) => /\.md$/i.test(p) && p !== path),
         });
       }),

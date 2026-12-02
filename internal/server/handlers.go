@@ -7,7 +7,9 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	pathpkg "path"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/banjo/nota/internal/protocol"
@@ -163,19 +165,62 @@ func (s *Server) getFile(w http.ResponseWriter, r *http.Request, p Principal) er
 		w.WriteHeader(http.StatusNotModified)
 		return nil
 	}
-	// Images keep their type, for <img> in the web app. A file opened
-	// on its own (an SVG with a script) runs nothing on this origin.
-	ct := nvault.ImageType(path)
+	// Images keep their type, for <img> in the web app, and audio and
+	// video theirs, for <audio>/<video> (Safari plays no octet-stream). A
+	// file opened on its own (an SVG with a script) runs nothing on this
+	// origin.
+	image := nvault.ImageType(path)
+	ct := image
+	if ct == "" {
+		ct = nvault.MediaType(path)
+	}
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
 	h.Set("Content-Type", ct)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	// Any other file (and an image asked for with ?download=1) downloads
+	// under its own name: a hand-typed URL never renders it in a tab.
+	// fetch and <video> ignore it, so previews still load.
+	if image == "" || r.URL.Query().Get("download") == "1" {
+		h.Set("Content-Disposition", attachmentDisposition(pathpkg.Base(path)))
+	}
+	// A blob on disk seeks: Range requests get a part (206), so a video
+	// seeks and a text preview reads only its first bytes. Blobs in a
+	// bucket stream whole.
+	if rs, ok := rc.(io.ReadSeeker); ok {
+		http.ServeContent(w, r, "", time.Time{}, rs)
+		return nil
+	}
 	h.Set("Content-Length", strconv.FormatInt(e.Size, 10))
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, rc)
 	return nil
+}
+
+// attachmentDisposition is a Content-Disposition that downloads a file
+// as name, encoded per RFC 8187 so any name survives.
+func attachmentDisposition(name string) string {
+	var b strings.Builder
+	b.WriteString("attachment; filename*=UTF-8''")
+	for _, c := range []byte(name) {
+		if isAttrChar(c) {
+			b.WriteByte(c)
+		} else {
+			fmt.Fprintf(&b, "%%%02X", c)
+		}
+	}
+	return b.String()
+}
+
+// isAttrChar is RFC 8187's attr-char: sent as is in a filename*.
+func isAttrChar(c byte) bool {
+	switch {
+	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return true
+	}
+	return strings.IndexByte("!#$&+-.^_`|~", c) >= 0
 }
 
 func (s *Server) putFile(w http.ResponseWriter, r *http.Request, p Principal) error {

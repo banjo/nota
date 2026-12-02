@@ -10,8 +10,17 @@ import {
 import { toast } from "@nota/ui/sonner";
 import { cn } from "@nota/ui/utils";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, FileText, LoaderCircle, Paperclip } from "lucide-react";
+import {
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  FolderSearch,
+  LoaderCircle,
+  Paperclip,
+} from "lucide-react";
 import { useState } from "react";
+import { openVaultFile } from "../actions.ts";
 import { useClient } from "../context.ts";
 import { relativeTime } from "../lib/format.ts";
 import { keys, useTreeValue } from "../queries.ts";
@@ -19,8 +28,8 @@ import { useUI } from "../state.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { TopBar } from "./TopBar.tsx";
 
-// The attachments folder as what it is: the images (and other files)
-// notes show, each with the notes that use it, rather than a folder of
+// The attachments folder as what it is: the images and other files notes
+// show or link, each with the notes that use it, rather than a folder of
 // notes that looks empty.
 
 const title = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
@@ -65,8 +74,8 @@ export function AttachmentsView() {
               Attachments
             </h1>
             <p className="text-ui text-muted-foreground">
-              Images you paste or drop into a note, in{" "}
-              <span className="text-foreground">{folder}/</span>.
+              Files you paste, drop or attach, in <span className="text-foreground">{folder}/</span>
+              .
             </p>
           </div>
           {unusedCount > 0 ? (
@@ -113,7 +122,7 @@ export function AttachmentsView() {
           <EmptyState
             icon={Paperclip}
             title="No attachments yet"
-            body="Paste or drop an image into a note and it's saved here."
+            body="Paste, drop or attach a file in a note and it's saved here."
           />
         ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 max-[720px]:grid-cols-2">
@@ -183,12 +192,22 @@ function Card({ file, onOpen }: { file: Attachment; onOpen: () => void }) {
   );
 }
 
+/** How a note links a file from anywhere: by its vault path from the root. */
+const vaultLink = (file: Attachment) =>
+  `[${file.name.replace(/[\\[\]]/g, "\\$&")}](/${file.path
+    .split("/")
+    .map((s) => encodeURIComponent(s).replace(/\(/g, "%28").replace(/\)/g, "%29"))
+    .join("/")})`;
+
 function Details({ file, onDone }: { file: Attachment; onDone: () => void }) {
+  const client = useClient();
   const navigate = useUI((s) => s.navigate);
   const embed = `![[${file.name}]]`;
+  const snippet = file.image ? embed : vaultLink(file);
+  const desktop = client.kind === "desktop";
   const copy = async () => {
-    await navigator.clipboard.writeText(embed);
-    toast.success("Copied", { description: embed });
+    await navigator.clipboard.writeText(snippet);
+    toast.success("Copied", { description: snippet });
   };
   return (
     <>
@@ -226,13 +245,27 @@ function Details({ file, onDone }: { file: Attachment; onDone: () => void }) {
             </ul>
           ) : (
             <p className="text-small text-muted-foreground">
-              No note embeds or links to it. Embed it with {embed}.
+              No note {file.image ? "embeds or links to" : "links to"} it.{" "}
+              {file.image ? `Embed it with ${embed}.` : "Copy its link into a note."}
             </p>
           )}
         </section>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          {client.openFile && desktop ? (
+            <Button
+              variant="outline"
+              onClick={() => void openVaultFile(client, file.path, { reveal: true })}
+            >
+              <FolderSearch /> Show in folder
+            </Button>
+          ) : null}
+          {client.openFile ? (
+            <Button variant="outline" onClick={() => void openVaultFile(client, file.path)}>
+              {desktop ? <ExternalLink /> : <Download />} {desktop ? "Open" : "Download"}
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={() => void copy()}>
-            <Copy /> Copy embed
+            <Copy /> {file.image ? "Copy embed" : "Copy link"}
           </Button>
         </div>
       </div>

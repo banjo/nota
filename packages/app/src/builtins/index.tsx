@@ -11,6 +11,7 @@ import {
   FileText,
   FileWarning,
   FolderInput,
+  FolderSearch,
   FolderOpen,
   FolderPlus,
   Globe,
@@ -50,11 +51,15 @@ import {
   deleteNote,
   newNoteFolder,
   openExternal,
+  openVaultFile,
   openVaultFlow,
   setPinned,
 } from "../actions.ts";
 import { isPinned } from "../lib/pinned.ts";
+import { toast } from "@nota/ui/sonner";
 import { requestFind } from "../lib/find.ts";
+import { cursorFile, requestAttach, requestToggleEmbed } from "../lib/attach.ts";
+import { findFile } from "../editorHandlers.ts";
 import { baseFolder } from "../lib/folders.ts";
 import { focusNoteTitle } from "../components/RowMenu.tsx";
 import { openHistory } from "../components/History.tsx";
@@ -244,6 +249,67 @@ export function registerBuiltins(r: Registry): () => void {
       shortcut: "mod+alt+f",
       when: (ctx) => ctx.route.kind === "note" || ctx.route.kind === "external",
       run: () => requestFind(true),
+    }),
+    r.register("command", {
+      id: "note.attachFile",
+      title: "Attach file…",
+      group: "Notes",
+      keywords: ["file", "upload", "pdf", "document", "attachment", "insert", "bifoga", "fil"],
+      icon: Paperclip,
+      when: (ctx) => ctx.route.kind === "note" && !!ctx.client.attach,
+      run: () => {
+        if (!requestAttach()) toast("Open a note to attach files to it.");
+      },
+    }),
+    r.register("command", {
+      id: "file.toggleEmbed",
+      title: "Show file as preview or link",
+      group: "Notes",
+      keywords: [
+        "show preview",
+        "show as link",
+        "embed",
+        "card",
+        "chip",
+        "pdf",
+        "inline",
+        "förhandsvisning",
+        "länk",
+      ],
+      icon: Link2,
+      when: (ctx) => ctx.route.kind === "note",
+      run: () => {
+        if (!requestToggleEmbed()) toast("Put the cursor on an embedded or linked file first.");
+      },
+    }),
+    r.register("command", {
+      id: "file.reveal",
+      title: "Show attachment in folder",
+      group: "Notes",
+      keywords: ["reveal", "finder", "explorer", "file", "attachment", "visa", "mapp"],
+      icon: FolderSearch,
+      when: (ctx) =>
+        ctx.route.kind === "note" && ctx.client.kind === "desktop" && !!ctx.client.openFile,
+      run: async (ctx) => {
+        const at = cursorFile();
+        if (!at || ctx.route.kind !== "note") {
+          toast("Put the cursor on a link to a file first.");
+          return;
+        }
+        const list = ctx.client.attachments
+          ? await ctx.queryClient.fetchQuery({
+              queryKey: keys.attachments,
+              queryFn: () => ctx.client.attachments!(),
+              staleTime: 30_000,
+            })
+          : { folder: "", files: [] };
+        const file = findFile(list, at.src, at.wiki, ctx.route.path);
+        if (!file) {
+          toast(`File not found: ${at.src.split("/").pop()}`);
+          return;
+        }
+        await openVaultFile(ctx.client, file.path, { reveal: true });
+      },
     }),
     r.register("command", {
       id: "notes.replace",

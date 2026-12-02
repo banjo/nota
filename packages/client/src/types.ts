@@ -846,3 +846,13 @@ export interface OpenerApi {
   /** Called with a preview's id when its file changed on disk: read it again. */
   onChanged(listener: (id: string) => void): () => void;
 }
+
+export type OpenFileOptions = {
+  /** Show the file in its folder instead of opening it (desktop). */
+  reveal?: boolean;
+};
+
+export type OpenFileResult = {
+  /** The file was shown in its folder rather than opened. */
+  revealed: boolean;
+};
