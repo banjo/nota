@@ -1,5 +1,11 @@
 # @nota/desktop
 
+## 0.1.11
+
+### Patch Changes
+
+- [#84](https://github.com/banjo/nota/pull/84) [`23c25eb`](https://github.com/banjo/nota/commit/23c25eb14a49c8c52f803b6e4614bbbeea0bff7c) - `nota sync` says who holds the vault when it is already being synced. When the Nota app (or `nota sync --watch`) is syncing in the background, the message tells you there is nothing to run and points to `nota sync status`, instead of reading like a failure.
+
 ## 0.1.10
 
 ### Patch Changes
