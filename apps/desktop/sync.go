@@ -134,7 +134,7 @@ func startSync(s *Vault, dir, inbox string) *syncer {
 		s.changes.add(e.Path, e.OldPath)
 	}, events.NoteCreated, events.NoteSaved, events.NoteMoved, events.NoteDeleted)
 	c := &nsync.Client{BaseURL: r.URL, Vault: r.Vault, Token: tok, UserAgent: "nota-desktop"}
-	e, err := nsync.Open(sv, c, nsync.Options{Device: r.Device})
+	e, err := nsync.Open(sv, c, nsync.Options{Device: r.Device, Name: "the Nota app", Background: true})
 	if err != nil {
 		bus.Close()
 		return fail(err)
