@@ -20,6 +20,11 @@ type LockInfo struct {
 	PID     int       `json:"pid"`
 	Host    string    `json:"host"`
 	Started time.Time `json:"started"`
+	// Name is the program holding the lock, such as "the Nota app".
+	Name string `json:"name,omitempty"`
+	// Background marks a holder that keeps syncing until it is stopped, so
+	// the vault stays up to date without anyone running a sync.
+	Background bool `json:"background,omitempty"`
 }
 
 // LockedError is returned when another engine holds the vault's lock.
@@ -29,8 +34,17 @@ type LockedError struct {
 }
 
 func (e *LockedError) Error() string {
-	return fmt.Sprintf("sync: the vault is already being synced (pid %d on %s since %s; lock %s)",
-		e.Holder.PID, e.Holder.Host, e.Holder.Started.Format(time.RFC3339), e.Path)
+	h := e.Holder
+	who := fmt.Sprintf("pid %d on %s", h.PID, h.Host)
+	if h.Name != "" {
+		who = fmt.Sprintf("%s, pid %d on %s", h.Name, h.PID, h.Host)
+	}
+	msg := fmt.Sprintf("sync: the vault is already being synced (%s since %s; lock %s)",
+		who, h.Started.Format(time.RFC3339), e.Path)
+	if h.Background {
+		msg += ". It syncs in the background, so there is nothing to run; `nota sync status` shows the state"
+	}
+	return msg
 }
 
 // ErrLocked matches a *LockedError with errors.Is.
@@ -48,9 +62,9 @@ type lock struct {
 // acquireLock takes the lock file at path. A lock whose holder is a dead
 // process on this host, or that has not been touched for stale, is taken
 // over.
-func acquireLock(path string, stale time.Duration) (*lock, error) {
+func acquireLock(path string, stale time.Duration, name string, background bool) (*lock, error) {
 	host, _ := os.Hostname()
-	me := LockInfo{PID: os.Getpid(), Host: host, Started: time.Now().UTC().Truncate(time.Second)}
+	me := LockInfo{PID: os.Getpid(), Host: host, Started: time.Now().UTC().Truncate(time.Second), Name: name, Background: background}
 	data, _ := json.Marshal(me)
 	for attempt := 0; ; attempt++ {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)

@@ -198,7 +198,7 @@ func syncErr(err error) error {
 }
 
 // engine opens the sync engine of the vault.
-func (a *app) engine() (*nsync.Engine, nsync.Remote, error) {
+func (a *app) engine(background bool) (*nsync.Engine, nsync.Remote, error) {
 	r, err := a.loadRemote()
 	if err != nil {
 		return nil, r, err
@@ -212,7 +212,7 @@ func (a *app) engine() (*nsync.Engine, nsync.Remote, error) {
 	if err != nil {
 		return nil, r, err
 	}
-	e, err := nsync.Open(a.vault, c, nsync.Options{Device: r.Device, Now: now, Logger: a.log})
+	e, err := nsync.Open(a.vault, c, nsync.Options{Device: r.Device, Now: now, Logger: a.log, Name: "nota sync", Background: background})
 	if err != nil {
 		return nil, r, syncErr(err)
 	}
@@ -235,7 +235,7 @@ With --watch it keeps running: it syncs after local changes, when the
 server announces a change and every --interval, until interrupted.`,
 		Args: exactArgs(0, "no arguments"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			e, r, err := a.engine()
+			e, r, err := a.engine(watch)
 			if err != nil {
 				return err
 			}

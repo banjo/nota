@@ -549,6 +549,16 @@ func TestLock(t *testing.T) {
 	}
 	e2.Close()
 
+	// A background holder says so, and who it is.
+	bg, err := Open(a.v, &c, Options{Logger: quiet, Name: "the Nota app", Background: true})
+	if err != nil {
+		t.Fatalf("background engine: %v", err)
+	}
+	_, err = Open(a.v, &c, Options{Logger: quiet})
+	if err == nil || !strings.Contains(err.Error(), "the Nota app") || !strings.Contains(err.Error(), "nothing to run") {
+		t.Fatalf("background lock error: %v", err)
+	}
+	bg.Close()
 	// A lock left by a dead process is taken over; so is a very old one.
 	lockPath := filepath.Join(a.v.MetaDir(), LockFile)
 	host, _ := os.Hostname()

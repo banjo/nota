@@ -47,6 +47,10 @@ type Options struct {
 	StateDir string
 	// Device names this machine in conflict copies.
 	Device string
+	// Name and Background are written to the lock file, so that a second
+	// engine can tell who holds the vault and that it keeps syncing.
+	Name       string
+	Background bool
 	// Now is the clock for conflict copy names; time.Now when nil.
 	Now func() time.Time
 	// Logger gets one event per pass; slog.Default when nil.
@@ -102,7 +106,7 @@ func Open(v *vault.Vault, c *Client, opts Options) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	lk, err := acquireLock(filepath.Join(opts.StateDir, LockFile), opts.StaleLock)
+	lk, err := acquireLock(filepath.Join(opts.StateDir, LockFile), opts.StaleLock, opts.Name, opts.Background)
 	if err != nil {
 		st.close()
 		return nil, err

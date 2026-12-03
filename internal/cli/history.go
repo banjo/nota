@@ -150,7 +150,7 @@ See the versions with "nota history <note>".`,
 			out := map[string]any{"restored": version, "entry": e, "synced": false}
 			// Bring the file here up to date; a running sync daemon does
 			// it on its own.
-			eng, _, err := a.engine()
+			eng, _, err := a.engine(false)
 			var res *nsync.Result
 			if err == nil {
 				res, err = eng.Sync(ctx)
