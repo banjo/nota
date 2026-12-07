@@ -7,8 +7,8 @@
 # build/linux-<arch>/ (the executable, desktop entry, icon) as an AppDir and
 # runs appimagetool over it. The app is pure Go and opens WebKitGTK at run
 # time, so the AppImage does not bundle it: like the .deb and the archive,
-# it needs libwebkit2gtk-4.1 on the system (Debian/Ubuntu:
-# `sudo apt install libwebkit2gtk-4.1-0`).
+# it needs libwebkitgtk-6.0-4 on the system (Debian/Ubuntu:
+# `sudo apt install libwebkitgtk-6.0-4`).
 #
 # APPIMAGETOOL may point at an appimagetool binary; otherwise the pinned
 # release below is downloaded and checked against its SHA-256.

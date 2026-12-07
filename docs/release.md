@@ -67,7 +67,7 @@ nothing may be written into the vault. The Linux job checks that the .deb's desk
 `apps/desktop/mygo.config.ts` declares the Markdown association twice, on purpose:
 `fileAssociations` (which command-line arguments reach `App.OnOpenFile`, and the Linux
 `MimeType`) and `macos.infoPlist.CFBundleDocumentTypes`, which replaces the entry MyGo makes
-because MyGo v0.10.0 hard-codes `LSHandlerRank: Default`. Ours is `Alternate`, role `Viewer`,
+because MyGo v0.10.0 hard-coded `LSHandlerRank: Default`. Ours is `Alternate`, role `Viewer`,
 with `LSItemContentTypes: net.daringfireball.markdown` and a `UTImportedTypeDeclarations`
 entry, so Nota is offered in Finder's Open With but never takes over double-click. Keep the
 extensions in both places in step; the workflow fails if the built Info.plist has another rank

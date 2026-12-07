@@ -16,7 +16,7 @@
     "@nota/app": "workspace:*",
     "@nota/client": "workspace:*",
     "@nota/ui": "workspace:*",
-    "mygo-runtime": "^0.10.0",
+    "mygo-runtime": "1.0.0-beta.4",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
@@ -29,7 +29,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "mygo-cli": "^0.10.0",
+    "mygo-cli": "1.0.0-beta.4",
     "tailwindcss": "^4.1.17",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
