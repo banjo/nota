@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/descope/virtualwebauthn v1.0.5
-	github.com/egoist/mygo v1.0.0-beta.4
+	github.com/egoist/mygo v1.0.0-beta.6
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/goccy/go-yaml v1.19.2
