@@ -60,8 +60,8 @@ brew install --cask banjo/tap/nota
 | `nota_<version>_<os>_<arch>.tar.gz`                       | the CLI alone, for macOS and Linux on amd64 and arm64                                 |
 | `checksums.txt`                                           | SHA-256 of every file (`sha256sum -c checksums.txt --ignore-missing`)                 |
 
-The Linux app uses the system's WebKitGTK: `sudo apt install libwebkit2gtk-4.1-0` on Debian
-and Ubuntu (the .deb pulls it in), `webkit2gtk4.1` on Fedora.
+The Linux app uses the system's WebKitGTK: `sudo apt install libwebkitgtk-6.0-4` on Debian
+and Ubuntu (the .deb pulls it in), `webkitgtk6.0` on Fedora.
 
 **The CLI with Go** 1.27 or newer:
 

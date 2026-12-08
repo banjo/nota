@@ -6,7 +6,7 @@ requests; for a larger change, open an issue first so we can agree on the approa
 ## Setup
 
 You need [Go](https://go.dev/dl/) 1.27+ and [Bun](https://bun.sh) 1.4+. The desktop app on
-Linux also needs WebKitGTK (`libwebkit2gtk-4.1`).
+Linux also needs WebKitGTK (`libwebkitgtk-6.0-4` (and GTK 4.14 or later)).
 
 ```sh
 bun install
