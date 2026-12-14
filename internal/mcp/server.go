@@ -14,18 +14,25 @@ import (
 // slashes of folder paths readable; percent-encoded paths work too.
 const URITemplate = "nota://note/{+path}"
 
-const instructions = `Nota is a vault of plain markdown notes with optional YAML frontmatter
-(tags, status, created/updated, custom keys). A note's identity is its
-vault-relative path, e.g. "Projekt/Plan.md"; tools also accept a title or a
-unique prefix. New notes go to the inbox folder unless a folder is given.
-Edits keep every byte they don't touch. To rewrite a note safely, read it,
-then pass its hash as expected_hash to update_note.`
+// Instructions are sent to the client on initialize: the working rules
+// every agent should follow, with `nota guide` for the rest.
+const Instructions = `Nota is a vault of plain markdown notes with optional YAML frontmatter. A note's
+identity is its vault path ("Projects/Plan.md"); tools also accept a title or a
+unique prefix. Prefer these tools over editing the files directly: they keep the
+index, the updated timestamp, links and hooks right. Search or list before
+creating, so you add to an existing note instead of making a duplicate. Edit with
+the narrowest tool (update_frontmatter, append_to_note) and rewrite a body only
+when the content changes: read_note first and pass its hash as expected_hash to
+update_note. Run bulk changes (replace_in_notes) as a dry run first and show the
+user the result. Deleting is the user's call: ask first. The full guide is
+` + "`nota guide`" + ` (the Nota agent skill).
+`
 
 // NewServer returns an MCP server with the vault tools and the note
 // resources. Serve it on any transport, e.g. server.Run(ctx, &sdk.StdioTransport{}).
 func NewServer(s *Service, version string, logger *slog.Logger) *sdk.Server {
 	srv := sdk.NewServer(&sdk.Implementation{Name: "nota", Title: "Nota notes", Version: version},
-		&sdk.ServerOptions{Instructions: instructions, Logger: logger})
+		&sdk.ServerOptions{Instructions: Instructions, Logger: logger})
 
 	ro := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	idem := &sdk.ToolAnnotations{IdempotentHint: true, DestructiveHint: ptr(false)}

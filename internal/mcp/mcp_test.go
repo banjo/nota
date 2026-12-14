@@ -103,6 +103,19 @@ func text(res *sdk.CallToolResult) string {
 	return b.String()
 }
 
+func TestInstructions(t *testing.T) {
+	cs, _ := connect(t, nil)
+	got := cs.InitializeResult().Instructions
+	if got != Instructions {
+		t.Fatalf("instructions = %q", got)
+	}
+	for _, want := range []string{"before\ncreating", "expected_hash", "dry run", "ask first", "nota guide"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("instructions lack %q", want)
+		}
+	}
+}
+
 func TestTools(t *testing.T) {
 	cs, m := connect(t, map[string]string{
 		"Projekt/Plan.md":         "---\nstatus: draft\ntags: [projekt]\n---\n# Plan\n\nSe [[Möte med Åsa]].\n",
