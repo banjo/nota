@@ -196,6 +196,28 @@ func TestDetectAgent(t *testing.T) {
 	}
 }
 
+// BenchmarkAppend is the cost the log adds to one command: open, append
+// one line, close.
+func BenchmarkAppend(b *testing.B) {
+	l := New(filepath.Join(b.TempDir(), "usage.jsonl"), Meta, nil)
+	n := 12
+	for b.Loop() {
+		l.Append(Event{Surface: SurfaceCLI, Cmd: "nota ls", Flags: []string{"json"}, OK: true, DurationMS: 3, Results: &n,
+			Agent: "claude-code", Intent: "File the meeting notes", Vault: "31506bd92918", Version: "dev"})
+	}
+}
+
+func TestDevNullIsNotATerminal(t *testing.T) {
+	f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if IsTerminal(f) {
+		t.Error("/dev/null counted as a terminal")
+	}
+}
+
 func TestVaultIDIsShortAndStable(t *testing.T) {
 	a, b := VaultID("/home/u/Notes"), VaultID("/home/u/Notes/")
 	if a != b || len(a) != 12 || strings.Contains(a, "Notes") {

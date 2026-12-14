@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mattn/go-isatty"
 )
 
 // Environment variables.
@@ -338,14 +340,14 @@ func DetectSession(getenv func(string) string) string {
 	return ""
 }
 
-// IsTerminal reports whether f is a character device (a terminal).
+// IsTerminal reports whether w is a terminal (not a pipe, a file or
+// /dev/null).
 func IsTerminal(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	if !ok {
 		return false
 	}
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+	return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
 }
 
 // Clip shortens s to n runes for logging.
