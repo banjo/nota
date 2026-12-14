@@ -24,9 +24,9 @@ func (a *app) mcpCmd() *cobra.Command {
 Claude Code or any other MCP client. Configure it as {"command": "nota", "args": ["mcp"]};
 add "--vault", "DIR" to the args to pick a vault. Logs go to stderr.
 
-Tools: search_notes, read_note, list_notes, create_note, append_to_note,
-update_note, update_frontmatter, move_note, list_tags, list_views,
-get_backlinks. Notes are also resources at nota://note/<path>. Hooks in
+The tools and their arguments are listed by "nota guide mcp". Every tool
+takes an optional intent, written only to the local usage log ("nota usage").
+Notes are also resources at nota://note/<path>. Hooks in
 .nota/hooks.toml run on the server's writes.`,
 		Args: exactArgs(0, "no arguments"),
 		RunE: func(cmd *cobra.Command, _ []string) error {

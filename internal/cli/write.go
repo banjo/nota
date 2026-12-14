@@ -70,11 +70,9 @@ nota append --json Log - item.`,
 		Args:              minArgs(1, "a note and the text to add"),
 		ValidArgsFunction: a.completeNotes,
 		RunE: func(_ *cobra.Command, args []string) error {
-			// Flags after the note are text (so "- item" works), except --json.
-			if n := len(args); n > 1 && args[n-1] == "--json" {
-				a.json = true
-				args = args[:n-1]
-			}
+			// Flags after the note are text (so "- item" works), except a
+			// trailing --json or --intent.
+			args = a.trailingGlobalFlags(args)
 			var text string
 			if len(args) == 1 || len(args) == 2 && args[1] == "-" {
 				var err error
@@ -151,4 +149,26 @@ note. Same as the MCP tool update_note. To edit in an editor, use nota open.`,
 	cmd.Flags().StringVar(&body, "body", "", "the new body; - reads it from stdin")
 	cmd.Flags().StringVar(&expected, "expected-hash", "", "fail unless the note still has this hash (from nota cat --json)")
 	return cmd
+}
+
+// trailingGlobalFlags strips --json, --intent X and --intent=X from the end
+// of args (after the note and its text) and applies them.
+func (a *app) trailingGlobalFlags(args []string) []string {
+	for len(args) > 1 {
+		n := len(args)
+		switch {
+		case args[n-1] == "--json":
+			a.json = true
+			args = args[:n-1]
+		case strings.HasPrefix(args[n-1], "--intent="):
+			a.intent = strings.TrimPrefix(args[n-1], "--intent=")
+			args = args[:n-1]
+		case n > 2 && args[n-2] == "--intent":
+			a.intent = args[n-1]
+			args = args[:n-2]
+		default:
+			return args
+		}
+	}
+	return args
 }
