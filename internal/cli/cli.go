@@ -189,7 +189,7 @@ AI agents: run "nota guide" for how to use Nota.
 	_ = root.MarkPersistentFlagDirname("vault")
 
 	root.AddCommand(
-		a.addCmd(), a.attachCmd(), a.lsCmd(), a.searchCmd(), a.catCmd(), a.openCmd(), a.mvCmd(), a.folderCmd(),
+		a.addCmd(), a.appendCmd(), a.editCmd(), a.attachCmd(), a.lsCmd(), a.searchCmd(), a.catCmd(), a.openCmd(), a.mvCmd(), a.folderCmd(),
 		a.rmCmd(), a.tagCmd(), a.setCmd(), a.pinCmd(), a.unpinCmd(), a.replaceCmd(), a.exportCmd(), a.importCmd(), a.inboxCmd(), a.indexCmd(), a.viewsCmd(), a.iconsCmd(), a.pluginsCmd(),
 		a.backlinksCmd(), a.tagsCmd(), a.mcpCmd(), a.hooksCmd(), a.serveCmd(),
 		a.syncCmd(), a.remoteCmd(), a.loginCmd(), a.logoutCmd(), a.devicesCmd(),
