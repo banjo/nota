@@ -1,11 +1,9 @@
 ---
-import Everywhere from "../components/Everywhere.astro";
+import Features from "../components/Features.astro";
 import Footer from "../components/Footer.astro";
 import Hero from "../components/Hero.astro";
-import Light from "../components/Light.astro";
 import Nav from "../components/Nav.astro";
-import Plugins from "../components/Plugins.astro";
-import Sync from "../components/Sync.astro";
+import Show from "../components/Show.astro";
 import { fetchRelease } from "../data/release.ts";
 import Layout from "../layouts/Layout.astro";
 
@@ -13,13 +11,11 @@ const release = await fetchRelease();
 ---
 
 <Layout>
-  <Nav />
+  <Nav release={release} />
   <main id="main">
     <Hero release={release} />
-    <Light />
-    <Plugins />
-    <Everywhere release={release} />
-    <Sync />
+    <Show />
+    <Features />
   </main>
-  <Footer release={release} />
+  <Footer />
 </Layout>

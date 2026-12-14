@@ -1,0 +1,186 @@
+---
+// Four tiles: files, sync, weight and plugins. The figures are the
+// measured ones in src/data/site.ts; the tree is the demo vault
+// (scripts/demo-vault.sh) and the hook the example from docs/hooks.md.
+import { measured, site } from "../data/site.ts";
+
+const memory = measured.find((m) => m.label === "Idle server memory");
+const search = measured.find((m) => m.label.startsWith("Search"));
+---
+
+<section class="features" id="features">
+  <div class="wrap">
+    <h2>Small on purpose</h2>
+    <div class="bento">
+      <div class="tile wide">
+        <h3>Plain files, always</h3>
+        <p>Every note is a .md file in a folder you choose. Edit it here, in vim, or with git.</p>
+        <ul class="tree" aria-label="A notes folder">
+          <li class="dim">~/Notes/</li>
+          <li>&nbsp;&nbsp;Inbox/</li>
+          <li>&nbsp;&nbsp;Meetings/</li>
+          <li>&nbsp;&nbsp;Projects/</li>
+          <li class="on">&nbsp;&nbsp;&nbsp;&nbsp;Standup, Friday.md</li>
+        </ul>
+      </div>
+      <div class="tile">
+        <h3>Sync on your server</h3>
+        <p>One container and a volume. Passkeys, invite-only.</p>
+        <pre><span class="dim">$</span> docker run -d -p 8080:8080 \
+    -v nota-data:/data nota</pre>
+        <a class="link more" href={site.deployDoc}>The self-hosting guide</a>
+      </div>
+      <div class="tile">
+        <h3>Very light</h3>
+        <p>Measured on a release build.</p>
+        <dl class="figs">
+          <div>
+            <dt>Server, idle</dt>
+            <dd>{memory?.value}<small>{memory?.unit}</small></dd>
+          </div>
+          <div>
+            <dt>Search, 10k notes</dt>
+            <dd>{search?.value}<small>{search?.unit}</small></dd>
+          </div>
+        </dl>
+      </div>
+      <div class="tile wide">
+        <h3>Plugins in a text file</h3>
+        <p>Views in YAML, hooks in TOML, UI plugins in a sandbox. They sync with your notes.</p>
+        <pre><span class="dim"># .nota/hooks.toml</span>
+<span class="key">[[hook]]</span>
+event = "inbox.added"
+match = &#123; tag = "recipe" &#125;
+run = "echo '&#123;\"folder\": \"Recipes\"&#125;'"</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .features {
+    padding: clamp(80px, 10vw, 112px) 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  h2 {
+    max-width: 16ch;
+    margin-bottom: 40px;
+    font-size: clamp(30px, 1.2rem + 2vw, 44px);
+  }
+
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .tile {
+    grid-column: span 5;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 40px 24px;
+    border-radius: 12px;
+    background: var(--well);
+    box-shadow: 0 0 0 1px var(--hairline) inset;
+  }
+
+  .tile.wide {
+    grid-column: span 7;
+  }
+
+  h3 {
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  p {
+    margin: 0;
+    max-width: 40ch;
+    font-size: 16px;
+    color: var(--muted);
+  }
+
+  pre,
+  .tree,
+  .figs {
+    margin: auto 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  pre {
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--foreground);
+  }
+
+  .more {
+    font-size: 14px;
+  }
+
+  .tree {
+    list-style: none;
+    padding-left: 0;
+    font: 400 13px/1.9 var(--mono);
+    color: var(--foreground);
+  }
+
+  .tree li {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .dim {
+    color: var(--muted);
+  }
+
+  .on,
+  .key {
+    color: var(--ink);
+  }
+
+  .figs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .figs div {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  dt {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    font-size: clamp(36px, 1.5rem + 2.2vw, 52px);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--foreground);
+  }
+
+  dd small {
+    margin-left: 4px;
+    font-size: 0.45em;
+    letter-spacing: -0.01em;
+  }
+
+  @media (max-width: 860px) {
+    .tile,
+    .tile.wide {
+      grid-column: span 12;
+    }
+  }
+</style>

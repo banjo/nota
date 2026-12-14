@@ -1,6 +1,12 @@
 ---
+import type { AppRelease } from "../data/release.ts";
 import { site } from "../data/site.ts";
 import GitHubIcon from "./GitHubIcon.astro";
+
+interface Props {
+  release: AppRelease | null;
+}
+const { release } = Astro.props;
 ---
 
 <header class="wrap top">
@@ -18,8 +24,9 @@ import GitHubIcon from "./GitHubIcon.astro";
         stroke-width="8"></path></svg
     ></a
   >
-  <nav class="top-links" aria-label="Elsewhere">
-    <a class="signin" href={site.signIn}>Sign in</a>
+  <nav class="top-links" aria-label="Primary">
+    <a class="text-link" href="#features">Features</a>
+    <a class="text-link" href={site.deployDoc}>Self-host</a>
     <a class="icon-btn" href={site.repo} aria-label="Nota on GitHub"><GitHubIcon /></a>
     <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark mode">
       <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"
@@ -30,6 +37,8 @@ import GitHubIcon from "./GitHubIcon.astro";
         ><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg
       >
     </button>
+    <a class="btn btn-ghost nav-btn" href={site.signIn}>Sign in</a>
+    <a class="btn btn-primary nav-btn nav-download" href={release?.mac?.url ?? site.releases}>Download</a>
   </nav>
 </header>
 
@@ -38,7 +47,7 @@ import GitHubIcon from "./GitHubIcon.astro";
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 68px;
+    height: 76px;
   }
 
   /* The lockup from assets/brand/lockup.svg, inline so the mark takes
@@ -58,20 +67,34 @@ import GitHubIcon from "./GitHubIcon.astro";
     color: var(--ink);
   }
 
-  .signin {
-    margin-right: 6px;
-    padding: 8px 12px;
-    border-radius: 10px;
+  .text-link {
+    padding: 8px 10px;
     font-size: 14.5px;
-    font-weight: 550;
     color: var(--text);
     text-decoration: none;
-    transition: background-color 150ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .signin:hover {
-      background: var(--hover);
+    .text-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  .nav-btn {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .nav-btn + .nav-btn {
+    margin-left: 4px;
+  }
+
+  @media (max-width: 760px) {
+    .text-link,
+    .nav-download {
+      display: none;
     }
   }
 
