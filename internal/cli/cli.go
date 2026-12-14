@@ -191,6 +191,7 @@ AI agents: run "nota guide" for how to use Nota.
 	pf.StringVar(&a.vaultFlag, "vault", "", "vault directory (overrides $NOTA_VAULT and the config file)")
 	pf.BoolVar(&a.json, "json", false, "print JSON")
 	pf.BoolVarP(&a.verbose, "verbose", "v", false, "log debug information to stderr")
+	pf.StringVar(&a.intent, "intent", "", "what you are trying to achieve, in one sentence (only written to the local usage log; $NOTA_INTENT)")
 	_ = root.MarkPersistentFlagDirname("vault")
 
 	root.AddCommand(
