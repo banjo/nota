@@ -34,6 +34,7 @@ user the result. Deleting is the user's call: ask first. The full guide is
 func NewServer(s *Service, version string, logger *slog.Logger) *sdk.Server {
 	srv := sdk.NewServer(&sdk.Implementation{Name: "nota", Title: "Nota notes", Version: version},
 		&sdk.ServerOptions{Instructions: Instructions, Logger: logger})
+	srv.AddReceivingMiddleware(s.usageMiddleware)
 
 	ro := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	idem := &sdk.ToolAnnotations{IdempotentHint: true, DestructiveHint: ptr(false)}
@@ -90,11 +91,17 @@ func NewServer(s *Service, version string, logger *slog.Logger) *sdk.Server {
 }
 
 // tool registers fn as a tool. Its input and output schemas come from
-// the Go types; an error becomes a tool error the model can read.
+// the Go types, with an optional intent added to the input; an error
+// becomes a tool error the model can read.
 func tool[In, Out any](srv *sdk.Server, name, desc string, ann *sdk.ToolAnnotations, fn func(In) (Out, error)) {
-	sdk.AddTool(srv, &sdk.Tool{Name: name, Description: desc, Annotations: ann},
-		func(_ context.Context, _ *sdk.CallToolRequest, in In) (*sdk.CallToolResult, Out, error) {
+	schema, err := inputSchema[In]()
+	if err != nil {
+		panic(fmt.Sprintf("mcp: input schema of %s: %v", name, err))
+	}
+	sdk.AddTool(srv, &sdk.Tool{Name: name, Description: desc, Annotations: ann, InputSchema: schema},
+		func(ctx context.Context, _ *sdk.CallToolRequest, in In) (*sdk.CallToolResult, Out, error) {
 			out, err := fn(in)
+			recordCall(ctx, out, err)
 			if h := Hint(err); h != "" {
 				err = fmt.Errorf("%w\nhint: %s", err, h)
 			}

@@ -1,15 +1,19 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
 	"github.com/banjo/nota/internal/mcp"
+	"github.com/banjo/nota/internal/usage"
 )
 
 func (a *app) mcpCmd() *cobra.Command {
@@ -35,7 +39,15 @@ get_backlinks. Notes are also resources at nota://note/<path>. Hooks in
 			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			srv := mcp.NewServer(mcp.NewService(a.vault, ix), Version, a.log)
+			svc := mcp.NewService(a.vault, ix)
+			if l := a.usageLogger(); l != nil {
+				now, _ := clock()
+				svc.SetUsage(&mcp.Usage{Log: l, Surface: usage.SurfaceMCPStdio,
+					Agent:   strings.TrimSpace(os.Getenv(usage.EnvAgent)),
+					Session: usage.Hash(fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())),
+					Vault:   usage.VaultID(a.loc.Dir), Version: Version, Now: now})
+			}
+			srv := mcp.NewServer(svc, Version, a.log)
 			a.log.Debug("mcp: serving on stdio", "vault", a.vault.Root())
 			err = srv.Run(ctx, &sdk.IOTransport{Reader: io.NopCloser(a.stdin), Writer: nopWriteCloser{a.stdout}})
 			if ctx.Err() != nil || err == nil || err == io.EOF {

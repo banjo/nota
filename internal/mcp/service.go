@@ -36,6 +36,8 @@ type Service struct {
 	mu sync.Locker
 	v  *vault.Vault
 	ix *index.Index
+	// usage, when set, receives a line per tool call (SetUsage).
+	usage *Usage
 }
 
 // NewService returns a service for v. ix is the vault's index; Service

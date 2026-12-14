@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/banjo/nota/internal/usage"
 )
 
 // TestMCPStdio runs `nota mcp` as a subprocess and talks JSON-RPC to it
@@ -20,9 +22,10 @@ func TestMCPStdio(t *testing.T) {
 		t.Fatal(err)
 	}
 	vault := filepath.Join(t.TempDir(), "vault")
+	usageFile := filepath.Join(t.TempDir(), "usage.jsonl")
 	cmd := exec.Command(nota, "mcp")
 	cmd.Env = append(os.Environ(), "NOTA_VAULT="+vault, "NOTA_NOW=2026-11-22T10:42:00+01:00",
-		"XDG_CONFIG_HOME="+t.TempDir(), "NOTA_USAGE_FILE="+filepath.Join(t.TempDir(), "usage.jsonl"))
+		"XDG_CONFIG_HOME="+t.TempDir(), "NOTA_USAGE_FILE="+usageFile, "NOTA_USAGE=", "NOTA_AGENT=")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +133,7 @@ func TestMCPStdio(t *testing.T) {
 		t.Fatalf("file %q, want %q", b, want)
 	}
 
-	send(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_notes","arguments":{"query":"mcpord"}}}`)
+	send(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_notes","arguments":{"query":"mcpord","intent":"Find what the user wrote over MCP"}}}`)
 	var found struct {
 		Structured struct {
 			Count int `json:"count"`
@@ -147,5 +150,20 @@ func TestMCPStdio(t *testing.T) {
 	}
 	if stderr.Len() > 0 {
 		t.Errorf("unexpected stderr: %s", stderr.String())
+	}
+
+	// Each tool call is one line; `nota mcp` itself is not a call.
+	evs, err := usage.Read(usageFile, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 2 {
+		t.Fatalf("want 2 usage lines, got %+v", evs)
+	}
+	e := evs[1]
+	if e.Cmd != "search_notes" || e.Surface != usage.SurfaceMCPStdio || e.Agent != "go-test" ||
+		e.Intent != "Find what the user wrote over MCP" || e.Session == "" || e.Session != evs[0].Session ||
+		e.Results == nil || *e.Results != 1 {
+		t.Errorf("usage line %+v", e)
 	}
 }
