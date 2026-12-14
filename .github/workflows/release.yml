@@ -104,7 +104,7 @@ jobs:
   macos:
     needs: version
     name: Desktop macOS arm64
-    runs-on: macos-latest # arm64
+    runs-on: groundbox-macos-6vcpu # arm64, Apple silicon
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
