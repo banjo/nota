@@ -35,6 +35,19 @@ type snapTransport struct {
 	failFiles atomic.Bool
 
 	snapshots, files atomic.Int32
+	// read counts the snapshot bytes the client consumed.
+	read atomic.Int64
+}
+
+type countingBody struct {
+	io.ReadCloser
+	n *atomic.Int64
+}
+
+func (c countingBody) Read(b []byte) (int, error) {
+	n, err := c.ReadCloser.Read(b)
+	c.n.Add(int64(n))
+	return n, err
 }
 
 func (s *snapTransport) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -53,8 +66,12 @@ func (s *snapTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return errResponse(s.status, "http_"+fmt.Sprint(s.status)), nil
 	}
 	res, err := s.rt.RoundTrip(r)
-	if err != nil || res.StatusCode != 200 || (s.cut == 0 && s.rewrite == nil) {
+	if err != nil || res.StatusCode != 200 {
 		return res, err
+	}
+	if s.cut == 0 && s.rewrite == nil {
+		res.Body = countingBody{res.Body, &s.read}
+		return res, nil
 	}
 	body, err := io.ReadAll(res.Body)
 	res.Body.Close()
@@ -354,4 +371,35 @@ func TestSnapshotBadMembers(t *testing.T) {
 	if _, err := b.v.ReadFile("unknown.md"); err == nil {
 		t.Fatal("a member outside the manifest was written")
 	}
+}
+
+// The device that uploads a vault in its first pass does not download it
+// back: it reads the manifest and drops the archive.
+func TestSnapshotUploader(t *testing.T) {
+	h := newHarness(t)
+	a := h.node("a")
+	rng := rand.New(rand.NewPCG(3, 4))
+	const n = 40
+	for i := range n {
+		buf := make([]byte, 16<<10)
+		for j := range buf {
+			buf[j] = byte('a' + rng.IntN(26))
+		}
+		a.write(numbered("f", i), string(buf))
+	}
+	s := a.snap()
+	res := a.sync()
+	if len(res.Pushed) != n || len(res.Pulled) != 0 || s.files.Load() != 0 || res.Cursor != n {
+		t.Fatalf("%+v, %d downloads", res, s.files.Load())
+	}
+	if s.snapshots.Load() != 1 || s.read.Load() > 128<<10 {
+		t.Fatalf("%d snapshots, read %d of ~%d bytes", s.snapshots.Load(), s.read.Load(), n*16<<10)
+	}
+	b := h.node("b")
+	sb := b.snap()
+	b.sync()
+	if sb.read.Load() < n*8<<10 || sb.files.Load() != 0 {
+		t.Fatalf("b read %d bytes, %d downloads", sb.read.Load(), sb.files.Load())
+	}
+	sameFiles(t, a, b)
 }

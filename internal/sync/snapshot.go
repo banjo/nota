@@ -55,6 +55,23 @@ func (e *Engine) snapshot(ctx context.Context, res *Result) (held bool, err erro
 		return false, nil
 	}
 	entries := sr.manifest.Entries
+	// The archive pays when most of it is new here. A device whose first
+	// pass just uploaded the vault has it all already: drop the download
+	// (closing the body stops the server) and pull what is missing.
+	var total, need int64
+	for _, en := range entries {
+		if en.Deleted {
+			continue
+		}
+		total += en.Size
+		if _, ok := e.wants(en); ok {
+			need += en.Size
+		}
+	}
+	if need*2 < total {
+		e.log.Debug("sync: snapshot mostly here already, pulling file by file", "need", need, "total", total)
+		return false, nil
+	}
 	byPath := make(map[string]int, len(entries))
 	movedTo := map[string]protocol.Entry{}
 	for i, en := range entries {
