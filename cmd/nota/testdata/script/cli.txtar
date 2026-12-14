@@ -20,11 +20,12 @@ stdout 'Only the edited'
 
 exitcode 2 nota bogus
 stderr 'unknown command "bogus"'
+stderr '^hint: run ''nota --help'' for the commands$'
 exitcode 2 nota ls --bogus
 stderr 'unknown flag: --bogus'
-stderr 'Run ''nota --help'' for usage.'
+stderr '^hint: usage: nota ls \[flags\]; run ''nota ls --help''$'
 exitcode 2 nota --json ls --bogus
-stderr '^\{"error":\{"code":"usage","message":"unknown flag: --bogus"\}\}$'
+stderr '^\{"error":\{"code":"usage","message":"unknown flag: --bogus","hint":"usage: nota ls \[flags\]; run ''nota ls --help''"\}\}$'
 
 nota completion bash
 stdout 'complete -o default -F __start_nota nota'

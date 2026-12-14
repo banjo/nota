@@ -58,6 +58,9 @@ var (
 	ErrConflict  = errors.New("note changed since it was read")
 )
 
+// errNoMatch is the vault.ErrNotFound of a note reference that matched nothing.
+var errNoMatch = fmt.Errorf("%w", vault.ErrNotFound)
+
 // NoteInfo describes a note without its content.
 type NoteInfo struct {
 	Path       string         `json:"path" jsonschema:"vault-relative path, the note's identity"`
@@ -163,7 +166,7 @@ func (s *Service) resolve(ref string) (string, error) {
 	}
 	switch len(ms) {
 	case 0:
-		return "", fmt.Errorf("no note matches %q: %w", ref, vault.ErrNotFound)
+		return "", fmt.Errorf("no note matches %q: %w", ref, errNoMatch)
 	case 1:
 		return ms[0], nil
 	}

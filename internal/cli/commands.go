@@ -198,7 +198,8 @@ func (a *app) lsCmd() *cobra.Command {
 				}
 				vw, ok := views.Find(vs, view)
 				if !ok {
-					return &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no view %q; see `nota views`", view)}
+					return &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no view %q", view),
+						Hint: "nota views lists the saved views"}
 				}
 				if q, err = vw.Query(); err != nil {
 					return err

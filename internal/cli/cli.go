@@ -62,9 +62,11 @@ func classify(err error) *Error {
 	case errors.Is(err, vault.ErrNotFound):
 		return &Error{Code: ExitNotFound, Kind: "not_found", Message: msg}
 	case errors.Is(err, vault.ErrCaseCollision):
-		return &Error{Code: ExitConflict, Kind: "case_collision", Message: msg}
+		return &Error{Code: ExitConflict, Kind: "case_collision", Message: msg,
+			Hint: "a note with the same name in other letter case exists; use its exact path or another name"}
 	case errors.Is(err, vault.ErrExists):
-		return &Error{Code: ExitConflict, Kind: "exists", Message: msg}
+		return &Error{Code: ExitConflict, Kind: "exists", Message: msg,
+			Hint: "the target exists; choose another name or folder"}
 	case errors.Is(err, edit.ErrInvalidTag):
 		return &Error{Code: ExitUsage, Kind: "usage", Message: msg}
 	case errors.Is(err, vault.ErrInvalidPath), errors.Is(err, index.ErrEmptyQuery):
@@ -114,6 +116,9 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		ce := classify(err)
 		code = ce.Code
+		if ce.Kind == "usage" && ce.Hint == "" {
+			ce.Hint = usageHint(root, cmd)
+		}
 		a.printError(ce)
 	}
 	a.close()
@@ -140,9 +145,15 @@ func (a *app) printError(e *Error) {
 	}
 	if e.Hint != "" {
 		fmt.Fprintf(a.stderr, "hint: %s\n", e.Hint)
-	} else if e.Code == ExitUsage && e.Kind == "usage" {
-		fmt.Fprintln(a.stderr, "Run 'nota --help' for usage.")
 	}
+}
+
+// usageHint points at the help of the command that was run.
+func usageHint(root, cmd *cobra.Command) string {
+	if cmd == nil || cmd == root {
+		return "run 'nota --help' for the commands"
+	}
+	return fmt.Sprintf("usage: %s; run '%s --help'", cmd.UseLine(), cmd.CommandPath())
 }
 
 func (a *app) rootCmd() *cobra.Command {
@@ -333,12 +344,14 @@ func (a *app) resolve(ref string) (string, error) {
 	}
 	switch len(ms) {
 	case 0:
-		return "", &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no note matches %q", ref)}
+		return "", &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no note matches %q", ref),
+			Hint: "find it with: nota search <words> --json (or nota ls --json)"}
 	case 1:
 		return ms[0], nil
 	}
 	return "", &Error{Code: ExitAmbiguous, Kind: "ambiguous", Matches: ms,
-		Message: fmt.Sprintf("%q matches %d notes; use the path", ref, len(ms))}
+		Message: fmt.Sprintf("%q matches %d notes; use the path", ref, len(ms)),
+		Hint:    "retry with the full path of one of the matches"}
 }
 
 // completeNotes completes note paths for the first argument.

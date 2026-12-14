@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -94,8 +95,30 @@ func tool[In, Out any](srv *sdk.Server, name, desc string, ann *sdk.ToolAnnotati
 	sdk.AddTool(srv, &sdk.Tool{Name: name, Description: desc, Annotations: ann},
 		func(_ context.Context, _ *sdk.CallToolRequest, in In) (*sdk.CallToolResult, Out, error) {
 			out, err := fn(in)
+			if h := Hint(err); h != "" {
+				err = fmt.Errorf("%w\nhint: %s", err, h)
+			}
 			return nil, out, err
 		})
+}
+
+// Hint returns the next step for a tool error whose kind is known, else "".
+func Hint(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, ErrConflict):
+		return "call read_note again, redo the edit on the new content and pass the new hash as expected_hash"
+	case errors.Is(err, ErrAmbiguous):
+		return "retry with the full path of one of the matches"
+	case errors.Is(err, errNoMatch):
+		return "find the note with search_notes or list_notes"
+	case errors.Is(err, vault.ErrCaseCollision):
+		return "a note with the same name in other letter case exists; use its exact path or another name"
+	case errors.Is(err, vault.ErrExists):
+		return "the target exists; choose another name or folder"
+	}
+	return ""
 }
 
 func ptr[T any](v T) *T { return &v }

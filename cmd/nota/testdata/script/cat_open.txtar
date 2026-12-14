@@ -17,17 +17,20 @@ exitcode 4 nota cat Pla
 stderr '"Pla" matches 2 notes; use the path'
 stderr '^  Plan B.md$'
 stderr '^  Projekt/Plan.md$'
+stderr '^hint: retry with the full path of one of the matches$'
 exitcode 4 nota cat --json Pla
 stderr '"code":"ambiguous"'
-stderr '"matches":\["Plan B.md","Projekt/Plan.md"\]'
+stderr '"matches":\["Plan B.md","Projekt/Plan.md"\],"hint":"retry with the full path of one of the matches"'
 
 # A missing note is exit 3.
 exitcode 3 nota cat nope
 stderr 'no note matches "nope"'
+stderr '^hint: find it with: nota search <words> --json \(or nota ls --json\)$'
 exitcode 3 nota --json cat nope
-stderr '^\{"error":\{"code":"not_found","message":"no note matches \\"nope\\""\}\}$'
+stderr '^\{"error":\{"code":"not_found","message":"no note matches \\"nope\\"","hint":"find it with: nota search <words> --json \(or nota ls --json\)"\}\}$'
 exitcode 2 nota cat
 stderr 'expected a note'
+stderr '^hint: usage: nota cat <note> \[flags\]; run ''nota cat --help''$'
 
 # cat --json has properties, body and the raw content.
 nota cat --json Projekt/Plan
