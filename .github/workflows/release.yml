@@ -277,7 +277,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: apps/desktop
+          sparse-checkout: |
+            apps/desktop
+            scripts
+            packaging/homebrew
       - name: Release notes from the changelog
         run: |
           # The "## <version>" section of apps/desktop/CHANGELOG.md (written by
@@ -316,6 +319,26 @@ jobs:
           fi
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isPrerelease,assets \
             --jq '.url, "prerelease: \(.isPrerelease)", (.assets[] | "\(.name)\t\(.size)")'
+      - name: Bump the Homebrew cask
+        # The cask in banjo/homebrew-tap is not touched by the release itself;
+        # forgetting it leaves `brew upgrade` on the old version. Needs the
+        # HOMEBREW_TAP_TOKEN secret (fine-grained PAT, contents:write on
+        # banjo/homebrew-tap). Without it the run warns instead of failing,
+        # since the release is already published.
+        if: needs.version.outputs.prerelease != 'true'
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -z "$TAP_TOKEN" ]]; then
+            msg="Homebrew cask NOT bumped: set the HOMEBREW_TAP_TOKEN secret, or run scripts/bump-cask.sh $VERSION by hand"
+            echo "::warning::$msg"
+            echo "### :warning: $msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/banjo/homebrew-tap.git" "$RUNNER_TEMP/tap"
+          git -C "$RUNNER_TEMP/tap" config user.name "nota-release[bot]"
+          git -C "$RUNNER_TEMP/tap" config user.email "noreply@users.noreply.github.com"
+          scripts/bump-cask.sh "$VERSION" --tap "$RUNNER_TEMP/tap"
       - name: Rebuild the landing page
         # Cloudflare Pages builds main on every push, but the merge that tags
         # a release builds before the release exists; the landing page reads

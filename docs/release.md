@@ -5,7 +5,7 @@ The short version is in [RELEASE.md](../RELEASE.md); this is the detail.
 A release is a `v*` tag. [Changesets](https://changesets.dev) decides the version and writes
 the changelog, `.github/workflows/changesets.yml` creates the tag, and
 `.github/workflows/release.yml` builds everything from it, publishes the GitHub release and
-has Cloudflare rebuild the landing page; the Homebrew cask is updated by hand afterwards.
+has Cloudflare rebuild the landing page; the Homebrew cask is bumped by the last publish step when the `HOMEBREW_TAP_TOKEN` secret exists (else the run warns and you run `scripts/bump-cask.sh` by hand).
 
 ## Changesets
 
@@ -109,7 +109,9 @@ the latest `vX.Y.Z` tag on origin.
    `release.yml`.
 4. Wait for the workflow (about 10 minutes) and check the release page: 10 files plus
    `checksums.txt`. Edit the notes if needed.
-5. Bump the Homebrew cask (needs your own push access to `banjo/homebrew-tap`):
+5. The publish job bumps the Homebrew cask itself when the `HOMEBREW_TAP_TOKEN` secret (fine-grained
+   PAT, contents write on `banjo/homebrew-tap`) is set; without it the run shows a warning. Check
+   that `banjo/homebrew-tap` has a `nota <version>` commit, or do it by hand (needs your own push access):
 
    ```sh
    scripts/bump-cask.sh 0.1.0 --dry-run      # print the cask, check it with ruby -c / brew style
