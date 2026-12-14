@@ -1,5 +1,17 @@
 # @nota/desktop
 
+## 0.1.12
+
+### Patch Changes
+
+- [#88](https://github.com/banjo/nota/pull/88) [`d5bec8d`](https://github.com/banjo/nota/commit/d5bec8dbf8d6ec89a531e4b9d725de227f324971) - Faster first sync on a new device: files now download several at a time.
+
+- [#90](https://github.com/banjo/nota/pull/90) [`00b8f41`](https://github.com/banjo/nota/commit/00b8f41bd0e317ddde1f785c7873a05e80dcdfbd) - Two new buttons in the Folders header (also in ⌘K): reveal the open note in the folder tree, and collapse all folders.
+
+- [#91](https://github.com/banjo/nota/pull/91) [`f29db6d`](https://github.com/banjo/nota/commit/f29db6d678460f027a638b7e5ce91c209e205c49) - A new device's first sync downloads the whole vault in one compressed archive instead of one request per file.
+
+- [#92](https://github.com/banjo/nota/pull/92) [`c8531f6`](https://github.com/banjo/nota/commit/c8531f638501dca573ef736edf1421efdef846b2) - Views can unfold their folder notes: with `expand: folder` in a view, a note named like its folder (a hub) gets a chevron in the sidebar that shows the rest of that folder, as in the folder tree.
+
 ## 0.1.11
 
 ### Patch Changes
