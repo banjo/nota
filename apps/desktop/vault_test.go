@@ -74,7 +74,7 @@ func TestTreeListAndGet(t *testing.T) {
 		"Projekt/Nota/Sync-protokoll.md": plan,
 		"Projekt/Nota/CLI-kommandon.md":  "# CLI-kommandon\n\nLänkar till [[Sync-protokoll]].\n",
 		"Inbox/Ringa elbolaget.md":       "Ringa elbolaget om fakturan\n",
-		".nota/views/utkast.yaml":        "name: Utkast\nwhere: { status: draft }\n",
+		".nota/views/utkast.yaml":        "name: Utkast\nwhere: { status: draft }\nexpand: folder\n",
 	})
 	tr, err := s.Tree()
 	if err != nil {
@@ -104,7 +104,7 @@ func TestTreeListAndGet(t *testing.T) {
 		t.Fatalf("body/content/hash = %q %q %q", n.Body, n.Content, n.Hash)
 	}
 	vs, err := s.Views()
-	if err != nil || len(vs) != 1 || vs[0].Name != "Utkast" || vs[0].Count != 1 {
+	if err != nil || len(vs) != 1 || vs[0].Name != "Utkast" || vs[0].Count != 1 || vs[0].Expand != "folder" {
 		t.Fatalf("views = %+v, %v", vs, err)
 	}
 	ls, err := s.List(ListQuery{View: "utkast"})

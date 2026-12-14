@@ -171,7 +171,7 @@ Shapes:
 | `GET …/search?q=&folder=&tag=&limit=` | → `{notes, count}` best match first, with `snippet`; empty `q` is `400` |
 | `GET …/inbox` | → `{notes, count}` the inbox folder, newest first |
 | `GET …/tags` | → `{tags: [{tag, count}]}` |
-| `GET …/views` | → `{views: [{id, name, icon, color, svg, where, tag, folder, sort, file, count}]}` from `.nota/views/*.yaml`; `svg` draws `icon`, as for folders in `…/tree` |
+| `GET …/views` | → `{views: [{id, name, icon, color, svg, where, tag, folder, sort, limit, expand, file, count}]}` from `.nota/views/*.yaml`; `svg` draws `icon`, as for folders in `…/tree` |
 | `PUT …/folders/icon` | `{path, icon, color}` → `{icon?, color?, svg?}`: gives a folder an icon and a colour in `.nota/folders.yaml`, as a version of the calling device; both empty take them away. `icon` is `<set>:<name>` (`lucide:briefcase`, `tabler:home`, `simple-icons:github`; a bare name is Lucide's) or an emoji, `color` one of `accent`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `gray` or `""`. `400 invalid_path` for an icon or colour Nota doesn't have, `404 not_found` for a folder that isn't there. |
 | `PUT …/views/{id}/icon` | `{icon, color}` → `{icon?, color?, svg?}`: writes a view's `icon` and `color` lines into its file, keeping the others; `404 not_found` for no such view |
 | `GET …/icons?q=&set=&limit=` | → `{icons: [{id, set, name, svg?}]}`: icons whose name has every word of `q`, best match first, from one set (`lucide`, `tabler`, `emoji`, `simple-icons`) or all; up to `limit` (120, at most 500). An empty `q` and no `set` give a selection of common icons. `400` for another set. |

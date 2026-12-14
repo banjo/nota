@@ -129,7 +129,8 @@ state in one directory, e-mail and passkey accounts, a web app and HTTP MCP.
 ## Views and hooks
 
 - Views are saved queries in `.nota/views/*.yaml`, shown as virtual folders in the app and
-  listed with `nota ls --view <id>`.
+  listed with `nota ls --view <id>`. With `expand: folder`, a folder note in a view unfolds
+  into the rest of its folder.
 - Hooks in `.nota/hooks.toml` run your scripts when notes change, like git hooks. A transform
   hook can file or tag a new inbox note before it is written.
 
