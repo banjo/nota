@@ -140,6 +140,31 @@ func TestToolCallsAreLogged(t *testing.T) {
 	}
 }
 
+func TestSendFeedback(t *testing.T) {
+	cs, path := connectLogged(t, nil, usage.Meta)
+	var out FeedbackOutput
+	call(t, cs, "send_feedback", map[string]any{"message": "update_note cannot change one section", "tool": "update_note",
+		"kind": "missing", "intent": "Fix a heading"}, &out)
+	if !out.Recorded {
+		t.Fatal("not recorded")
+	}
+	if msg := toolError(t, cs, "send_feedback", map[string]any{"message": "x", "kind": "rant"}); !strings.Contains(msg, "bug, missing, confusing, other") {
+		t.Errorf("bad kind: %s", msg)
+	}
+	if msg := toolError(t, cs, "send_feedback", map[string]any{"message": " "}); !strings.Contains(msg, "message is empty") {
+		t.Errorf("empty message: %s", msg)
+	}
+	evs := readLog(t, path)
+	if len(evs) != 1 {
+		t.Fatalf("want only the feedback line, got %+v", evs)
+	}
+	e := evs[0]
+	if e.Type != usage.TypeFeedback || e.Message != "update_note cannot change one section" || e.Tool != "update_note" ||
+		e.Kind != "missing" || e.Agent != "e2e-agent" {
+		t.Errorf("feedback line %+v", e)
+	}
+}
+
 func TestFullModeLogsArguments(t *testing.T) {
 	cs, path := connectLogged(t, nil, usage.Full)
 	var out NotesOutput

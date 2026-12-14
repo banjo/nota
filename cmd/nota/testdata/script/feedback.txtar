@@ -1,0 +1,28 @@
+# nota feedback writes a feedback line to the usage log and is not a call.
+env NOTA_NOW=2026-12-14T10:00:00Z
+env NOTA_AGENT=test-agent
+env LOG=$WORK/.state/usage.jsonl
+
+nota feedback --tool 'nota edit' --kind missing no way to rename a heading
+stdout '^feedback recorded in .*usage.jsonl$'
+grep -count=1 '^\{' $LOG
+grep '"type":"feedback","surface":"cli","ok":true,"duration_ms":0,"agent":"test-agent"' $LOG
+grep '"message":"no way to rename a heading","tool":"nota edit","kind":"missing"' $LOG
+
+stdin msg.txt
+nota feedback - --json
+stdout '"recorded": true'
+grep '"message":"search found nothing for a tag","kind":"other"' $LOG
+
+exitcode 2 nota feedback --kind rant x
+stderr 'kind "rant" is not one of bug, missing, confusing, other'
+exitcode 2 nota feedback
+grep -count=2 '^\{' $LOG
+
+env NOTA_USAGE=off
+nota feedback hello
+stderr 'feedback not recorded'
+grep -count=2 '^\{' $LOG
+
+-- msg.txt --
+search found nothing for a tag

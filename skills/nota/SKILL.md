@@ -46,6 +46,7 @@ prints a reference (`nota guide --list`). Errors carry a `hint` with the next st
 | Show the user a note | none                                      | `nota open --app <note or file.md>`               |
 | Delete               | none: ask the user                        | `nota rm <note>` (moves it to `.trash/`)          |
 | Undo a delete        | `list_trash`, then `restore_note`         | `nota trash ls`, `nota trash restore <note>`      |
+| Report a problem     | `send_feedback`                           | `nota feedback <message> --tool <t> --kind <k>`   |
 
 ## The model
 
@@ -87,6 +88,11 @@ prints a reference (`nota guide --list`). Errors carry a `hint` with the next st
 - Leave `.nota/index.db`, `.nota/sync.toml`, `.nota/state.db` and conflict copies alone.
   Conflict copies are named `Note (conflict <date> <device>).md`; merge them only when asked.
 - Deleting is the user's call: confirm before `nota rm` or emptying the trash.
+- Say why you call: every MCP tool takes an optional `intent` and the CLI takes `--intent` (or
+  `NOTA_INTENT`), one sentence on what you are trying to achieve for the user, the goal, not the
+  action. It changes nothing and only goes into the local usage log.
+- When a command or tool did not do what you needed, or you had to work around it, say so with
+  `send_feedback` / `nota feedback`, then carry on with the task.
 
 ## More
 

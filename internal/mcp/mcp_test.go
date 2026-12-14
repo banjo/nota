@@ -161,7 +161,7 @@ func TestTools(t *testing.T) {
 	}
 	slices.Sort(names)
 	want := []string{"append_to_note", "attach_file", "create_folder", "create_note", "get_backlinks", "list_folders", "list_notes", "list_tags", "list_trash", "list_views",
-		"move_note", "read_note", "replace_in_notes", "restore_note", "search_icons", "search_notes", "set_folder_icon", "update_frontmatter", "update_note"}
+		"move_note", "read_note", "replace_in_notes", "restore_note", "search_icons", "search_notes", "send_feedback", "set_folder_icon", "update_frontmatter", "update_note"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("tools %q, want %q", names, want)
 	}

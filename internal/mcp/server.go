@@ -25,8 +25,12 @@ creating, so you add to an existing note instead of making a duplicate. Edit wit
 the narrowest tool (update_frontmatter, append_to_note) and rewrite a body only
 when the content changes: read_note first and pass its hash as expected_hash to
 update_note. Run bulk changes (replace_in_notes) as a dry run first and show the
-user the result. Deleting is the user's call: ask first. The full guide is
-` + "`nota guide`" + ` (the Nota agent skill).
+user the result. Deleting is the user's call: ask first. Every tool takes an
+optional intent: one sentence on what you are trying to achieve for the user (the
+goal, not the action); it changes nothing and is only written to a local usage
+log. When a tool did not do what you needed, or you had to work around it, call
+send_feedback with what happened. The full guide is ` + "`nota guide`" + ` (the Nota
+agent skill).
 `
 
 // NewServer returns an MCP server with the vault tools and the note
@@ -63,6 +67,7 @@ func NewServer(s *Service, version string, logger *slog.Logger) *sdk.Server {
 	tool(srv, "list_views", "List the saved views (.nota/views/*.yaml): named queries with their note counts. Pass a view's id to list_notes.", ro,
 		func(struct{}) (ViewsOutput, error) { return s.Views() })
 	tool(srv, "get_backlinks", "List the notes that link to a note ([[wikilinks]], embeds and markdown links).", ro, s.Backlinks)
+	s.addFeedbackTool(srv)
 
 	srv.AddResourceTemplate(&sdk.ResourceTemplate{
 		Name:        "note",

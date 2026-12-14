@@ -55,7 +55,7 @@ func (s *Service) usageMiddleware(next sdk.MethodHandler) sdk.MethodHandler {
 			u = s.usage
 		}
 		creq, ok := req.(*sdk.CallToolRequest)
-		if u == nil || u.Log == nil || method != "tools/call" || !ok || creq.Params == nil {
+		if u == nil || u.Log == nil || method != "tools/call" || !ok || creq.Params == nil || creq.Params.Name == "send_feedback" {
 			return next(ctx, method, req)
 		}
 		info := &callInfo{}
