@@ -66,7 +66,9 @@ var defaultHTTP = &http.Client{Transport: &http.Transport{
 	ResponseHeaderTimeout: 2 * time.Minute,
 	IdleConnTimeout:       90 * time.Second,
 	TLSHandshakeTimeout:   15 * time.Second,
-	MaxIdleConnsPerHost:   4,
+	// A pull keeps up to DefaultConcurrency downloads in flight; keep
+	// that many connections alive between them, plus the change feed.
+	MaxIdleConnsPerHost: 2 * DefaultConcurrency,
 }}
 
 func (c *Client) http() *http.Client {

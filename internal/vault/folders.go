@@ -25,7 +25,7 @@ func (v *Vault) Mkdir(rel string) (string, error) {
 	if err := checkFolderName(rel); err != nil {
 		return "", err
 	}
-	if v.ignore.Match(rel, true) {
+	if v.ignore.Load().Match(rel, true) {
 		return "", &PathError{Op: "mkdir", Path: rel, Err: fmt.Errorf("%w: ignored by the vault's ignore rules", ErrInvalidPath)}
 	}
 	r, err := v.resolve(rel)
@@ -105,7 +105,7 @@ func (v *Vault) Folders() ([]string, error) {
 			return nil
 		}
 		rel := NFC(p)
-		if strings.HasPrefix(path.Base(rel), ".") || v.ignore.Match(rel, true) {
+		if strings.HasPrefix(path.Base(rel), ".") || v.ignore.Load().Match(rel, true) {
 			return fs.SkipDir
 		}
 		out = append(out, rel)
@@ -146,7 +146,7 @@ func (v *Vault) RenameFolder(from, to string) (string, error) {
 	if err := checkFolderName(to); err != nil {
 		return "", err
 	}
-	if v.ignore.Match(to, true) {
+	if v.ignore.Load().Match(to, true) {
 		return "", bad("ignored by the vault's ignore rules")
 	}
 	if strings.HasPrefix(to+"/", from+"/") && to != from {
