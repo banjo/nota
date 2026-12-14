@@ -17,7 +17,8 @@ import { withDraft } from "../lib/newFolder.ts";
 import { attachmentsRow, buildTree, flattenTree } from "../lib/notes.ts";
 import { useTree } from "../queries.ts";
 import { useContributions } from "../registry.ts";
-import { type Route, useUI } from "../state.ts";
+import { scrollTopFor, useLocate } from "../lib/locate.ts";
+import { useUI } from "../state.ts";
 import { IconGlyph } from "./IconGlyph.tsx";
 import { FolderActions, NewFolderRow, useFolderDraft } from "./NewFolder.tsx";
 import { NoteRow } from "./NoteRow.tsx";
@@ -143,30 +144,39 @@ export function FolderTree() {
     if (renamingAt >= 0) v.scrollToIndex(renamingAt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renamingAt]);
-  // A note opened from the file manager: once its folders are open,
-  // scroll its row into view (once per open).
-  // Only that route: other navigations leave the tree alone.
-  const route = useUI((s) => {
+  // A note to show: one opened from the file manager, or Reveal (⌘K, the
+  // header button). Once its folders are open, scroll its row into view,
+  // once per request; Reveal also flashes the row. Other navigations
+  // leave the tree alone.
+  const opened = useUI((s) => {
     const r = s.route;
     return r.kind === "note" && r.via === "open" ? r : null;
   });
-  const scrolled = useRef<Route | null>(null);
+  const request = useLocate((s) => s.request);
+  const target = request ?? opened;
+  const [flash, setFlash] = useState<{ path: string; n: number } | null>(null);
+  const scrolled = useRef<object | null>(null);
   useEffect(() => {
-    if (!scrollEl || !route) return;
-    if (scrolled.current === route) return;
-    const i = rows.findIndex((r) => r.kind === "note" && r.note.path === route.path);
+    if (!scrollEl || !target) return;
+    if (scrolled.current === target) return;
+    const i = rows.findIndex((r) => r.kind === "note" && r.note.path === target.path);
     if (i < 0) return;
     // Rows have a fixed height, so the offset is known without measuring;
     // after a frame, once the expanded folders have laid out.
     const frame = requestAnimationFrame(() => {
-      scrolled.current = route;
-      const top = margin + i * rowHeight;
-      const view = scrollEl.clientHeight;
-      if (top < scrollEl.scrollTop || top + rowHeight > scrollEl.scrollTop + view)
-        scrollEl.scrollTo({ top: Math.max(0, top - view / 2 + rowHeight / 2) });
+      scrolled.current = target;
+      const top = scrollTopFor(margin + i * rowHeight, rowHeight, {
+        scrollTop: scrollEl.scrollTop,
+        height: scrollEl.clientHeight,
+      });
+      if (top !== null) scrollEl.scrollTo({ top });
+      if (request && target === request) {
+        useLocate.setState({ request: null });
+        setFlash((f) => ({ path: request.path, n: (f?.n ?? 0) + 1 }));
+      }
     });
     return () => cancelAnimationFrame(frame);
-  }, [route, rows, scrollEl, margin, rowHeight]);
+  }, [target, request, rows, scrollEl, margin, rowHeight]);
 
   if (!root) return null;
   if (rows.length === 0) return <p className="px-2 py-1 text-small text-faint">No folders yet</p>;
@@ -204,6 +214,15 @@ export function FolderTree() {
                   : undefined,
             }}
           >
+            {flash && row.kind === "note" && row.note.path === flash.path ? (
+              <span
+                // A new request restarts it.
+                key={flash.n}
+                aria-hidden
+                onAnimationEnd={() => setFlash(null)}
+                className="pointer-events-none absolute inset-0 z-1 animate-locate rounded-sm bg-[color-mix(in_oklab,var(--ink)_9%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_45%,transparent)]"
+              />
+            ) : null}
             {row.kind === "draft" ? (
               <NewFolderRow parent={row.parent} depth={row.depth} />
             ) : row.kind === "folder" ? (
