@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/banjo/nota/internal/events"
@@ -43,10 +44,12 @@ type Options struct {
 
 // Vault is an open vault.
 type Vault struct {
-	fs     FS
-	root   string
-	inbox  string
-	ignore *Ignore
+	fs    FS
+	root  string
+	inbox string
+	// ignore is swapped by ReloadIgnore while other goroutines (a sync
+	// watcher) match against it.
+	ignore *atomic.Pointer[Ignore]
 	bus    *events.Bus
 	now    func() time.Time
 	origin string
@@ -92,7 +95,7 @@ func open(fsys FS, root string, opts Options) (*Vault, error) {
 	if now == nil {
 		now = time.Now
 	}
-	v := &Vault{fs: fsys, root: root, inbox: inbox, bus: opts.Bus, now: now}
+	v := &Vault{fs: fsys, root: root, inbox: inbox, bus: opts.Bus, now: now, ignore: new(atomic.Pointer[Ignore])}
 	if err := v.ReloadIgnore(); err != nil {
 		return nil, err
 	}
@@ -121,6 +124,8 @@ func (v *Vault) Bus() *events.Bus { return v.bus }
 func (v *Vault) WithOrigin(origin string) *Vault {
 	c := *v
 	c.origin = origin
+	c.ignore = new(atomic.Pointer[Ignore])
+	c.ignore.Store(v.ignore.Load())
 	return &c
 }
 
@@ -136,7 +141,7 @@ func (v *Vault) emit(e events.Event, arrived bool) {
 }
 
 // Ignore returns the vault's ignore matcher.
-func (v *Vault) Ignore() *Ignore { return v.ignore }
+func (v *Vault) Ignore() *Ignore { return v.ignore.Load() }
 
 // ReloadIgnore re-reads .notaignore from the vault root.
 func (v *Vault) ReloadIgnore() error {
@@ -144,12 +149,12 @@ func (v *Vault) ReloadIgnore() error {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("vault: %w", err)
 	}
-	v.ignore = ParseIgnoreFile(data)
+	v.ignore.Store(ParseIgnoreFile(data))
 	return nil
 }
 
 // Ignored reports whether a vault-relative path is excluded by the ignore rules.
-func (v *Vault) Ignored(rel string, isDir bool) bool { return v.ignore.Match(rel, isDir) }
+func (v *Vault) Ignored(rel string, isDir bool) bool { return v.ignore.Load().Match(rel, isDir) }
 
 // MetaDirName is the vault-relative folder of Nota's own files.
 const MetaDirName = ".nota"
@@ -189,12 +194,12 @@ func (v *Vault) walk(notesOnly bool, fn func(Entry) error) error {
 		}
 		rel := NFC(p)
 		if d.IsDir() {
-			if v.ignore.Match(rel, true) {
+			if v.ignore.Load().Match(rel, true) {
 				return fs.SkipDir
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || (notesOnly && !IsNote(rel)) || v.ignore.Match(rel, false) {
+		if !d.Type().IsRegular() || (notesOnly && !IsNote(rel)) || v.ignore.Load().Match(rel, false) {
 			return nil
 		}
 		info, err := d.Info()
@@ -371,7 +376,7 @@ func (v *Vault) readDisk(rel, disk string) (*Note, error) {
 
 // checkWritable refuses paths that are ignored, such as .nota/ or .trash/.
 func (v *Vault) checkWritable(op, rel string) error {
-	if v.ignore.Match(rel, false) {
+	if v.ignore.Load().Match(rel, false) {
 		return &PathError{Op: op, Path: rel, Err: fmt.Errorf("%w: ignored by the vault's ignore rules", ErrInvalidPath)}
 	}
 	return nil

@@ -59,6 +59,9 @@ type Options struct {
 	StaleLock time.Duration
 	// PageSize is the change-feed page size (server default when 0).
 	PageSize int
+	// Concurrency is how many file downloads a pull runs at once
+	// (DefaultConcurrency when 0). Entries are still applied in order.
+	Concurrency int
 
 	// beforePush, in tests, runs before every upload; an error aborts the
 	// pass as a network failure would.
@@ -652,8 +655,15 @@ func (e *Engine) pull(ctx context.Context, res *Result) error {
 				movedTo[en.MovedFrom] = en
 			}
 		}
-		for _, en := range ch.Entries {
-			err := e.apply(ctx, en, movedTo, res)
+		// Downloads run ahead of apply; the entries are still applied one
+		// by one in version order.
+		pf := e.newPrefetcher(ctx, ch.Entries)
+		for i, en := range ch.Entries {
+			f := pf.take(i)
+			err := e.apply(ctx, en, movedTo, pf, f, res)
+			if f != nil {
+				pf.release(f)
+			}
 			if errors.Is(err, errHold) {
 				if hold < 0 {
 					hold = en.Version - 1
@@ -661,6 +671,7 @@ func (e *Engine) pull(ctx context.Context, res *Result) error {
 				err = nil
 			}
 			if err != nil {
+				pf.stop()
 				if serr := save(); serr != nil {
 					e.log.Warn("sync: saving the cursor", "err", serr)
 				}
@@ -668,6 +679,7 @@ func (e *Engine) pull(ctx context.Context, res *Result) error {
 			}
 			cursor = en.Version
 		}
+		pf.stop()
 		cursor = max(cursor, ch.Cursor)
 		if err := save(); err != nil {
 			return err
@@ -679,8 +691,10 @@ func (e *Engine) pull(ctx context.Context, res *Result) error {
 }
 
 // apply brings one entry of the change feed to the local vault, unless
-// the file has local changes (those are merged when they are pushed).
-func (e *Engine) apply(ctx context.Context, en protocol.Entry, movedTo map[string]protocol.Entry, res *Result) error {
+// the file has local changes (those are merged when they are pushed). f
+// is the entry's download started by pf, if any; without one apply
+// downloads the file itself.
+func (e *Engine) apply(ctx context.Context, en protocol.Entry, movedTo map[string]protocol.Entry, pf *prefetcher, f *fetch, res *Result) error {
 	p, err := protocol.CleanPath(en.Path)
 	if err != nil {
 		res.addErr(en.Path, err)
@@ -732,7 +746,13 @@ func (e *Engine) apply(ctx context.Context, en protocol.Entry, movedTo map[strin
 		res.Removed = append(res.Removed, p)
 		return e.st.tombstone(p, en.Hash, en.Version)
 	}
-	rent, rdata, err := e.c.Get(ctx, p)
+	var rent protocol.Entry
+	var rdata []byte
+	if f != nil {
+		rent, rdata, err = pf.wait(ctx, f)
+	} else {
+		rent, rdata, err = e.c.Get(ctx, p)
+	}
 	if ae := apiError(err); ae != nil && (ae.Code() == protocol.CodeDeleted || ae.Code() == protocol.CodeNotFound) {
 		return nil // changed again: a later entry carries it
 	}
