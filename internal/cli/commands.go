@@ -217,7 +217,7 @@ func (a *app) lsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			a.attrs = append(a.attrs, "results", len(es))
+			a.setResults(len(es))
 			return a.printEntries(es)
 		},
 	}
@@ -246,6 +246,7 @@ func (a *app) inboxCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.setResults(len(es))
 			return a.printEntries(es)
 		},
 	}
@@ -276,7 +277,7 @@ either. Best matches first; title matches weigh more.`,
 			if err != nil {
 				return err
 			}
-			a.attrs = append(a.attrs, "results", len(es))
+			a.setResults(len(es))
 			if a.json {
 				return a.printJSON(es)
 			}
@@ -1314,6 +1315,7 @@ func (a *app) backlinksCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.setResults(len(ls))
 			if a.json {
 				return a.printJSON(ls)
 			}
@@ -1343,6 +1345,7 @@ func (a *app) tagsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.setResults(len(ts))
 			if a.json {
 				return a.printJSON(ts)
 			}

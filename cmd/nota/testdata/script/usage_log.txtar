@@ -1,0 +1,44 @@
+# Every command appends one line to the local usage log: metadata only,
+# never the query, a note path or content.
+env NOTA_NOW=2026-12-14T10:00:00Z
+env NOTA_AGENT=test-agent
+env LOG=$WORK/.state/usage.jsonl
+
+nota add 'Secret plan' --tag work
+nota search zebrafish --json
+grep -count=2 '^\{' $LOG
+grep -count=1 '"cmd":"nota search","flags":\["json"\],"exit":0,"ok":true,"duration_ms":[0-9.]+,"results":0,"agent":"test-agent"' $LOG
+grep '"ts":"2026-12-14T10:00:00Z","surface":"cli","cmd":"nota add","flags":\["tag"\]' $LOG
+grep '"vault":"[0-9a-f]{12}","version":"dev"' $LOG
+! grep zebrafish $LOG
+! grep 'Secret' $LOG
+! grep 'work' $LOG
+! grep $WORK/vault $LOG
+
+# Errors carry the kind; --help is a call with the help flag.
+exitcode 3 nota cat Nope
+grep '"cmd":"nota cat","exit":3,"ok":false,"error_kind":"not_found"' $LOG
+nota search --help
+grep '"cmd":"nota search","flags":\["help"\],"exit":0' $LOG
+
+# guide and mcp are not calls.
+nota guide --list
+grep -count=4 '^\{' $LOG
+
+# NOTA_USAGE=full also records the arguments.
+env NOTA_USAGE=full
+nota search zebrafish
+grep '"args":\{"args":\["zebrafish"\]' $LOG
+
+# Off: nothing is written, also with usage = false in config.toml.
+env NOTA_USAGE=off
+nota ls
+grep -count=5 '^\{' $LOG
+env NOTA_USAGE=
+mkdir $WORK/.config/nota
+cp config.toml $WORK/.config/nota/config.toml
+nota ls
+grep -count=5 '^\{' $LOG
+
+-- config.toml --
+usage = false

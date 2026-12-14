@@ -63,7 +63,8 @@ it.`,
 			for _, n := range notes {
 				total += len(n.Matches)
 			}
-			a.attrs = append(a.attrs, "notes", len(notes), "matches", total)
+			a.attrs = append(a.attrs, "notes", len(notes))
+			a.setResults(total)
 			if a.json && dry {
 				return a.printJSON(notes)
 			}

@@ -22,7 +22,7 @@ func TestMCPStdio(t *testing.T) {
 	vault := filepath.Join(t.TempDir(), "vault")
 	cmd := exec.Command(nota, "mcp")
 	cmd.Env = append(os.Environ(), "NOTA_VAULT="+vault, "NOTA_NOW=2026-11-22T10:42:00+01:00",
-		"XDG_CONFIG_HOME="+t.TempDir())
+		"XDG_CONFIG_HOME="+t.TempDir(), "NOTA_USAGE_FILE="+filepath.Join(t.TempDir(), "usage.jsonl"))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

@@ -97,6 +97,10 @@ type app struct {
 	hooks *hooks.Runner
 	// attrs are added to the command's wide log event.
 	attrs []any
+	// intent is --intent: what the caller is trying to achieve (logged only).
+	intent string
+	// results is the command's result count for the usage log.
+	results *int
 }
 
 // Main runs the CLI with args (without the program name) and returns the
@@ -112,16 +116,17 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	start := time.Now()
 	cmd, err := root.ExecuteC()
-	code := ExitOK
+	code, kind := ExitOK, ""
 	if err != nil {
 		ce := classify(err)
-		code = ce.Code
+		code, kind = ce.Code, ce.Kind
 		if ce.Kind == "usage" && ce.Hint == "" {
 			ce.Hint = usageHint(root, cmd)
 		}
 		a.printError(ce)
 	}
 	a.close()
+	a.logUsage(cmd, code, kind, time.Since(start))
 	name := "nota"
 	if cmd != nil {
 		name = cmd.CommandPath()
@@ -191,9 +196,9 @@ AI agents: run "nota guide" for how to use Nota.
 	root.AddCommand(
 		a.addCmd(), a.appendCmd(), a.editCmd(), a.attachCmd(), a.lsCmd(), a.searchCmd(), a.catCmd(), a.openCmd(), a.mvCmd(), a.folderCmd(),
 		a.rmCmd(), a.tagCmd(), a.setCmd(), a.pinCmd(), a.unpinCmd(), a.replaceCmd(), a.exportCmd(), a.importCmd(), a.inboxCmd(), a.indexCmd(), a.viewsCmd(), a.iconsCmd(), a.pluginsCmd(),
-		a.backlinksCmd(), a.tagsCmd(), a.mcpCmd(), a.hooksCmd(), a.serveCmd(),
+		a.backlinksCmd(), a.tagsCmd(), withoutUsage(a.mcpCmd()), a.hooksCmd(), a.serveCmd(),
 		a.syncCmd(), a.remoteCmd(), a.loginCmd(), a.logoutCmd(), a.devicesCmd(),
-		a.historyCmd(), a.restoreCmd(), a.trashCmd(), a.settingsCmd(), a.guideCmd(),
+		a.historyCmd(), a.restoreCmd(), a.trashCmd(), a.settingsCmd(), withoutUsage(a.guideCmd()),
 	)
 	return root
 }
