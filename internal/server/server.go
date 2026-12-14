@@ -29,6 +29,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/banjo/nota/internal/protocol"
+	"github.com/banjo/nota/internal/usage"
 )
 
 // DefaultMaxFileSize is the default size limit of one file (100 MB).
@@ -93,6 +94,10 @@ type Config struct {
 	BlobGCInterval time.Duration
 	// Version is the server's build version (shown to MCP clients).
 	Version string
+	// Usage receives a line per /mcp tool call, with the user, device
+	// and vault hashed (NOTA_SERVER_USAGE=on writes <data>/usage.jsonl).
+	// Nil logs nothing.
+	Usage *usage.Logger
 	// Now is the clock (time.Now if nil); tests move it.
 	Now func() time.Time
 }

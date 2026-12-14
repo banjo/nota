@@ -32,6 +32,7 @@ Dokku, Fly): port 8080 behind HTTPS, a persistent volume at `/data`, health chec
 | `NOTA_SERVER_SIGNUP`           | `invite`      | `invite`, `open` or `closed`.                                                                                                                            |
 | `NOTA_SERVER_TRUSTED_PROXIES`  | none          | Proxies whose `X-Forwarded-For` is trusted; `private` behind Traefik, Caddy or nginx.                                                                    |
 | `NOTA_SERVER_HOOKS`            | `off`         | `on` runs vaults' hooks on the server as shell commands. Only when every account is the owner's.                                                         |
+| `NOTA_SERVER_USAGE`            | `off`         | `on` logs every `/mcp` tool call to `<data>/usage.jsonl` (metadata, users hashed); read it with `nota serve usage`.                                      |
 | `NOTA_SERVER_MAX_FILE_SIZE`    | `100MiB`      | Largest file accepted.                                                                                                                                   |
 | `NOTA_SERVER_LOG_FORMAT`       | `text`        | `json` in the image; one wide event per request on stderr.                                                                                               |
 | `NOTA_SERVER_POLL_INTERVAL`    | `5s`          | Minimum interval between `nota login` polls.                                                                                                             |

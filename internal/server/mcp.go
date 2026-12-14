@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 
 	notamcp "github.com/banjo/nota/internal/mcp"
 	"github.com/banjo/nota/internal/protocol"
+	"github.com/banjo/nota/internal/usage"
 )
 
 // MCP over HTTP at /mcp: the same tools as `nota mcp` (internal/mcp),
@@ -36,6 +38,19 @@ type mcpCtxKey struct{}
 type mcpTarget struct {
 	ws     *workspace
 	device string
+	userID int64
+	vault  string
+}
+
+// mcpUsage is where the request's tool calls are logged: the server's
+// usage log, with the user, the device (as the session) and the vault
+// hashed.
+func (s *Server) mcpUsage(t mcpTarget) *notamcp.Usage {
+	return &notamcp.Usage{Log: s.cfg.Usage, Surface: usage.SurfaceMCPHTTP,
+		User:    usage.Hash(fmt.Sprintf("user:%d", t.userID)),
+		Session: usage.Hash(fmt.Sprintf("device:%d/%s", t.userID, t.device)),
+		Vault:   usage.Hash(fmt.Sprintf("vault:%d/%s", t.userID, t.vault)),
+		Version: s.cfg.Version, Now: s.cfg.Now}
 }
 
 func (s *Server) mcpRoutes() {
@@ -50,6 +65,9 @@ func (s *Server) mcpRoutes() {
 			return nil
 		}
 		svc := notamcp.NewServiceLocked(ed, t.ws.ix, &t.ws.mu)
+		if s.cfg.Usage != nil {
+			svc.SetUsage(s.mcpUsage(t))
+		}
 		return notamcp.NewServer(svc, s.cfg.Version, s.log.With("component", "mcp"))
 	}, &sdk.StreamableHTTPOptions{Stateless: true, Logger: s.log.With("component", "mcp")})
 	s.mux.Handle(MCPPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -92,5 +110,5 @@ func (s *Server) mcpTarget(r *http.Request) (mcpTarget, error) {
 	if err != nil {
 		return mcpTarget{}, err
 	}
-	return mcpTarget{ws: ws, device: p.Device}, nil
+	return mcpTarget{ws: ws, device: p.Device, userID: p.UserID, vault: name}, nil
 }
