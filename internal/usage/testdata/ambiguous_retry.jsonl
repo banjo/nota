@@ -1,0 +1,6 @@
+{"ts":"2026-12-13T09:00:00Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":4,"ok":false,"error_kind":"ambiguous","duration_ms":2,"agent":"opencode","session":"oc1"}
+{"ts":"2026-12-13T09:00:04Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":4,"ok":false,"error_kind":"ambiguous","duration_ms":2,"agent":"opencode","session":"oc1"}
+{"ts":"2026-12-13T09:00:08Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":0,"ok":true,"duration_ms":2,"agent":"opencode","session":"oc1"}
+{"ts":"2026-12-13T09:00:20Z","surface":"cli","cmd":"nota append","exit":0,"ok":true,"duration_ms":5,"agent":"opencode","session":"oc1"}
+{"ts":"2026-12-13T09:05:00Z","surface":"mcp-http","cmd":"move_note","ok":false,"error_kind":"ambiguous","duration_ms":3,"agent":"claude-ai","session":"h1"}
+{"ts":"2026-12-13T09:05:10Z","surface":"mcp-http","cmd":"list_notes","ok":true,"duration_ms":3,"results":3,"agent":"claude-ai","session":"h1"}

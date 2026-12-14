@@ -1,0 +1,23 @@
+Usage since 2026-12-07 12:00 UTC: 7 calls in 4 sessions
+
+Surfaces: cli 6, mcp-stdio 1
+Agents:   claude-code 4, human 2, opencode 1
+
+Command      calls  errors   p50 ms   p95 ms
+nota cat         3       0      2.0      2.0
+nota edit        1       0      6.0      6.0
+nota mv          1       1      2.0      2.0
+nota search      1       0      2.0      2.0
+read_note        1       0      1.0      1.0
+
+Errors:
+  nota mv      exists         1
+
+Searches with 0 results: 0 of 1
+Duration: median 2.0 ms, p95 6.0 ms
+Intent: 0 of 7 calls (0%)
+
+Patterns:
+  read_no_write (2): a CLI session that read a note and made no Nota write (likely a raw file edit)
+    2026-12-13 09:00 c43789fe claude-code: nota cat
+    2026-12-13 10:00 82326338 human: nota cat

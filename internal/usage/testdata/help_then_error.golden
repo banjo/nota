@@ -1,0 +1,24 @@
+Usage since 2026-12-07 12:00 UTC: 7 calls in 2 sessions
+
+Surfaces: cli 7
+Agents:   codex 5, human 2
+
+Command    calls  errors   p50 ms   p95 ms
+nota set       3       2      1.0      4.0
+nota edit      2       1      1.0      2.0
+nota ls        2       0      1.0      2.0
+
+Errors:
+  nota set   usage          2
+  nota edit  not_found      1
+
+Searches with 0 results: 0 of 0
+Duration: median 1.0 ms, p95 4.0 ms
+Intent: 0 of 7 calls (0%)
+
+Patterns:
+  help_then_error (2): --help or a usage error, then an error in the same session
+    2026-12-13 09:00 bb79d096 codex: nota edit --help → nota edit (not_found)
+    2026-12-13 09:01 bb79d096 codex: nota set (usage) → nota set (usage)
+  repeated (1): the same command 3 or more times in a row
+    2026-12-13 09:01 bb79d096 codex: nota set (usage) → nota set (usage) → nota set
