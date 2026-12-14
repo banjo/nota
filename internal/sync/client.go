@@ -163,6 +163,23 @@ func (c *Client) Changes(ctx context.Context, since int64, limit int) (protocol.
 	return out, err
 }
 
+// Snapshot opens the vault's snapshot: a tar.gz holding the manifest
+// (protocol.Snapshot) and the content of every live file. The caller
+// reads and closes it. A server without the endpoint answers 404.
+func (c *Client) Snapshot(ctx context.Context) (io.ReadCloser, error) {
+	hdr := http.Header{}
+	hdr.Set("Accept", "application/gzip")
+	res, err := c.do(ctx, "GET", protocol.SnapshotPath(c.Vault), hdr, nil)
+	if err != nil {
+		return nil, err
+	}
+	if ct := res.Header.Get("Content-Type"); ct != "application/gzip" {
+		res.Body.Close()
+		return nil, fmt.Errorf("sync: snapshot: unexpected content type %q", ct)
+	}
+	return res.Body, nil
+}
+
 // Get downloads the current content of a file and its entry. The content
 // is checked against the hash the server sent.
 func (c *Client) Get(ctx context.Context, p string) (protocol.Entry, []byte, error) {

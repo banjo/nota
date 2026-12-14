@@ -153,7 +153,7 @@ func (pf *prefetcher) release(f *fetch) {
 }
 
 // wait blocks until f is done and returns what Get returned.
-func (pf *prefetcher) wait(ctx context.Context, f *fetch) (protocol.Entry, []byte, error) {
+func (f *fetch) wait(ctx context.Context) (protocol.Entry, []byte, error) {
 	select {
 	case <-f.done:
 		return f.ent, f.data, f.err
