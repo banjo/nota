@@ -8,6 +8,8 @@ stdout '"icon": "pen"'
 stdout '"where": \{\s+"status": "draft"\s+\}'
 stdout '"file": ".nota/views/drafts.yaml"'
 stdout '"count": 3'
+# expand only changes the app's sidebar; --json shows it.
+stdout -count=1 '"expand": "folder"'
 
 # ls --view runs a view by id or name, with its sort.
 nota ls --view drafts
@@ -33,6 +35,9 @@ stderr 'no view "nope"; see `nota views`'
 cp broken.yaml vault/.nota/views/zz.yaml
 exitcode 1 nota views
 stderr '.nota/views/zz.yaml'
+cp bad-expand.yaml vault/.nota/views/zz.yaml
+exitcode 1 nota views
+stderr 'zz.yaml: expand: "tree" is not a known value'
 
 -- vault/.nota/views/drafts.yaml --
 name: Drafts
@@ -43,6 +48,7 @@ sort: updated desc
 name: Mina projekt
 tag: projekt
 sort: title desc
+expand: folder
 -- vault/.nota/views/empty.yaml --
 name: Tom
 where:
@@ -73,6 +79,9 @@ status: done
 # Gamma
 -- broken.yaml --
 sort: sideways
+-- bad-expand.yaml --
+name: Z
+expand: tree
 -- views.txt --
 drafts   Drafts        3
 projekt  Mina projekt  2
