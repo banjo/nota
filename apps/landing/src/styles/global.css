@@ -4,10 +4,10 @@
 @import "@nota/ui/tokens.css";
 
 @font-face {
-  font-family: "Inter";
-  /* Latin subset of Inter 4 (opsz + wght 400–750), ~42 kB. */
-  src: url("/fonts/inter-latin.woff2") format("woff2");
-  font-weight: 400 750;
+  font-family: "Epilogue";
+  /* Latin subset of Epilogue (wght 400–700), ~36 kB, SIL OFL. */
+  src: url("/fonts/epilogue-latin.woff2") format("woff2");
+  font-weight: 400 700;
   font-display: swap;
 }
 
@@ -19,13 +19,14 @@
 }
 
 :root {
-  --sans: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --sans: "Epilogue", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
   /* Page-only colours on top of the app's tokens. */
-  --page: #f7f7f5;
+  --page: #fdfdfc;
+  --well: var(--sidebar);
   --muted: var(--muted-foreground);
   --term-bg: #1b1c20;
   --term-fg: #d8d7d2;
@@ -73,8 +74,7 @@ body {
   margin: 0;
   background: var(--page);
   color: var(--text);
-  font: 400 16px/1.55 var(--sans);
-  font-feature-settings: "cv11", "ss01";
+  font: 400 17px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -93,12 +93,23 @@ pre {
 h1,
 h2,
 h3 {
+  margin: 0;
   color: var(--foreground);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
   text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 .wrap {
-  width: min(1160px, 100% - 40px);
+  width: min(1200px, 100% - 48px);
   margin-inline: auto;
 }
 
@@ -132,26 +143,6 @@ h3 {
   border-radius: 6px;
 }
 
-/* Section rhythm: every block after the hero gets the same air. */
-.section {
-  padding-top: clamp(88px, 11vw, 140px);
-}
-
-.sec-title {
-  margin: 0;
-  font-size: clamp(32px, 4.2vw, 52px);
-  line-height: 1.02;
-  font-weight: 700;
-  letter-spacing: -0.032em;
-}
-
-.sec-lead {
-  margin: 18px 0 0;
-  max-width: 30em;
-  font-size: 17px;
-  color: var(--muted);
-}
-
 /* Buttons and the copyable command line */
 .btn {
   display: inline-flex;
@@ -161,7 +152,7 @@ h3 {
   height: 44px;
   padding: 0 18px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 10px;
   font: 600 15px var(--sans);
   text-decoration: none;
   white-space: nowrap;
@@ -188,8 +179,8 @@ h3 {
 }
 
 .btn-ghost {
-  background: transparent;
-  color: var(--text);
+  background: var(--well);
+  color: var(--foreground);
   box-shadow: 0 0 0 1px var(--hairline) inset;
 }
 
@@ -220,8 +211,8 @@ h3 {
   max-width: 100%;
   min-width: 0;
   padding: 6px 6px 6px 16px;
-  border-radius: 12px;
-  background: var(--background);
+  border-radius: 10px;
+  background: var(--well);
   box-shadow: 0 0 0 1px var(--hairline);
   font-size: 14px;
 }
@@ -298,31 +289,12 @@ h3 {
   }
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--chip);
-  color: var(--chip-foreground);
-  font-size: 12.5px;
-}
-
-.dots {
-  display: flex;
-  gap: 7px;
-}
-
-.dots i {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--hairline);
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn:active,
+  .copy,
+  .copy:active {
+    transition: none;
+    transform: none;
   }
 }

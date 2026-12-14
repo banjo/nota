@@ -1,0 +1,77 @@
+---
+// The app as it ships, in the page's mode: the light capture in light
+// mode, the dark one in dark. The dark image is lazy, so a light visit
+// never downloads it.
+---
+
+<section class="wrap show" aria-label="The app">
+  <div class="frame">
+    <p class="cap">The desktop app, as it ships. Open source, MIT.</p>
+    <div class="shot">
+      <img
+        class="light"
+        src="/app-light.png"
+        width="1278"
+        height="770"
+        alt="The Nota desktop app: a sidebar with inbox, views and folders, and the note Standup, Friday with tags, a status and a to-do list"
+      />
+      <img
+        class="dark"
+        src="/app-dark.png"
+        width="1278"
+        height="770"
+        loading="lazy"
+        alt="The Nota desktop app in dark mode: a sidebar with inbox, views and folders, and the note Standup, Friday"
+      />
+    </div>
+  </div>
+</section>
+
+<style>
+  .show {
+    padding-bottom: clamp(80px, 10vw, 112px);
+  }
+
+  .frame {
+    padding: clamp(16px, 3.4vw, 40px) clamp(16px, 3.4vw, 40px) 0;
+    border-radius: 20px;
+    background: var(--well);
+    box-shadow: 0 0 0 1px var(--hairline) inset;
+  }
+
+  .cap {
+    margin: 0 0 24px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .shot {
+    overflow: hidden;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 0 0 1px var(--hairline);
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .dark,
+  :global(:root[data-mode="dark"]) .light {
+    display: none;
+  }
+
+  :global(:root[data-mode="dark"]) .dark {
+    display: block;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-mode]):not([data-theme="light"])) .light {
+      display: none;
+    }
+    :global(:root:not([data-mode]):not([data-theme="light"])) .dark {
+      display: block;
+    }
+  }
+</style>
