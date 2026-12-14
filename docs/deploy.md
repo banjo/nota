@@ -54,6 +54,7 @@ since shared notes.
 | `NOTA_SERVER_BLOB_GC_INTERVAL` | `off` | run [blob garbage collection](#blob-garbage-collection) this often, e.g. `24h` or `7d` (at least `1m`); the first pass is one interval after start |
 | `NOTA_SERVER_BLOBS` | `/data/blobs` | `s3://bucket/prefix` keeps file contents in an S3-compatible bucket; see [Blobs in a bucket](#blobs-in-a-bucket) |
 | `NOTA_SERVER_S3_ENDPOINT` | AWS S3 | the bucket's service, e.g. `https://<account>.r2.cloudflarestorage.com` |
+| `NOTA_SERVER_BLOB_CACHE` | `1GB` | with a bucket: the size of the local cache of blobs read from it (`/data/blob-cache`), e.g. `2GB`; `0` or `off` disables it. See [Blobs in a bucket](#blobs-in-a-bucket) |
 | `NOTA_SERVER_S3_REGION` | `auto` with an endpoint, else `$AWS_REGION` or `us-east-1` | the region requests are signed for |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | – | the bucket's credentials |
 
@@ -170,6 +171,15 @@ an upload is signed with its SHA-256, which is its name, so the service
 checks the bytes. Keep the bucket private: the server reads it with its
 credentials and never hands out bucket URLs. `blobs gc`, `vault rm` and
 `user rm` delete in the bucket as they do on disk.
+
+Every file a client downloads would otherwise be a round trip to the
+bucket, so the server keeps a local copy of the blobs it reads (and
+uploads) in `/data/blob-cache`, checked against their hash, up to
+`NOTA_SERVER_BLOB_CACHE` (default `1GB`; the least recently used go
+first). Blobs never change under their hash, so the cache is never
+stale; the bucket stays the truth, and deleting the directory only
+costs refetches. Cached blobs also answer `Range` requests (video
+seeking), which a bucket stream does not. `0` or `off` turns it off.
 
 Move an existing server's blobs into the bucket with
 `nota serve blobs migrate`, which copies what the bucket lacks and

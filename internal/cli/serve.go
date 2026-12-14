@@ -59,6 +59,9 @@ const (
 	// EnvServerS3Region signs the requests (default $AWS_REGION, auto
 	// with an endpoint, us-east-1 on AWS).
 	EnvServerS3Region = "NOTA_SERVER_S3_REGION"
+	// EnvServerBlobCache caps the local cache of bucket blobs in
+	// <data>/blob-cache, e.g. 2GB (default 1GB; 0 or off disables it).
+	EnvServerBlobCache = "NOTA_SERVER_BLOB_CACHE"
 )
 
 type serveFlags struct {
@@ -117,7 +120,10 @@ Everything the server keeps is in the data directory (--data): the
 SQLite database nota.db and the blob store blobs/, or with
 $NOTA_SERVER_BLOBS=s3://bucket/prefix the file contents in an
 S3-compatible bucket (Cloudflare R2, AWS S3, MinIO; see docs/deploy.md
-for $NOTA_SERVER_S3_ENDPOINT and the credentials). Settings can come
+for $NOTA_SERVER_S3_ENDPOINT and the credentials). Blobs read from a
+bucket are cached in <data>/blob-cache, up to $NOTA_SERVER_BLOB_CACHE
+(default 1GB, least recently used go first; 0 or off disables it), so
+a file is fetched from the bucket once. Settings can come
 from the environment instead of flags: $NOTA_SERVER_ADDR,
 $NOTA_SERVER_DATA, $NOTA_SERVER_MAX_FILE_SIZE, $NOTA_SERVER_LOG_FORMAT.
 
@@ -614,6 +620,10 @@ func (a *app) runServe(cmd *cobra.Command, f *serveFlags) error {
 	if cfg.Blobs, err = blobStore(dir); err != nil {
 		return err
 	}
+	cacheMax, err := blobCacheSize()
+	if err != nil {
+		return err
+	}
 	format := f.logFormat
 	if format == "" {
 		format = envOr(EnvServerLogFormat, "text")
@@ -632,6 +642,15 @@ func (a *app) runServe(cmd *cobra.Command, f *serveFlags) error {
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	cfg.Logger, cfg.Version = log, Version
+	// A bucket is a round trip away: keep what was read from it on
+	// local disk. Local blobs need no cache.
+	if _, local := cfg.Blobs.(*server.DiskBlobs); !local && cacheMax > 0 {
+		if cfg.Blobs, err = server.NewCachedBlobs(cfg.Blobs, filepath.Join(dir, "blob-cache"), cacheMax, log); err != nil {
+			return err
+		}
+	} else {
+		cacheMax = 0
+	}
 	srv, err := server.New(ctx, cfg)
 	if err != nil {
 		return err
@@ -642,7 +661,7 @@ func (a *app) runServe(cmd *cobra.Command, f *serveFlags) error {
 			"max_file_size", maxSize, "version", Version,
 			"public_url", cfg.PublicURL, "web_origins", strings.Join(cfg.WebOrigins, ","), "rp_id", cfg.RPID,
 			"signup", string(cfg.Signup), "trusted_proxies", len(cfg.TrustedProxies), "hooks", cfg.Hooks,
-			"blob_gc_interval", cfg.BlobGCInterval.String())
+			"blob_gc_interval", cfg.BlobGCInterval.String(), "blob_cache", cacheMax)
 		if f.addrFile != "" {
 			if err := os.WriteFile(f.addrFile, []byte(ln.String()+"\n"), 0o644); err != nil {
 				log.Error("write --addr-file", "err", err)
@@ -752,6 +771,23 @@ func blobStore(dataDir string) (server.BlobStore, error) {
 		return nil, usageErr("$%s: %v", EnvServerBlobs, err)
 	}
 	return b, nil
+}
+
+// blobCacheSize reads $NOTA_SERVER_BLOB_CACHE: the cap of the local
+// cache of bucket blobs in bytes, 0 when it is off.
+func blobCacheSize() (int64, error) {
+	spec := strings.TrimSpace(os.Getenv(EnvServerBlobCache))
+	switch strings.ToLower(spec) {
+	case "":
+		return server.DefaultBlobCache, nil
+	case "0", "off":
+		return 0, nil
+	}
+	n, err := parseSize(spec)
+	if err != nil {
+		return 0, usageErr("$%s: %v (or 0/off to disable)", EnvServerBlobCache, err)
+	}
+	return n, nil
 }
 
 // blobsName is how logs name a store: s3://bucket/prefix or the directory.
