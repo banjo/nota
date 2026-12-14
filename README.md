@@ -113,6 +113,11 @@ The full command list, configuration and exit codes are in [docs/cli.md](docs/cl
 With Claude Code: `claude mcp add nota -- nota mcp`. The tools, resources and the HTTP
 endpoint of the sync server are in [docs/agents.md](docs/agents.md).
 
+Privacy: the CLI and MCP keep a usage log on your machine (on by default, metadata only: which
+command, whether it failed, how long it took; no queries, paths or note content), so you can
+see with `nota usage` how agents use Nota. Nothing is sent anywhere. `NOTA_USAGE=off` turns it
+off.
+
 To teach your agent how to use Nota (CLI or MCP, views, hooks, themes, sync), add the skill:
 
 ```sh

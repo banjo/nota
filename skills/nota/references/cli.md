@@ -15,6 +15,12 @@ flags; this file covers what an agent needs around it.
   `nota ls --verbose 2>&1 >/dev/null | grep 'msg=vault'` (the `dir=` field).
 - Flags go before positional arguments when an argument starts with `-` (tags, search
   exclusions): `nota tag --json Plan +a -b`, `nota search --json -- plan -draft`.
+- `--intent "…"` (or `NOTA_INTENT`) on any command says what you are trying to achieve for the
+  user, in one sentence: the goal, not the action. It changes nothing and only goes into the
+  local usage log. Set `NOTA_AGENT=<name>` if Nota cannot tell which agent you are.
+- When a command did not do what you needed, or you had to work around it:
+  `nota feedback --tool "nota edit" --kind missing "what happened"` (`bug`, `missing`,
+  `confusing`, `other`). It is written to the local usage log; nothing is sent.
 
 ## Commands
 
@@ -136,3 +142,7 @@ can use it to show the user something:
 - `nota login`, `remote`, `sync`, `devices`, `history`, `restore`, `logout`: see
   [sync.md](sync.md).
 - `nota serve`: see [server.md](server.md).
+- `nota usage [--since 7d] [--json]` summarises the local usage log (calls per agent, errors,
+  empty searches, intent coverage, patterns, feedback); `nota usage tail|path|clear`. The log is
+  on by default with metadata only; `NOTA_USAGE=off` turns it off, `NOTA_USAGE=full` also records
+  argument values.

@@ -256,3 +256,22 @@ modification time.
 - `nota trash rm <note> --yes` deletes one for good; `nota trash empty --yes` deletes them all,
   or with `--older 30d` (also `2w`, `12h`) only those deleted longer ago than that.
 
+## Usage log
+
+Every command and MCP tool call appends one JSON line to a local usage log,
+`$XDG_STATE_HOME/nota/usage.jsonl` (default `~/.local/state/nota/usage.jsonl` on every OS;
+`$NOTA_USAGE_FILE` overrides it). It is metadata only: command, flag names, exit code or error
+kind, duration, result count, agent, session, intent and a hash of the vault path; never
+queries, note paths or content. It never leaves the machine and is never in a vault.
+
+- `NOTA_USAGE=off` (or `usage = false` in `config.toml`) turns it off; `NOTA_USAGE=full` also
+  records argument values.
+- `--intent "…"` (or `NOTA_INTENT`) on any command records what the caller was trying to do.
+  `NOTA_AGENT` names the agent, `NOTA_SESSION` groups calls into one session.
+- `nota usage [--since 7d] [--json]` prints a summary: calls per surface and agent, errors and
+  durations per command, searches with no results, intent coverage, patterns that point at a
+  problem and the latest feedback. `nota usage tail` follows new lines, `nota usage path` prints
+  where the log is, `nota usage clear` deletes it.
+- `nota feedback "…" [--tool <command>] [--kind bug|missing|confusing|other]` writes feedback to
+  the log (`-` reads it from stdin).
+

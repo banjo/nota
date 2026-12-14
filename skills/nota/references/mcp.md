@@ -54,6 +54,12 @@ are structured JSON; failures come back as tool errors with a readable message.
 | `get_backlinks`      | `note`                                                                                               | Notes linking here via wikilinks, embeds or Markdown links.                                                                            |
 | `list_trash`         | none                                                                                                 | Deleted notes in `.trash/`: `path` there, `from`, `deletedAt`, newest first.                                                           |
 | `restore_note`       | `note`, `folder?`                                                                                    | `note` is a trash `path` or the `from` path. Back where it was, or into `folder`; fails if a note has taken the path.                  |
+| `send_feedback`      | `message`, `tool?`, `kind?` (`bug`, `missing`, `confusing`, `other`)                                 | Tell the developers a tool did not do what you needed. Written to the local usage log only.                                            |
+
+Every tool also takes an optional `intent`: one sentence on what you are trying to achieve for
+the user, the goal, not the action ("File the meeting notes from Monday", not "call move_note").
+It changes nothing about the call and is only written to the usage log of whoever runs the
+server, so leave it out rather than fill it with boilerplate.
 
 There is no delete, empty-trash, folder-rename, export, import or file-upload tool. For those, use
 the CLI (`nota rm`, `nota trash empty`, `nota folder rename`, `nota export`, `nota import`, a file
