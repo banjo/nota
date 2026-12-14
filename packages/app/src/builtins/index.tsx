@@ -1,5 +1,6 @@
 import {
   ArchiveRestore,
+  ChevronsDownUp,
   BookOpen,
   Code2,
   ExternalLink,
@@ -20,6 +21,7 @@ import {
   Images,
   Inbox,
   Link2,
+  LocateFixed,
   ListTree,
   PanelLeft,
   PenLine,
@@ -62,6 +64,7 @@ import { requestFind } from "../lib/find.ts";
 import { cursorFile, requestAttach, requestToggleEmbed } from "../lib/attach.ts";
 import { findFile } from "../editorHandlers.ts";
 import { baseFolder } from "../lib/folders.ts";
+import { collapseAllFolders, revealNote } from "../lib/locate.ts";
 import { focusNoteTitle } from "../components/RowMenu.tsx";
 import { openHistory } from "../components/History.tsx";
 import { openIconPicker } from "../components/IconPicker.tsx";
@@ -211,6 +214,23 @@ export function registerBuiltins(r: Registry): () => void {
         });
         useUI.getState().openPalette("newFolder", baseFolder(ctx.route, tree.inbox));
       },
+    }),
+    r.register("command", {
+      id: "note.reveal",
+      title: "Reveal open note in folders",
+      group: "Notes",
+      keywords: ["locate", "find", "show", "tree", "sidebar", "folder", "hitta", "visa", "mapp"],
+      icon: LocateFixed,
+      when: (ctx) => !!ctx.notePath,
+      run: (ctx) => revealNote(ctx.notePath!),
+    }),
+    r.register("command", {
+      id: "folders.collapseAll",
+      title: "Collapse all folders",
+      group: "Notes",
+      keywords: ["close", "fold", "tree", "sidebar", "folder", "stäng", "fäll ihop", "mapp"],
+      icon: ChevronsDownUp,
+      run: () => collapseAllFolders(),
     }),
     r.register("command", {
       id: "note.pin",

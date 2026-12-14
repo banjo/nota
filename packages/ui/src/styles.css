@@ -89,6 +89,9 @@
   --animate-sheet-in: sheet-in 300ms var(--ease-drawer);
   --animate-sheet-out: sheet-out 200ms var(--ease-out) forwards;
   --animate-fade-out: fade-out 200ms var(--ease-out) forwards;
+  /* A revealed sidebar row: lit at once, then fading (only opacity, so
+     reduced motion keeps it as is). */
+  --animate-locate: locate 1200ms var(--ease-out) forwards;
 }
 
 /* Plain variables too: inline styles (sheet drag) and env() use them. */
@@ -142,6 +145,15 @@
   }
 }
 @keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes locate {
+  0%,
+  35% {
+    opacity: 1;
+  }
   to {
     opacity: 0;
   }

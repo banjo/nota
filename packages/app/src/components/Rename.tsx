@@ -7,7 +7,7 @@ import { renameFolder, renameNote } from "../actions.ts";
 import { useClient } from "../context.ts";
 import { checkFolderRename, checkNoteRename, nameOf, type RenameTarget } from "../lib/rename.ts";
 import { useTree } from "../queries.ts";
-import { showNav } from "../lib/history.ts";
+import { showFolderTree } from "../lib/locate.ts";
 import { useUI } from "../state.ts";
 
 // Renaming in the tree, where the row is: the row turns into a name
@@ -18,13 +18,10 @@ import { useUI } from "../state.ts";
 export const useRename = create<{ target: RenameTarget | null }>(() => ({ target: null }));
 
 export const startRename = (target: RenameTarget) => {
-  const ui = useUI.getState();
-  ui.toggle("section:folders", true);
-  ui.reveal(`${target.path}/_`);
   // A phone shows one pane at a time; the field lives in the tree. With
   // history, in the same entry: Back after the rename skips the old name.
-  if (ui.pane === "main" && !showNav()) ui.back();
-  if (!ui.sidebarOpen) ui.toggleSidebar();
+  showFolderTree();
+  useUI.getState().reveal(`${target.path}/_`);
   useRename.setState({ target });
 };
 
