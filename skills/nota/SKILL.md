@@ -21,6 +21,9 @@ machines.
    `go install github.com/banjo/nota/cmd/nota@latest`. To connect MCP, see
    [references/mcp.md](references/mcp.md).
 
+Without this skill installed, `nota guide` prints it from the binary and `nota guide <topic>`
+prints a reference (`nota guide --list`). Errors carry a `hint` with the next step.
+
 | Task                 | MCP tool                                  | CLI                                               |
 | -------------------- | ----------------------------------------- | ------------------------------------------------- |
 | Find by content      | `search_notes`                            | `nota search <query> --json`                      |

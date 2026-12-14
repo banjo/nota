@@ -2,7 +2,8 @@
 
 `nota` is one binary: the CLI, `nota mcp` (MCP over stdio) and `nota serve` (the sync
 server). Every command takes `--json` (errors then go to stderr as JSON too) and
-`--verbose`; `nota <command> --help` has the details.
+`--verbose`; `nota <command> --help` has the details. `nota guide` prints the guide for AI
+agents (the [agent skill](../skills/nota/SKILL.md), built in).
 
 ```sh
 nota add "Buy milk" --tag shopping            # New note in Inbox/.
@@ -43,7 +44,8 @@ nota completion zsh > "${fpath[1]}/_nota"
 ```
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 ambiguous note reference, 5 target
-exists or differs only in case.
+exists or differs only in case. An error with a known next step prints it as `hint: …` on a
+second line (`"hint"` in the JSON error).
 
 ## The vault
 

@@ -6,7 +6,8 @@ flags; this file covers what an agent needs around it.
 ## Calling it
 
 - Pass `--json` on every command. Results go to stdout as JSON; errors go to stderr as
-  `{"error":{"code":"not_found","message":"…"}}`.
+  `{"error":{"code":"not_found","message":"…","hint":"…"}}`. `hint` (when present) is the next
+  step: the command to find a note, the subcommand's usage, what to do on a conflict.
 - Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 ambiguous note reference, 5 target exists
   or differs only in case.
 - The vault is `--vault <dir>`, else `$NOTA_VAULT`, else `vault = "…"` in

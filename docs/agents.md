@@ -14,6 +14,11 @@ it into Claude Code, OpenCode, Codex, Cursor and others with:
 npx skills add banjo/nota
 ```
 
+An agent without the skill can read the same guide from the binary: `nota guide` prints it,
+`nota guide <topic>` prints one of its references, `nota guide --list` lists them. The MCP
+server sends the working rules as its `instructions` when a client connects, and tool errors
+end with a `hint:` line when the next step is known.
+
 ## Over stdio
 
 `nota mcp` is a Model Context Protocol server on stdio. Add it to your MCP client:
