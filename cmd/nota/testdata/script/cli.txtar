@@ -4,6 +4,15 @@ stdout 'nota manages a vault of plain markdown notes'
 stdout '^  add\s+Create a note'
 stdout '^  search\s+Full-text search'
 stdout '--json\s+print JSON'
+stdout 'AI agents: run "nota guide"'
+nota guide
+stdout '^# Nota$'
+! stdout '^name: nota'
+nota guide --list
+stdout '^cli\s+'
+exitcode 2 nota guide bogus
+stderr 'no guide topic "bogus"'
+stderr '^hint: topics: .*cli'
 nota --version
 stdout '^nota version dev$'
 nota help set

@@ -41,6 +41,8 @@ type Error struct {
 	Kind    string   `json:"code"`
 	Message string   `json:"message"`
 	Matches []string `json:"matches,omitempty"`
+	// Hint is the concrete next step, when there is one.
+	Hint string `json:"hint,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -136,7 +138,9 @@ func (a *app) printError(e *Error) {
 	for _, m := range e.Matches {
 		fmt.Fprintf(a.stderr, "  %s\n", m)
 	}
-	if e.Code == ExitUsage && e.Kind == "usage" {
+	if e.Hint != "" {
+		fmt.Fprintf(a.stderr, "hint: %s\n", e.Hint)
+	} else if e.Code == ExitUsage && e.Kind == "usage" {
 		fmt.Fprintln(a.stderr, "Run 'nota --help' for usage.")
 	}
 }
@@ -163,6 +167,9 @@ Every command prints JSON with --json.`,
 			slog.SetDefault(a.log)
 		},
 	}
+	root.SetUsageTemplate(root.UsageTemplate() + `{{if not .HasParent}}
+AI agents: run "nota guide" for how to use Nota.
+{{end}}`)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageErr("%v", err) })
 	pf := root.PersistentFlags()
 	pf.StringVar(&a.vaultFlag, "vault", "", "vault directory (overrides $NOTA_VAULT and the config file)")
@@ -175,7 +182,7 @@ Every command prints JSON with --json.`,
 		a.rmCmd(), a.tagCmd(), a.setCmd(), a.pinCmd(), a.unpinCmd(), a.replaceCmd(), a.exportCmd(), a.importCmd(), a.inboxCmd(), a.indexCmd(), a.viewsCmd(), a.iconsCmd(), a.pluginsCmd(),
 		a.backlinksCmd(), a.tagsCmd(), a.mcpCmd(), a.hooksCmd(), a.serveCmd(),
 		a.syncCmd(), a.remoteCmd(), a.loginCmd(), a.logoutCmd(), a.devicesCmd(),
-		a.historyCmd(), a.restoreCmd(), a.trashCmd(), a.settingsCmd(),
+		a.historyCmd(), a.restoreCmd(), a.trashCmd(), a.settingsCmd(), a.guideCmd(),
 	)
 	return root
 }
