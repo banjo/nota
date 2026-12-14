@@ -174,6 +174,11 @@ export function createMemoryClient(
     if (q.view) {
       const v = opts.views?.find((x) => x.id === q.view);
       if (v?.tag) list = list.filter((n) => n.tags.includes(v.tag!));
+      for (const [k, val] of Object.entries(v?.where ?? {}))
+        list = list.filter(
+          (n) => scalar(n.properties[k]).toLowerCase() === String(val).toLowerCase(),
+        );
+      if (v?.sort && !q.sort) q = { ...q, sort: v.sort };
     }
     for (const w of q.where ?? []) {
       const neg = w.includes("!=");

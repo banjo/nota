@@ -161,3 +161,51 @@ export const VIEWS: ViewInfo[] = [
     count: 0,
   },
 ];
+
+/** Hubs (?vault=hubs): folder notes with sub-notes, for the expand: folder view. */
+export function hubsVault(): SeedNote[] {
+  const r = rng(4);
+  const hub = (path: string, updated: string): SeedNote => ({
+    path,
+    body: `# ${path.split("/").pop()!.replace(/\.md$/, "")}\n\n${sentence(r)}\n`,
+    properties: { type: "hub", updated },
+  });
+  const note = (path: string): SeedNote => ({
+    path,
+    body: `# ${path.split("/").pop()!.replace(/\.md$/, "")}\n\n${sentence(r)}\n`,
+    properties: { updated: "2026-11-10T08:00:00Z" },
+  });
+  return [
+    hub("Projects/Garden/Garden.md", "2026-11-22T08:00:00Z"),
+    note("Projects/Garden/Seeds.md"),
+    note("Projects/Garden/Plans/Raised beds - plan.md"),
+    note("Projects/Garden/Plans/Watering - plan.md"),
+    note("Projects/Garden/Lessons/Soil.md"),
+    hub("Projects/Website/Website.md", "2026-11-21T08:00:00Z"),
+    note("Projects/Website/Plans/Launch - plan.md"),
+    note("Projects/Website/Lessons/Caching.md"),
+    note("Projects/Website/Lessons/Fonts.md"),
+    // Case differs: still a folder note.
+    hub("Areas/Home Lab/Home lab.md", "2026-11-20T08:00:00Z"),
+    note("Areas/Home Lab/Plans/Backups - plan.md"),
+    note("Areas/Home Lab/Lessons/Power.md"),
+    // In a general folder: a hub, but it must not unfold Health.
+    hub("Areas/Health/Massage card.md", "2026-11-19T08:00:00Z"),
+    note("Areas/Health/Doctor.md"),
+    note("Areas/Health/Running.md"),
+    note("Inbox/Call the plumber.md"),
+  ];
+}
+
+export const HUB_VIEWS: ViewInfo[] = [
+  {
+    id: "hubs",
+    name: "Hubs",
+    // No icon: the in-memory client has no svg to draw one with.
+    where: { type: "hub" },
+    sort: "title asc",
+    expand: "folder",
+    file: ".nota/views/hubs.yaml",
+    count: 0,
+  },
+];
