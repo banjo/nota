@@ -20,8 +20,8 @@ import { useLongPress } from "../lib/longPress.ts";
 import { attachmentsRow } from "../lib/notes.ts";
 import { useClient } from "../context.ts";
 import { FoldersHeaderActions } from "../components/FoldersHeader.tsx";
-import { NoteRow } from "../components/NoteRow.tsx";
 import { Row, SectionHeader } from "../components/Row.tsx";
+import { ViewNotes } from "../components/ViewNotes.tsx";
 import { useInbox, useList, useTags, useTreeValue, useViews } from "../queries.ts";
 import { type Route, useUI } from "../state.ts";
 
@@ -152,7 +152,7 @@ function ViewRow({ view }: { view: ViewInfo }) {
           navigate({ kind: "list", list: { type: "view", id: view.id, name: view.name } });
         }}
       />
-      {open ? (notes.data ?? []).map((n) => <NoteRow key={n.path} note={n} depth={2} />) : null}
+      {open ? <ViewNotes viewId={view.id} expand={view.expand} notes={notes.data ?? []} /> : null}
     </>
   );
 }
