@@ -18,9 +18,12 @@ import (
 )
 
 // hookTransport lets a test act on file downloads and on the change
-// feed, and counts how many downloads run at once.
+// feed, and counts how many downloads run at once. It answers 404 to
+// the snapshot unless snapshot is set, so a first pull goes file by
+// file, as against a server without the endpoint.
 type hookTransport struct {
-	rt http.RoundTripper
+	rt       http.RoundTripper
+	snapshot bool
 	// get runs before a file GET is sent; a non-nil response replaces
 	// the server's.
 	get func(p string) *http.Response
@@ -41,6 +44,9 @@ func filePathOf(r *http.Request) (string, bool) {
 }
 
 func (h *hookTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !h.snapshot && strings.HasSuffix(r.URL.Path, "/snapshot") {
+		return errResponse(http.StatusNotFound, protocol.CodeNotFound), nil
+	}
 	if p, ok := filePathOf(r); ok {
 		n := h.running.Add(1)
 		defer h.running.Add(-1)

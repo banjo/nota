@@ -135,6 +135,22 @@ type Changes struct {
 	More bool `json:"more"`
 }
 
+// Snapshot is the manifest of GET /v1/vaults/{vault}/snapshot, the
+// first member of the archive (named SnapshotManifest). It is the state
+// of every path at Cursor, in version order, exactly what
+// changes?since=0 lists when the vault holds still; the members after it
+// carry the content of live files, named SnapshotFilePrefix + path.
+type Snapshot struct {
+	Cursor  int64   `json:"cursor"`
+	Entries []Entry `json:"entries"`
+}
+
+// Names inside a snapshot archive.
+const (
+	SnapshotManifest   = ".nota-snapshot.json"
+	SnapshotFilePrefix = "files/"
+)
+
 // DefaultChangesLimit and MaxChangesLimit bound a page of changes.
 const (
 	DefaultChangesLimit = 500
@@ -315,6 +331,9 @@ func VaultsPath() string { return "/v1/vaults" }
 
 // ChangesPath is GET ?since=&limit=.
 func ChangesPath(vault string) string { return "/v1/vaults/" + url.PathEscape(vault) + "/changes" }
+
+// SnapshotPath is GET of the whole vault as a tar.gz (see Snapshot).
+func SnapshotPath(vault string) string { return "/v1/vaults/" + url.PathEscape(vault) + "/snapshot" }
 
 // FilePath is GET, PUT and DELETE of one file.
 func FilePath(vault, p string) string {

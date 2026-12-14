@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/banjo/nota/internal/protocol"
 )
 
 // The examples of the AWS documentation, "Signature Calculations for the
@@ -84,6 +86,20 @@ func TestS3BlobsRetries(t *testing.T) {
 	f.fail(http.StatusForbidden, 1)
 	if err := b.Delete(context.Background(), h); err == nil || !strings.Contains(err.Error(), "AccessDenied") {
 		t.Fatalf("403 with a body: %v", err)
+	}
+}
+
+// An empty file is a PUT with Content-Length: 0, not a chunked body
+// (which S3 refuses).
+func TestS3BlobsEmpty(t *testing.T) {
+	f := newFakeS3(t)
+	b := f.store(t, "")
+	h, n, err := b.Put(context.Background(), strings.NewReader(""), 0)
+	if err != nil || n != 0 || h != protocol.Hash(nil) {
+		t.Fatalf("put: %s %d %v", h, n, err)
+	}
+	if _, ok := f.obj[h[:2]+"/"+h]; !ok {
+		t.Fatal("not stored")
 	}
 }
 

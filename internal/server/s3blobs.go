@@ -303,6 +303,11 @@ func (s *S3Blobs) do(ctx context.Context, method, key string, q url.Values, body
 				return nil, err
 			}
 			rd = io.NopCloser(body) // keep the client from closing the temp file
+			if size == 0 {
+				// Go sends a non-nil body of length 0 chunked (length
+				// unknown), which S3 refuses: an empty file needs NoBody.
+				rd = http.NoBody
+			}
 		}
 		req, err := http.NewRequestWithContext(ctx, method, u.String(), rd)
 		if err != nil {

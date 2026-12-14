@@ -368,7 +368,9 @@ func (e *Engine) pass(ctx context.Context, res *Result) error {
 			return err
 		}
 	}
-	return e.pull(ctx, res)
+	// A device that never synced (no cursor, no rows before this pass's
+	// pushes) downloads the vault in one archive first.
+	return e.pull(ctx, res, e.st.cursor() == 0 && len(rows) == 0)
 }
 
 // record stores content as synced at a version: the merge base first, so
@@ -635,7 +637,15 @@ func (e *Engine) pushMove(ctx context.Context, from, to string, r, toRow fileSta
 // is tried again.
 var errHold = errors.New("hold")
 
-func (e *Engine) pull(ctx context.Context, res *Result) error {
+func (e *Engine) pull(ctx context.Context, res *Result, fresh bool) error {
+	if fresh {
+		held, err := e.snapshot(ctx, res)
+		if err != nil || held {
+			// An entry that could not be applied is retried by the next
+			// pass, which pulls from just before it.
+			return err
+		}
+	}
 	cursor := e.st.cursor()
 	hold := int64(-1)
 	save := func() error {
@@ -660,7 +670,7 @@ func (e *Engine) pull(ctx context.Context, res *Result) error {
 		pf := e.newPrefetcher(ctx, ch.Entries)
 		for i, en := range ch.Entries {
 			f := pf.take(i)
-			err := e.apply(ctx, en, movedTo, pf, f, res)
+			err := e.apply(ctx, en, movedTo, f, res)
 			if f != nil {
 				pf.release(f)
 			}
@@ -692,9 +702,9 @@ func (e *Engine) pull(ctx context.Context, res *Result) error {
 
 // apply brings one entry of the change feed to the local vault, unless
 // the file has local changes (those are merged when they are pushed). f
-// is the entry's download started by pf, if any; without one apply
-// downloads the file itself.
-func (e *Engine) apply(ctx context.Context, en protocol.Entry, movedTo map[string]protocol.Entry, pf *prefetcher, f *fetch, res *Result) error {
+// is the entry's download (started by a prefetcher, or read from a
+// snapshot), if any; without one apply downloads the file itself.
+func (e *Engine) apply(ctx context.Context, en protocol.Entry, movedTo map[string]protocol.Entry, f *fetch, res *Result) error {
 	p, err := protocol.CleanPath(en.Path)
 	if err != nil {
 		res.addErr(en.Path, err)
@@ -749,7 +759,7 @@ func (e *Engine) apply(ctx context.Context, en protocol.Entry, movedTo map[strin
 	var rent protocol.Entry
 	var rdata []byte
 	if f != nil {
-		rent, rdata, err = pf.wait(ctx, f)
+		rent, rdata, err = f.wait(ctx)
 	} else {
 		rent, rdata, err = e.c.Get(ctx, p)
 	}

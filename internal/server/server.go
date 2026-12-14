@@ -272,6 +272,7 @@ func (s *Server) routes() {
 	v1("GET /v1/vaults", s.listVaults)
 	v1("POST /v1/vaults", s.createVault)
 	v1("GET /v1/vaults/{vault}/changes", s.changes)
+	v1("GET /v1/vaults/{vault}/snapshot", s.getSnapshot)
 	v1("GET /v1/vaults/{vault}/files/{path...}", s.getFile)
 	v1("PUT /v1/vaults/{vault}/files/{path...}", s.putFile)
 	v1("DELETE /v1/vaults/{vault}/files/{path...}", s.deleteFile)

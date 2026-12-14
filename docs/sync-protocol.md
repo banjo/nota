@@ -90,6 +90,38 @@ version. Since only the current state is listed, a path edited ten
 times since the cursor shows up once, and tombstones show up as entries
 with `deleted: true`. Start with `since=0` to get everything.
 
+### `GET /v1/vaults/{vault}/snapshot`
+
+The whole vault in one response, for a device's first sync: a streamed
+`application/gzip` tar archive.
+
+- The first member is `.nota-snapshot.json`, the manifest
+  `{"cursor": N, "entries": [Entry, ...]}`: the state of every path
+  (tombstones included) at cursor `N`, in version order, read in one
+  transaction. It is what `changes?since=0` lists when nothing changes in
+  between.
+- Every other member is `files/<path>` with the content of a live file
+  of the manifest. Paths the server never keeps a working copy of
+  (`.trash/`, `.nota/` except `hooks.toml`, `folders.yaml`, `views/`,
+  `plugins/`) have no member; neither has a file whose content the server
+  could not read. Members come in no guaranteed order.
+
+The server reads the content from its working copy on local disk and
+checks it against the manifest's hash; a file that changed after the
+manifest was read (or that the copy does not have yet) comes from the
+blob store instead. Clients still check each member: one that is
+missing, has another hash or size, or is not in the manifest is fetched
+with `GET files/{path}` like any pulled file.
+
+A client applies the members as if each came from `GET files/{path}`
+(same rules: a local file with other content is never overwritten), then
+the entries without a member, then continues with `changes?since=N`. A
+download that breaks off keeps what was applied and leaves the cursor
+where the normal pull would have it. Servers without the endpoint answer
+`404`; clients then pull file by file. Clients only ask on a first sync
+(cursor 0 and no synced files), so a vault is never sent twice to the
+same device.
+
 ### `GET /v1/vaults/{vault}/files/{path}[?version=N]`
 
 The file's bytes, with headers `Nota-Version`, `Nota-Hash`, `Nota-Kind`,
@@ -174,7 +206,8 @@ merge base), its hash and its server version, plus the vault cursor.
    with the local content, while the original takes the remote content.
    A delete against an edit keeps the edit.
 4. **Pull** `changes?since=cursor` and apply entries to files that are
-   not dirty. Remote deletes move the local file to `.trash/`. The cursor
+   not dirty. On a first sync (cursor 0, nothing synced yet) the client
+   first applies the `snapshot` and continues from its cursor. Remote deletes move the local file to `.trash/`. The cursor
    advances only past entries that were applied.
 5. Listen to **events** and run again on a nudge, on local file changes
    and on a timer.
