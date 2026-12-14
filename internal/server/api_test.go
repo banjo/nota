@@ -262,12 +262,17 @@ func TestWebAPINotes(t *testing.T) {
 		t.Fatalf("inbox: %+v", list)
 	}
 	// A view synced into .nota/views/ lists and filters.
-	if st, _, _ := e.put(tok, ".nota/views/drafts.yaml", 0, "name: Drafts\nwhere: { status: draft }\n"); st != 200 {
+	if st, _, _ := e.put(tok, ".nota/views/drafts.yaml", 0, "name: Drafts\nwhere: { status: draft }\nexpand: folder\n"); st != 200 {
 		t.Fatal(st)
 	}
 	var vs struct{ Views []ViewInfo }
 	if st, m := b.call("GET", api+"/views", nil, &vs); st != 200 || len(vs.Views) != 1 || vs.Views[0].ID != "drafts" || vs.Views[0].Count != 1 {
 		t.Fatalf("views: %d %v %+v", st, m, vs)
+	}
+	// expand travels as the web client reads it.
+	var raw struct{ Views []map[string]any }
+	if st, _ := b.call("GET", api+"/views", nil, &raw); st != 200 || raw.Views[0]["expand"] != "folder" || vs.Views[0].Expand != "folder" {
+		t.Fatalf("views expand: %+v", raw)
 	}
 	if st, _ := b.call("GET", api+"/notes?view=drafts", nil, &list); st != 200 || list.Count != 1 {
 		t.Fatalf("view list: %+v", list)

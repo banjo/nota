@@ -20,7 +20,7 @@ import {
   Trash2,
   FileDown,
 } from "lucide-react";
-import { memo } from "react";
+import { memo, type MouseEvent } from "react";
 import { deleteNote, setPinned } from "../actions.ts";
 import { useClient } from "../context.ts";
 import { useArmed } from "../lib/armed.ts";
@@ -48,10 +48,19 @@ export const NoteRow = memo(function NoteRow({
   note,
   depth,
   className,
+  expandKey,
+  expanded,
 }: {
   note: NoteInfo;
   depth: number;
   className?: string;
+  /**
+   * A folder note unfolded in a view (ViewNotes.tsx): the row gets a
+   * chevron that toggles this expanded key. A click on the chevron's
+   * strip (or ←/→) toggles; anywhere else opens the note, as always.
+   */
+  expandKey?: string;
+  expanded?: boolean;
 }) {
   // Only whether this row is the open note: a navigation re-renders the
   // two rows it changes, not the whole tree.
@@ -87,9 +96,24 @@ export const NoteRow = memo(function NoteRow({
         depth={depth}
         active={active}
         muted
+        chevron={expandKey ? !!expanded : undefined}
         className="pr-8 pointer-coarse:pr-2"
         href={routeHref?.({ kind: "note", path: note.path })}
+        onKeyDown={
+          expandKey
+            ? (e) => {
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                e.preventDefault();
+                useUI.getState().toggle(expandKey, e.key === "ArrowRight");
+              }
+            : undefined
+        }
         onClick={(e) => {
+          if (expandKey && onChevron(e, depth)) {
+            e.preventDefault();
+            useUI.getState().toggle(expandKey);
+            return;
+          }
           // ⌘-click, Shift-click: the browser opens the link.
           if (routeHref && !isPlainClick(e)) return;
           e.preventDefault();
@@ -113,6 +137,18 @@ export const NoteRow = memo(function NoteRow({
     </div>
   );
 });
+
+/**
+ * Whether a click landed on a row's chevron strip: left of its icon, or
+ * the first 40px under a finger (a touch target as big as the others).
+ */
+function onChevron(e: MouseEvent<HTMLElement>, depth: number): boolean {
+  const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+  // Row: padding, then the 16px chevron and the 7px gap before the icon.
+  const edge = 8 + depth * 16 + 16 + 4;
+  const coarse = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+  return x < Math.max(edge, coarse ? 40 : 0);
+}
 
 /**
  * A note's actions. In the tree (`title` absent) it is the row's hover

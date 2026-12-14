@@ -26,6 +26,22 @@ Every field except `name` is optional. `icon` and `color` are as for a folder's 
 frontmatter values (case-insensitive, list items included); `tag` includes nested tags.
 `nota views` lists them.
 
+`expand: folder` makes the view's folder notes unfold in the sidebar. A folder note is a note
+named like the folder it is in (`Projects/Garden/Garden.md`, case and Unicode normalisation
+ignored): its row gets a chevron that shows the rest of that folder (subfolders and notes) as in
+the folder tree, without the note itself. Other notes in the view stay plain rows, and a folder
+note alone in its folder has no chevron. It only changes the sidebar: `nota ls --view` lists the
+same notes, and `nota views --json` includes the field. `folder` is the only value.
+
+```yaml
+# .nota/views/hubs.yaml
+name: Hubs
+icon: compass
+where: { type: hub }
+sort: title asc
+expand: folder
+```
+
 ## Hooks
 
 Scripts in `.nota/hooks.toml` run when notes change, like git hooks. They get the event as JSON

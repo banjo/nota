@@ -1,0 +1,77 @@
+[
+  {
+    "path": "Personal/Projekt/Nota/Nota.md",
+    "folderNote": true,
+    "why": "file name equals its folder"
+  },
+  {
+    "path": "Personal/Gatus Uptime/Gatus uptime.md",
+    "folderNote": true,
+    "why": "case differs"
+  },
+  {
+    "path": "Personal/NOTA/nota.MD",
+    "folderNote": true,
+    "why": "case of the extension too"
+  },
+  {
+    "path": "Hälsa/Hälsa.md",
+    "folderNote": true,
+    "why": "NFC on both sides"
+  },
+  {
+    "path": "Hälsa/Hälsa.md",
+    "folderNote": true,
+    "why": "NFD folder, NFC file"
+  },
+  {
+    "path": "Hälsa/hälsa.md",
+    "folderNote": true,
+    "why": "NFC folder, NFD file, other case"
+  },
+  {
+    "path": "Åtgärder/åtgärder.md",
+    "folderNote": true,
+    "why": "non-ASCII case"
+  },
+  {
+    "path": "Personal/Hälsa/Flexmassage Flexkort.md",
+    "folderNote": false,
+    "why": "a note in a general folder"
+  },
+  {
+    "path": "Nota.md",
+    "folderNote": false,
+    "why": "vault root"
+  },
+  {
+    "path": "Nota/Plans/Nota.md",
+    "folderNote": false,
+    "why": "same name as the grandparent, not the parent"
+  },
+  {
+    "path": "Nota/Nota plan.md",
+    "folderNote": false,
+    "why": "prefix only"
+  },
+  {
+    "path": "Nota/Not.md",
+    "folderNote": false,
+    "why": "shorter name"
+  },
+  {
+    "path": "Nota/Nota.txt",
+    "folderNote": false,
+    "why": "not a note"
+  },
+  {
+    "path": "Nota/Nota",
+    "folderNote": false,
+    "why": "no extension"
+  },
+  {
+    "path": "Nota/.md",
+    "folderNote": false,
+    "why": "empty name"
+  }
+]

@@ -1,14 +1,19 @@
 import { create } from "zustand";
 import { showNav } from "./history.ts";
 import { useUI } from "../state.ts";
+import { isViewFolderKey } from "./folderNotes.ts";
 
 // "Reveal open note in folders" and "Collapse all folders": the Folders
 // header buttons and ⌘K run the same commands (builtins), which land here.
 
-/** The expanded map with every folder closed; sections and views stay as they are. */
+/**
+ * The expanded map with every folder closed, those unfolded in a view too;
+ * sections and views stay as they are.
+ */
 export function collapsedFolders(expanded: Record<string, boolean>): Record<string, boolean> {
   const next: Record<string, boolean> = {};
-  for (const [k, v] of Object.entries(expanded)) if (!k.startsWith("folder:")) next[k] = v;
+  for (const [k, v] of Object.entries(expanded))
+    if (!k.startsWith("folder:") && !isViewFolderKey(k)) next[k] = v;
   return next;
 }
 

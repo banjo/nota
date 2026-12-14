@@ -748,6 +748,8 @@ export interface ViewInfo {
   tag?: string;
   folder?: string;
   sort?: string;
+  /** Expand is "folder" when the view's folder notes unfold (views.View). */
+  expand?: string;
   file: string;
   count: number;
 }

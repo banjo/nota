@@ -26,8 +26,12 @@ import { Row } from "./Row.tsx";
 import { RenameRow, useRename, useRenaming } from "./Rename.tsx";
 import { openRowSheet } from "./RowSheet.tsx";
 
-/** A folder row, its hover buttons, and a long press for its sheet under a finger. */
-const FolderRow = memo(function FolderRow({
+/**
+ * A folder row, its hover buttons, and a long press for its sheet under a
+ * finger. `expandKey` is the expanded key it toggles (a view's own, for a
+ * folder unfolded in a view); `folder:<path>` by default.
+ */
+export const FolderRow = memo(function FolderRow({
   path,
   name,
   open,
@@ -36,12 +40,14 @@ const FolderRow = memo(function FolderRow({
   icon,
   color,
   svg,
+  expandKey,
 }: {
   path: string;
   name: string;
   open: boolean;
   depth: number;
   count?: ReactNode;
+  expandKey?: string;
 } & IconLook) {
   const toggle = useUI((s) => s.toggle);
   const longPress = useLongPress(() => openRowSheet({ kind: "folder", path, name }));
@@ -65,7 +71,7 @@ const FolderRow = memo(function FolderRow({
         // Room for the row's "…", which is always shown under a finger.
         className="pointer-coarse:pr-12"
         depth={depth}
-        onClick={() => toggle(`folder:${path}`)}
+        onClick={() => toggle(expandKey ?? `folder:${path}`)}
         count={count}
         {...longPress}
       />

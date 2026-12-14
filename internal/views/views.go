@@ -9,11 +9,17 @@
 //	folder: Projekt
 //	sort: updated desc
 //	limit: 50
+//	expand: folder
 //
 // Every field except name is optional. icon is one of package icons'
 // ("lucide:pen-line", "🏠"; a bare name is Lucide's) and color one of
 // icons.Colors. where matches frontmatter values (case-insensitive, list
 // items included); tag includes nested tags.
+//
+// expand: folder lets the app unfold a matched folder note (IsFolderNote,
+// e.g. Projekt/Nota/Nota.md) into the rest of its folder, as in the folder
+// tree. It changes nothing about which notes match; "folder" is the only
+// value.
 package views
 
 import (
@@ -45,6 +51,8 @@ type View struct {
 	Folder string         `yaml:"folder,omitempty" json:"folder,omitempty"`
 	Sort   string         `yaml:"sort,omitempty" json:"sort,omitempty"`
 	Limit  int            `yaml:"limit,omitempty" json:"limit,omitempty"`
+	// Expand is "folder" or empty (see the package comment).
+	Expand string `yaml:"expand,omitempty" json:"expand,omitempty"`
 	// File is the vault-relative path of the definition.
 	File string `yaml:"-" json:"file"`
 }
@@ -98,7 +106,30 @@ func Parse(data []byte) (View, error) {
 	if _, err := vw.Query(); err != nil {
 		return View{}, err
 	}
+	if vw.Expand != "" && vw.Expand != ExpandFolder {
+		return View{}, fmt.Errorf("expand: %q is not a known value (only %q)", vw.Expand, ExpandFolder)
+	}
 	return vw, nil
+}
+
+// ExpandFolder is the expand value that unfolds folder notes.
+const ExpandFolder = "folder"
+
+// IsFolderNote reports whether the note at the vault path is a folder
+// note: its file name without .md is the name of the folder it is in,
+// ignoring case and Unicode normalisation ("Gatus Uptime/Gatus uptime.md").
+// A note at the vault root is not one. The app has the same rule
+// (packages/app/src/lib/folderNotes.ts, testdata/folder-notes.json).
+func IsFolderNote(path string) bool {
+	path = vault.NFC(path)
+	slash := strings.LastIndexByte(path, '/')
+	if slash < 0 || !strings.HasSuffix(strings.ToLower(path), ".md") {
+		return false
+	}
+	dir := path[:slash]
+	name := path[slash+1 : len(path)-len(".md")]
+	parent := dir[strings.LastIndexByte(dir, '/')+1:]
+	return name != "" && strings.ToLower(name) == strings.ToLower(parent)
 }
 
 // Find returns the view whose ID or name matches name, ignoring case.

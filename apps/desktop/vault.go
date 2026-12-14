@@ -133,8 +133,10 @@ type ViewInfo struct {
 	Tag    string         `json:"tag,omitempty"`
 	Folder string         `json:"folder,omitempty"`
 	Sort   string         `json:"sort,omitempty"`
-	File   string         `json:"file"`
-	Count  int            `json:"count"`
+	// Expand is "folder" when the view's folder notes unfold (views.View).
+	Expand string `json:"expand,omitempty"`
+	File   string `json:"file"`
+	Count  int    `json:"count"`
 }
 
 // CreateRequest makes a new note. Folder defaults to the inbox; "/" is
@@ -595,7 +597,7 @@ func (s *Vault) Views() ([]ViewInfo, error) {
 		}
 		l := icons.LookOf(vw.Icon, vw.Color)
 		out = append(out, ViewInfo{ID: vw.ID, Name: vw.Name, Icon: vw.Icon, Color: l.Color, SVG: l.SVG, Where: vw.Where, Tag: vw.Tag,
-			Folder: vw.Folder, Sort: vw.Sort, File: vw.File, Count: len(es)})
+			Folder: vw.Folder, Sort: vw.Sort, Expand: vw.Expand, File: vw.File, Count: len(es)})
 	}
 	return out, nil
 }
