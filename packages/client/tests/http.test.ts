@@ -494,3 +494,22 @@ describe("export", () => {
     }
   });
 });
+
+describe("views", () => {
+  test("carry expand from the API", async () => {
+    const f = mockFetch(
+      json({
+        views: [
+          { id: "hubs", name: "Hubs", expand: "folder", file: ".nota/views/hubs.yaml", count: 3 },
+          { id: "drafts", name: "Drafts", file: ".nota/views/drafts.yaml", count: 1 },
+        ],
+      }),
+    );
+    const vs = await client(f).views();
+    expect(f.call(0).url.pathname).toBe("/v1/api/vaults/Anteckningar/views");
+    expect(vs.map((v) => [v.id, v.expand])).toEqual([
+      ["hubs", "folder"],
+      ["drafts", undefined],
+    ]);
+  });
+});

@@ -215,6 +215,11 @@ export interface ViewInfo extends IconLook {
   tag?: string;
   folder?: string;
   sort?: string;
+  /**
+   * "folder": a folder note in the view (a note named like its folder)
+   * unfolds into the rest of that folder in the sidebar.
+   */
+  expand?: string;
   file: string;
   count: number;
 }
