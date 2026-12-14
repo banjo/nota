@@ -9,7 +9,7 @@ flags; this file covers what an agent needs around it.
   `{"error":{"code":"not_found","message":"…","hint":"…"}}`. `hint` (when present) is the next
   step: the command to find a note, the subcommand's usage, what to do on a conflict.
 - Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 ambiguous note reference, 5 target exists
-  or differs only in case.
+  or differs only in case, or the note changed since you read it (`--expected-hash`).
 - The vault is `--vault <dir>`, else `$NOTA_VAULT`, else `vault = "…"` in
   `~/.config/nota/config.toml`, else `~/Notes`. To see which one is used:
   `nota ls --verbose 2>&1 >/dev/null | grep 'msg=vault'` (the `dir=` field).
@@ -24,7 +24,7 @@ nota ls --tag projects --where status=draft --sort "updated desc" --limit 20 --j
 nota ls --view drafts --json                 # A saved view; other filters narrow it.
 nota ls --pinned --json                      # Pinned notes, in their pinned order.
 nota inbox --json                            # Unsorted notes, newest first.
-nota cat Plan --json                         # path, properties, tags, body, content.
+nota cat Plan --json                         # path, properties, tags, body, content, hash.
 nota backlinks Plan --json                   # [{from, to, target}]
 nota tags --json
 nota folder ls --json                        # Every folder, empty ones too, with counts.
@@ -55,22 +55,26 @@ Listing sorts: `path`, `title`, `created`, `updated`, `modified` or `pinned`, wi
 `desc`.
 
 A note in JSON has `path`, `folder`, `title`, `tags`, `properties` (the decoded frontmatter),
-`created`, `updated`, `modified` and `size`; `cat` adds `body` and `content`, `search` adds
-`snippet`.
+`created`, `updated`, `modified` and `size`; `cat` adds `body`, `content` and `hash`, `search`
+adds `snippet`.
 
 ## Editing a body
 
-The CLI has no body-editing command besides `nota open` (an interactive editor). Notes are plain
-files, so edit `<vault>/<path>` directly with your file tools, using the `path` from `nota ls` or
-`nota cat --json`:
+```sh
+nota append Log "- 10:42 called Anna" --json            # A line at the end; "-" reads stdin.
+printf '\n## Notes\n\nMore.\n' | nota append Plan -   # Start with an empty line for a paragraph.
+h=$(nota cat Plan --json | jq -r .hash)
+printf '# Plan\n\nNew text.\n' | nota edit Plan --body - --expected-hash "$h" --json
+```
 
-- Keep the frontmatter block as it is; change properties with `nota set` and `nota tag`.
-- Appending: add text on a new line at the end of the file.
-- Read the file right before you write it, so you do not overwrite an edit made in the app or by
-  sync in between.
-
-The index notices the change on the next command. A direct file edit does not set `updated` or
-fire hooks; `nota set` and `nota tag` do.
+- `nota append` adds text on a line of its own; flags go before the note, so the text can start
+  with `-`. Empty text is a usage error (exit 2).
+- `nota edit --body -` replaces everything after the frontmatter, which stays byte for byte.
+  With `--expected-hash` (the `hash` from `nota cat --json`) it fails with exit 5, code
+  `changed`, if the note changed since you read it: read it again and redo the edit.
+- Both stamp `updated` (when the note has frontmatter), run hooks and print the note like
+  `cat --json`. Change properties with `nota set` and `nota tag`, not by rewriting the
+  frontmatter.
 
 Adding an image: copy the file into `<vault>/Attachments/` (keep its name, add " 2" if taken)
 and put `![[name.png]]` in the note. Syntax and where images are found:

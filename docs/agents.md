@@ -19,6 +19,11 @@ An agent without the skill can read the same guide from the binary: `nota guide`
 server sends the working rules as its `instructions` when a client connects, and tool errors
 end with a `hint:` line when the next step is known.
 
+An agent on the CLI edits notes the way the MCP tools do: `nota append` (like
+`append_to_note`), `nota edit --body - --expected-hash <hash>` (like `update_note`, with the
+`hash` from `nota cat --json`). Both stamp `updated` and run hooks, which a raw file write
+does not.
+
 ## Over stdio
 
 `nota mcp` is a Model Context Protocol server on stdio. Add it to your MCP client:

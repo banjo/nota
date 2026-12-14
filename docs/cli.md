@@ -13,6 +13,8 @@ nota ls --tag projects --where status=draft --sort "updated desc"
 nota search "meeting anna"
 nota search -- plan -draft                     # Exclude a word.
 nota cat Plan                                  # By path, title or unique prefix.
+nota append Log "- called Anna"                # A line at the end; "-" reads stdin.
+nota edit Plan --body - --expected-hash "$h"   # New body from stdin; $h from nota cat --json.
 nota open Plan                                 # In $VISUAL/$EDITOR.
 nota open --app Plan                           # In the desktop app, in Reading mode.
 nota open --app ~/Downloads/README.md          # Any .md file: a read-only preview.
@@ -44,7 +46,8 @@ nota completion zsh > "${fpath[1]}/_nota"
 ```
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 ambiguous note reference, 5 target
-exists or differs only in case. An error with a known next step prints it as `hint: …` on a
+exists, differs only in case, or the note changed since it was read (`nota edit
+--expected-hash`). An error with a known next step prints it as `hint: …` on a
 second line (`"hint"` in the JSON error).
 
 ## The vault

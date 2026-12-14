@@ -31,8 +31,8 @@ prints a reference (`nota guide --list`). Errors carry a `hint` with the next st
 | List / filter        | `list_notes`                              | `nota ls --folder/--tag/--where/--view/--pinned`  |
 | Unsorted notes       | `list_notes` with `folder: "Inbox"`       | `nota inbox --json`                               |
 | Create               | `create_note`                             | `nota add` (body on stdin with `-`)               |
-| Add to the end       | `append_to_note`                          | edit the file (see cli.md)                        |
-| Rewrite the body     | `update_note` with `expected_hash`        | edit the file (see cli.md)                        |
+| Add to the end       | `append_to_note`                          | `nota append <note> <text>` (stdin with `-`)      |
+| Rewrite the body     | `update_note` with `expected_hash`        | `nota edit <note> --body - --expected-hash <h>`   |
 | Replace across notes | `replace_in_notes` (dry run first)        | `nota replace <find> <with> --dry-run`            |
 | Properties           | `update_frontmatter`                      | `nota set <note> k=v --unset k`                   |
 | Tags                 | `update_frontmatter` (`tags` list)        | `nota tag <note> +a -b`                           |
@@ -77,8 +77,11 @@ prints a reference (`nota guide --list`). Errors carry a `hint` with the next st
 - Search or list before creating, so you add to an existing note instead of making a duplicate.
 - Edit with the narrowest tool: `update_frontmatter`/`set`/`tag` for properties, append for
   logs and lists, a full body rewrite only when the content itself changes.
-- Before rewriting a body over MCP, `read_note` and pass its `hash` as `expected_hash`. If the
-  update fails because the note changed, read it again and redo the edit on the new content.
+- Before rewriting a body, read the note (`read_note`, `nota cat --json`) and pass its `hash` as
+  `expected_hash` / `--expected-hash`. If the update fails because the note changed, read it
+  again and redo the edit on the new content.
+- Write through Nota, not to the files: `nota append` / `nota edit` stamp `updated` and run
+  hooks; a raw file write does neither.
 - Rename and move with `move_note` / `nota mv`, so links follow.
 - Bulk changes (replace, import) run as a dry run first; show the user the result, then write.
 - Leave `.nota/index.db`, `.nota/sync.toml`, `.nota/state.db` and conflict copies alone.
