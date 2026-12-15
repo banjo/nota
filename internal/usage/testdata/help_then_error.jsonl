@@ -1,0 +1,7 @@
+{"ts":"2026-12-13T09:00:00Z","surface":"cli","cmd":"nota edit","flags":["help"],"exit":0,"ok":true,"duration_ms":1,"agent":"codex"}
+{"ts":"2026-12-13T09:00:05Z","surface":"cli","cmd":"nota edit","flags":["body"],"exit":3,"ok":false,"error_kind":"not_found","duration_ms":2,"agent":"codex"}
+{"ts":"2026-12-13T09:01:00Z","surface":"cli","cmd":"nota set","exit":2,"ok":false,"error_kind":"usage","duration_ms":1,"agent":"codex"}
+{"ts":"2026-12-13T09:01:05Z","surface":"cli","cmd":"nota set","exit":2,"ok":false,"error_kind":"usage","duration_ms":1,"agent":"codex"}
+{"ts":"2026-12-13T09:01:10Z","surface":"cli","cmd":"nota set","exit":0,"ok":true,"duration_ms":4,"agent":"codex"}
+{"ts":"2026-12-13T09:02:00Z","surface":"cli","cmd":"nota ls","flags":["help"],"exit":0,"ok":true,"duration_ms":1,"agent":"human"}
+{"ts":"2026-12-13T09:02:10Z","surface":"cli","cmd":"nota ls","exit":0,"ok":true,"duration_ms":2,"agent":"human"}

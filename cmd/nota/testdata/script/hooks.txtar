@@ -28,6 +28,13 @@ stdout '^Jobb/Ring Anna jobb.md'
 nota add 'Köp mjölk'
 stdout '^Inbox/Köp mjölk.md$'
 
+# nota append and nota edit save like the MCP tools: after hooks see it.
+nota append 'Inbox/Köp mjölk' 'och bröd'
+grep '^note.saved Inbox/Köp mjölk.md' vault/.nota/saved.log
+grep '"body":"Köp mjölk\\noch bröd\\n"' vault/.nota/last.json
+nota edit 'Inbox/Köp mjölk' --body 'Köp mjölk'
+grep '"body":"Köp mjölk"' vault/.nota/last.json
+
 # Moving a note into the inbox runs inbox.added hooks too.
 nota add --folder Arkiv 'Gammalt #jobb'
 nota mv 'Arkiv/Gammalt jobb' Inbox

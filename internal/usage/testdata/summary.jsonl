@@ -1,0 +1,13 @@
+{"ts":"2026-11-01T09:00:00Z","surface":"cli","cmd":"nota ls","exit":0,"ok":true,"duration_ms":2,"agent":"human"}
+{"ts":"2026-12-13T09:00:00Z","surface":"cli","cmd":"nota search","flags":["json"],"exit":0,"ok":true,"duration_ms":3.5,"results":4,"agent":"claude-code","intent":"Find the trip plan"}
+{"ts":"2026-12-13T09:00:10Z","surface":"cli","cmd":"nota search","flags":["json"],"exit":0,"ok":true,"duration_ms":2.5,"results":0,"agent":"claude-code"}
+{"ts":"2026-12-13T09:00:20Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":4,"ok":false,"error_kind":"ambiguous","duration_ms":4,"agent":"claude-code"}
+{"ts":"2026-12-13T09:00:30Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":0,"ok":true,"duration_ms":3,"agent":"claude-code","intent":"Read the trip plan"}
+{"ts":"2026-12-13T09:00:40Z","surface":"cli","cmd":"nota append","flags":["json"],"exit":0,"ok":true,"duration_ms":12,"agent":"claude-code","intent":"Add the hotel to the plan"}
+{"ts":"2026-12-13T10:00:00Z","surface":"mcp-stdio","cmd":"search_notes","ok":true,"duration_ms":1.2,"results":0,"agent":"opencode","session":"s-oc"}
+{"ts":"2026-12-13T10:00:05Z","surface":"mcp-stdio","cmd":"read_note","ok":false,"error_kind":"not_found","duration_ms":0.8,"agent":"opencode","session":"s-oc"}
+{"ts":"2026-12-13T10:00:09Z","surface":"mcp-stdio","cmd":"create_note","ok":true,"duration_ms":9,"agent":"opencode","session":"s-oc","intent":"Capture the idea"}
+{"ts":"2026-12-13T10:00:12Z","type":"feedback","surface":"mcp-stdio","ok":true,"duration_ms":0,"agent":"opencode","session":"s-oc","message":"read_note wanted an exact path; a title search would help","tool":"read_note","kind":"confusing"}
+{"ts":"2026-12-13T11:00:00Z","surface":"cli","cmd":"nota ls","exit":0,"ok":true,"duration_ms":2,"results":10,"agent":"human"}
+not json
+{"ts":"2026-12-14T08:00:00Z","type":"feedback","surface":"cli","ok":true,"duration_ms":0,"agent":"human","message":"want nota ls --sort size","kind":"missing"}

@@ -39,6 +39,8 @@ func TestScripts(t *testing.T) {
 			e.Setenv("TZ", "UTC")
 			// No OS keyring in tests: tokens go to the credentials file.
 			e.Setenv("NOTA_KEYRING", "file")
+			// The usage log stays in the script's work dir.
+			e.Setenv("NOTA_USAGE_FILE", filepath.Join(e.WorkDir, ".state", "usage.jsonl"))
 			return os.MkdirAll(filepath.Join(e.WorkDir, "home"), 0o755)
 		},
 		Cmds: map[string]func(*testscript.TestScript, bool, []string){

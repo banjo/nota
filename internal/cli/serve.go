@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/banjo/nota/internal/server"
+	"github.com/banjo/nota/internal/usage"
 )
 
 // Server environment variables. Flags win over them.
@@ -51,6 +52,9 @@ const (
 	// EnvServerHooks=on runs each vault's .nota/hooks.toml on the server
 	// (default off).
 	EnvServerHooks = "NOTA_SERVER_HOOKS"
+	// EnvServerUsage=on logs /mcp tool calls to <data>/usage.jsonl
+	// (default off).
+	EnvServerUsage = "NOTA_SERVER_USAGE"
 	// EnvServerBlobs is where file contents are kept: s3://bucket/prefix
 	// for an S3-compatible bucket, else <data>/blobs.
 	EnvServerBlobs = "NOTA_SERVER_BLOBS"
@@ -134,7 +138,9 @@ The server keeps a working copy and an index of every vault in
 it also runs each vault's .nota/hooks.toml on changes from clients (off
 by default: hooks are shell commands from the synced vault).
 $NOTA_SERVER_BLOB_GC_INTERVAL=24h runs "nota serve blobs gc" on that
-timer (default off).
+timer (default off). $NOTA_SERVER_USAGE=on logs every /mcp tool call to
+<data>/usage.jsonl, metadata only with users hashed (default off; read it
+with "nota serve usage").
 
 Bootstrap a user and a device token with
 
@@ -155,7 +161,7 @@ or SIGTERM.`,
 	fl.StringVar(&f.maxSize, "max-file-size", "", "largest file accepted, e.g. 100MB (default $NOTA_SERVER_MAX_FILE_SIZE or 100MiB)")
 	fl.StringVar(&f.logFormat, "log-format", "", "log format: text or json (default $NOTA_SERVER_LOG_FORMAT or text)")
 	fl.StringVar(&f.addrFile, "addr-file", "", "write the bound address to this file once listening (for scripts)")
-	cmd.AddCommand(a.serveUserCmd(f), a.serveTokenCmd(f), a.serveInviteCmd(f), a.serveAuthCmd(f), a.serveRebuildCmd(f), a.serveVaultCmd(f), a.serveBlobsCmd(f))
+	cmd.AddCommand(a.serveUserCmd(f), a.serveTokenCmd(f), a.serveInviteCmd(f), a.serveAuthCmd(f), a.serveRebuildCmd(f), a.serveVaultCmd(f), a.serveBlobsCmd(f), a.serveUsageCmd(f))
 	return cmd
 }
 
@@ -632,6 +638,9 @@ func (a *app) runServe(cmd *cobra.Command, f *serveFlags) error {
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	cfg.Logger, cfg.Version = log, Version
+	if on, _ := serverUsageOn(); on {
+		cfg.Usage = usage.New(serverUsagePath(dir), usage.Meta, log)
+	}
 	srv, err := server.New(ctx, cfg)
 	if err != nil {
 		return err
@@ -641,7 +650,7 @@ func (a *app) runServe(cmd *cobra.Command, f *serveFlags) error {
 		log.Info("nota serve: listening", "addr", ln.String(), "data", dir, "blobs", blobsName(cfg.Blobs, dir),
 			"max_file_size", maxSize, "version", Version,
 			"public_url", cfg.PublicURL, "web_origins", strings.Join(cfg.WebOrigins, ","), "rp_id", cfg.RPID,
-			"signup", string(cfg.Signup), "trusted_proxies", len(cfg.TrustedProxies), "hooks", cfg.Hooks,
+			"signup", string(cfg.Signup), "trusted_proxies", len(cfg.TrustedProxies), "hooks", cfg.Hooks, "usage", cfg.Usage != nil,
 			"blob_gc_interval", cfg.BlobGCInterval.String())
 		if f.addrFile != "" {
 			if err := os.WriteFile(f.addrFile, []byte(ln.String()+"\n"), 0o644); err != nil {
@@ -678,6 +687,9 @@ func serverConfigFromEnv() (server.Config, error) {
 		cfg.Hooks = true
 	default:
 		return cfg, fmt.Errorf("$%s: want on or off, got %q", EnvServerHooks, h)
+	}
+	if _, err := serverUsageOn(); err != nil {
+		return cfg, err
 	}
 	if v := os.Getenv(EnvServerPollInterval); v != "" {
 		if cfg.PollInterval, err = time.ParseDuration(v); err != nil {

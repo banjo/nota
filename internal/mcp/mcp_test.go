@@ -103,6 +103,43 @@ func text(res *sdk.CallToolResult) string {
 	return b.String()
 }
 
+func TestInstructions(t *testing.T) {
+	cs, _ := connect(t, nil)
+	got := cs.InitializeResult().Instructions
+	if got != Instructions {
+		t.Fatalf("instructions = %q", got)
+	}
+	for _, want := range []string{"before\ncreating", "expected_hash", "dry run", "ask first", "nota guide"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("instructions lack %q", want)
+		}
+	}
+}
+
+func TestToolErrorHints(t *testing.T) {
+	cs, _ := connect(t, map[string]string{
+		"Inbox/Plan A.md": "# Plan A\n",
+		"Inbox/Plan B.md": "# Plan B\n",
+	})
+	cases := []struct {
+		name string
+		args map[string]any
+		hint string
+	}{
+		{"read_note", map[string]any{"note": "Nothing"}, "hint: find the note with search_notes"},
+		{"read_note", map[string]any{"note": "Plan"}, "hint: retry with the full path"},
+		{"update_note", map[string]any{"note": "Inbox/Plan A.md", "body": "x", "expected_hash": "sha256:00"}, "hint: call read_note again"},
+		{"create_folder", map[string]any{"path": "Inbox"}, "hint: the target exists"},
+		{"list_notes", map[string]any{"view": "nope"}, ""},
+	}
+	for _, c := range cases {
+		msg := toolError(t, cs, c.name, c.args)
+		if c.hint == "" && strings.Contains(msg, "hint:") || !strings.Contains(msg, c.hint) {
+			t.Errorf("%s(%v) = %q, want hint %q", c.name, c.args, msg, c.hint)
+		}
+	}
+}
+
 func TestTools(t *testing.T) {
 	cs, m := connect(t, map[string]string{
 		"Projekt/Plan.md":         "---\nstatus: draft\ntags: [projekt]\n---\n# Plan\n\nSe [[Möte med Åsa]].\n",
@@ -124,7 +161,7 @@ func TestTools(t *testing.T) {
 	}
 	slices.Sort(names)
 	want := []string{"append_to_note", "attach_file", "create_folder", "create_note", "get_backlinks", "list_folders", "list_notes", "list_tags", "list_trash", "list_views",
-		"move_note", "read_note", "replace_in_notes", "restore_note", "search_icons", "search_notes", "set_folder_icon", "update_frontmatter", "update_note"}
+		"move_note", "read_note", "replace_in_notes", "restore_note", "search_icons", "search_notes", "send_feedback", "set_folder_icon", "update_frontmatter", "update_note"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("tools %q, want %q", names, want)
 	}

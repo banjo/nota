@@ -1,0 +1,16 @@
+Usage since 2026-12-07 12:00 UTC: 7 calls in 2 sessions
+
+Surfaces: mcp-stdio 7
+Agents:   claude-code 7
+
+Command       calls  errors   p50 ms   p95 ms
+search_notes      6       0      1.0      1.0
+read_note         1       0      1.0      1.0
+
+Searches with 0 results: 2 of 6
+Duration: median 1.0 ms, p95 1.0 ms
+Intent: 3 of 7 calls (43%)
+
+Patterns:
+  repeated (1): the same command 3 or more times in a row
+    2026-12-13 09:00 m1 claude-code: search_notes → search_notes → search_notes

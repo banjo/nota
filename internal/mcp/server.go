@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -14,18 +15,30 @@ import (
 // slashes of folder paths readable; percent-encoded paths work too.
 const URITemplate = "nota://note/{+path}"
 
-const instructions = `Nota is a vault of plain markdown notes with optional YAML frontmatter
-(tags, status, created/updated, custom keys). A note's identity is its
-vault-relative path, e.g. "Projekt/Plan.md"; tools also accept a title or a
-unique prefix. New notes go to the inbox folder unless a folder is given.
-Edits keep every byte they don't touch. To rewrite a note safely, read it,
-then pass its hash as expected_hash to update_note.`
+// Instructions are sent to the client on initialize: the working rules
+// every agent should follow, with `nota guide` for the rest.
+const Instructions = `Nota is a vault of plain markdown notes with optional YAML frontmatter. A note's
+identity is its vault path ("Projects/Plan.md"); tools also accept a title or a
+unique prefix. Prefer these tools over editing the files directly: they keep the
+index, the updated timestamp, links and hooks right. Search or list before
+creating, so you add to an existing note instead of making a duplicate. Edit with
+the narrowest tool (update_frontmatter, append_to_note) and rewrite a body only
+when the content changes: read_note first and pass its hash as expected_hash to
+update_note. Run bulk changes (replace_in_notes) as a dry run first and show the
+user the result. Deleting is the user's call: ask first. Every tool takes an
+optional intent: one sentence on what you are trying to achieve for the user (the
+goal, not the action); it changes nothing and is only written to a local usage
+log. When a tool did not do what you needed, or you had to work around it, call
+send_feedback with what happened. The full guide is ` + "`nota guide`" + ` (the Nota
+agent skill).
+`
 
 // NewServer returns an MCP server with the vault tools and the note
 // resources. Serve it on any transport, e.g. server.Run(ctx, &sdk.StdioTransport{}).
 func NewServer(s *Service, version string, logger *slog.Logger) *sdk.Server {
 	srv := sdk.NewServer(&sdk.Implementation{Name: "nota", Title: "Nota notes", Version: version},
-		&sdk.ServerOptions{Instructions: instructions, Logger: logger})
+		&sdk.ServerOptions{Instructions: Instructions, Logger: logger})
+	srv.AddReceivingMiddleware(s.usageMiddleware)
 
 	ro := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	idem := &sdk.ToolAnnotations{IdempotentHint: true, DestructiveHint: ptr(false)}
@@ -54,6 +67,7 @@ func NewServer(s *Service, version string, logger *slog.Logger) *sdk.Server {
 	tool(srv, "list_views", "List the saved views (.nota/views/*.yaml): named queries with their note counts. Pass a view's id to list_notes.", ro,
 		func(struct{}) (ViewsOutput, error) { return s.Views() })
 	tool(srv, "get_backlinks", "List the notes that link to a note ([[wikilinks]], embeds and markdown links).", ro, s.Backlinks)
+	s.addFeedbackTool(srv)
 
 	srv.AddResourceTemplate(&sdk.ResourceTemplate{
 		Name:        "note",
@@ -82,13 +96,41 @@ func NewServer(s *Service, version string, logger *slog.Logger) *sdk.Server {
 }
 
 // tool registers fn as a tool. Its input and output schemas come from
-// the Go types; an error becomes a tool error the model can read.
+// the Go types, with an optional intent added to the input; an error
+// becomes a tool error the model can read.
 func tool[In, Out any](srv *sdk.Server, name, desc string, ann *sdk.ToolAnnotations, fn func(In) (Out, error)) {
-	sdk.AddTool(srv, &sdk.Tool{Name: name, Description: desc, Annotations: ann},
-		func(_ context.Context, _ *sdk.CallToolRequest, in In) (*sdk.CallToolResult, Out, error) {
+	schema, err := inputSchema[In]()
+	if err != nil {
+		panic(fmt.Sprintf("mcp: input schema of %s: %v", name, err))
+	}
+	sdk.AddTool(srv, &sdk.Tool{Name: name, Description: desc, Annotations: ann, InputSchema: schema},
+		func(ctx context.Context, _ *sdk.CallToolRequest, in In) (*sdk.CallToolResult, Out, error) {
 			out, err := fn(in)
+			recordCall(ctx, out, err)
+			if h := Hint(err); h != "" {
+				err = fmt.Errorf("%w\nhint: %s", err, h)
+			}
 			return nil, out, err
 		})
+}
+
+// Hint returns the next step for a tool error whose kind is known, else "".
+func Hint(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, ErrConflict):
+		return "call read_note again, redo the edit on the new content and pass the new hash as expected_hash"
+	case errors.Is(err, ErrAmbiguous):
+		return "retry with the full path of one of the matches"
+	case errors.Is(err, errNoMatch):
+		return "find the note with search_notes or list_notes"
+	case errors.Is(err, vault.ErrCaseCollision):
+		return "a note with the same name in other letter case exists; use its exact path or another name"
+	case errors.Is(err, vault.ErrExists):
+		return "the target exists; choose another name or folder"
+	}
+	return ""
 }
 
 func ptr[T any](v T) *T { return &v }

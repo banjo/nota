@@ -1,0 +1,7 @@
+{"ts":"2026-12-13T09:00:00Z","surface":"mcp-stdio","cmd":"search_notes","ok":true,"duration_ms":1,"results":0,"agent":"claude-code","session":"m1","intent":"Find the budget"}
+{"ts":"2026-12-13T09:00:05Z","surface":"mcp-stdio","cmd":"search_notes","ok":true,"duration_ms":1,"results":0,"agent":"claude-code","session":"m1","intent":"Find the budget"}
+{"ts":"2026-12-13T09:00:09Z","surface":"mcp-stdio","cmd":"search_notes","ok":true,"duration_ms":1,"results":2,"agent":"claude-code","session":"m1","intent":"Find the budget"}
+{"ts":"2026-12-13T09:00:20Z","surface":"mcp-stdio","cmd":"read_note","ok":true,"duration_ms":1,"agent":"claude-code","session":"m1"}
+{"ts":"2026-12-13T09:00:30Z","surface":"mcp-stdio","cmd":"search_notes","ok":true,"duration_ms":1,"results":1,"agent":"claude-code","session":"m1"}
+{"ts":"2026-12-13T09:00:40Z","surface":"mcp-stdio","cmd":"search_notes","ok":true,"duration_ms":1,"results":1,"agent":"claude-code","session":"m1"}
+{"ts":"2026-12-13T09:00:02Z","surface":"mcp-stdio","cmd":"search_notes","ok":true,"duration_ms":1,"results":1,"agent":"claude-code","session":"m2"}

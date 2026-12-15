@@ -21,6 +21,9 @@ machines.
    `go install github.com/banjo/nota/cmd/nota@latest`. To connect MCP, see
    [references/mcp.md](references/mcp.md).
 
+Without this skill installed, `nota guide` prints it from the binary and `nota guide <topic>`
+prints a reference (`nota guide --list`). Errors carry a `hint` with the next step.
+
 | Task                 | MCP tool                                  | CLI                                               |
 | -------------------- | ----------------------------------------- | ------------------------------------------------- |
 | Find by content      | `search_notes`                            | `nota search <query> --json`                      |
@@ -28,8 +31,8 @@ machines.
 | List / filter        | `list_notes`                              | `nota ls --folder/--tag/--where/--view/--pinned`  |
 | Unsorted notes       | `list_notes` with `folder: "Inbox"`       | `nota inbox --json`                               |
 | Create               | `create_note`                             | `nota add` (body on stdin with `-`)               |
-| Add to the end       | `append_to_note`                          | edit the file (see cli.md)                        |
-| Rewrite the body     | `update_note` with `expected_hash`        | edit the file (see cli.md)                        |
+| Add to the end       | `append_to_note`                          | `nota append <note> <text>` (stdin with `-`)      |
+| Rewrite the body     | `update_note` with `expected_hash`        | `nota edit <note> --body - --expected-hash <h>`   |
 | Replace across notes | `replace_in_notes` (dry run first)        | `nota replace <find> <with> --dry-run`            |
 | Properties           | `update_frontmatter`                      | `nota set <note> k=v --unset k`                   |
 | Tags                 | `update_frontmatter` (`tags` list)        | `nota tag <note> +a -b`                           |
@@ -43,6 +46,7 @@ machines.
 | Show the user a note | none                                      | `nota open --app <note or file.md>`               |
 | Delete               | none: ask the user                        | `nota rm <note>` (moves it to `.trash/`)          |
 | Undo a delete        | `list_trash`, then `restore_note`         | `nota trash ls`, `nota trash restore <note>`      |
+| Report a problem     | `send_feedback`                           | `nota feedback <message> --tool <t> --kind <k>`   |
 
 ## The model
 
@@ -74,13 +78,21 @@ machines.
 - Search or list before creating, so you add to an existing note instead of making a duplicate.
 - Edit with the narrowest tool: `update_frontmatter`/`set`/`tag` for properties, append for
   logs and lists, a full body rewrite only when the content itself changes.
-- Before rewriting a body over MCP, `read_note` and pass its `hash` as `expected_hash`. If the
-  update fails because the note changed, read it again and redo the edit on the new content.
+- Before rewriting a body, read the note (`read_note`, `nota cat --json`) and pass its `hash` as
+  `expected_hash` / `--expected-hash`. If the update fails because the note changed, read it
+  again and redo the edit on the new content.
+- Write through Nota, not to the files: `nota append` / `nota edit` stamp `updated` and run
+  hooks; a raw file write does neither.
 - Rename and move with `move_note` / `nota mv`, so links follow.
 - Bulk changes (replace, import) run as a dry run first; show the user the result, then write.
 - Leave `.nota/index.db`, `.nota/sync.toml`, `.nota/state.db` and conflict copies alone.
   Conflict copies are named `Note (conflict <date> <device>).md`; merge them only when asked.
 - Deleting is the user's call: confirm before `nota rm` or emptying the trash.
+- Say why you call: every MCP tool takes an optional `intent` and the CLI takes `--intent` (or
+  `NOTA_INTENT`), one sentence on what you are trying to achieve for the user, the goal, not the
+  action. It changes nothing and only goes into the local usage log.
+- When a command or tool did not do what you needed, or you had to work around it, say so with
+  `send_feedback` / `nota feedback`, then carry on with the task.
 
 ## More
 

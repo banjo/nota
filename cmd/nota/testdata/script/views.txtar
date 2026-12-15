@@ -31,7 +31,8 @@ stdout '^drafts\s+Drafts\s+4$'
 
 # Unknown and broken views.
 exitcode 3 nota ls --view nope
-stderr 'no view "nope"; see `nota views`'
+stderr 'no view "nope"'
+stderr '^hint: nota views lists the saved views$'
 cp broken.yaml vault/.nota/views/zz.yaml
 exitcode 1 nota views
 stderr '.nota/views/zz.yaml'

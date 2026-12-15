@@ -1,0 +1,29 @@
+Usage since 2026-12-07 12:00 UTC: 9 calls in 3 sessions
+
+Surfaces: cli 6, mcp-stdio 3
+Agents:   claude-code 5, opencode 3, human 1
+
+Command       calls  errors   p50 ms   p95 ms
+nota cat          2       1      3.0      4.0
+nota search       2       0      2.5      3.5
+create_note       1       0      9.0      9.0
+nota append       1       0     12.0     12.0
+nota ls           1       0      2.0      2.0
+read_note         1       1      0.8      0.8
+search_notes      1       0      1.2      1.2
+
+Errors:
+  nota cat      ambiguous      1
+  read_note     not_found      1
+
+Searches with 0 results: 2 of 3
+Duration: median 3.0 ms, p95 12.0 ms
+Intent: 4 of 9 calls (44%)
+
+Patterns:
+  ambiguous_retry (1): an ambiguous note reference, then the same command again
+    2026-12-13 09:00 bf2ff322 claude-code: nota cat (ambiguous) → nota cat
+
+Feedback (latest first):
+  2026-12-14 08:00 human [missing]: want nota ls --sort size
+  2026-12-13 10:00 opencode [confusing] read_note: read_note wanted an exact path; a title search would help

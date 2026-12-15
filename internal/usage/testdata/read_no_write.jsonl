@@ -1,0 +1,7 @@
+{"ts":"2026-12-13T09:00:00Z","surface":"cli","cmd":"nota search","flags":["json"],"exit":0,"ok":true,"duration_ms":2,"results":1,"agent":"claude-code","vault":"v1"}
+{"ts":"2026-12-13T09:00:10Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":0,"ok":true,"duration_ms":2,"agent":"claude-code","vault":"v1"}
+{"ts":"2026-12-13T09:45:00Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":0,"ok":true,"duration_ms":2,"agent":"claude-code","vault":"v1"}
+{"ts":"2026-12-13T09:46:00Z","surface":"cli","cmd":"nota edit","flags":["body","expected-hash"],"exit":0,"ok":true,"duration_ms":6,"agent":"claude-code","vault":"v1"}
+{"ts":"2026-12-13T10:00:00Z","surface":"cli","cmd":"nota cat","exit":0,"ok":true,"duration_ms":2,"agent":"human","vault":"v1"}
+{"ts":"2026-12-13T10:00:05Z","surface":"cli","cmd":"nota mv","exit":5,"ok":false,"error_kind":"exists","duration_ms":2,"agent":"human","vault":"v1"}
+{"ts":"2026-12-13T11:00:00Z","surface":"mcp-stdio","cmd":"read_note","ok":true,"duration_ms":1,"agent":"opencode","session":"m9"}

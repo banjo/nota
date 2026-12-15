@@ -1,0 +1,73 @@
+# nota usage reads the log: summary, JSON, tail, path, clear. None of
+# them is logged.
+env NOTA_NOW=2026-12-14T12:00:00Z
+env LOG=$WORK/.state/usage.jsonl
+mkdir $WORK/.state
+cp log.jsonl $LOG
+
+nota usage path
+stdout '\.state[/\\]usage\.jsonl$'
+nota usage path --json
+stdout '"mode": "on"'
+
+nota usage --since 7d
+cmpenv stdout want.txt
+
+nota usage --json
+stdout '"calls": 3'
+stdout '"zero_result_searches": 1'
+stdout '"intent_coverage": 0.667'
+stdout '"kind": "missing"'
+
+nota usage --since 1h
+stdout '0 calls in 0 sessions'
+exitcode 2 nota usage --since soon
+stderr 'bad --since "soon"'
+
+nota usage tail -n 2 --follow=false
+cmp stdout tail.txt
+nota usage tail -n 1 --follow=false --json
+stdout '^\{"ts":"2026-12-14T08:00:00Z","type":"feedback"'
+
+# Reading the log wrote nothing to it.
+grep -count=4 '^\{' $LOG
+
+nota usage clear
+stdout '^cleared '
+! exists $LOG
+nota usage
+stdout '0 calls in 0 sessions'
+
+env NOTA_USAGE=off
+nota usage
+stdout 'The usage log is off'
+
+-- log.jsonl --
+{"ts":"2026-12-13T09:00:00Z","surface":"cli","cmd":"nota search","flags":["json"],"exit":0,"ok":true,"duration_ms":3.5,"results":0,"agent":"claude-code","intent":"Find the trip plan"}
+{"ts":"2026-12-13T09:00:20Z","surface":"cli","cmd":"nota cat","flags":["json"],"exit":3,"ok":false,"error_kind":"not_found","duration_ms":4,"agent":"claude-code"}
+{"ts":"2026-12-13T10:00:00Z","surface":"mcp-stdio","cmd":"create_note","ok":true,"duration_ms":9,"agent":"opencode","session":"s1","intent":"Capture the idea"}
+{"ts":"2026-12-14T08:00:00Z","type":"feedback","surface":"cli","ok":true,"duration_ms":0,"agent":"human","message":"want nota ls --sort size","tool":"nota ls","kind":"missing"}
+-- want.txt --
+Usage since 2026-12-07 12:00 UTC: 3 calls in 2 sessions
+Log: $WORK/.state/usage.jsonl (NOTA_USAGE=off turns it off)
+
+Surfaces: cli 2, mcp-stdio 1
+Agents:   claude-code 2, opencode 1
+
+Command      calls  errors   p50 ms   p95 ms
+create_note      1       0      9.0      9.0
+nota cat         1       1      4.0      4.0
+nota search      1       0      3.5      3.5
+
+Errors:
+  nota cat     not_found      1
+
+Searches with 0 results: 1 of 1
+Duration: median 4.0 ms, p95 9.0 ms
+Intent: 2 of 3 calls (67%)
+
+Feedback (latest first):
+  2026-12-14 08:00 human [missing] nota ls: want nota ls --sort size
+-- tail.txt --
+2026-12-13 10:00:00 mcp-stdio opencode     create_note ok 9.0ms intent="Capture the idea"
+2026-12-14 08:00:00 cli       human        feedback [missing] nota ls: want nota ls --sort size

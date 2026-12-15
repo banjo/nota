@@ -4,6 +4,15 @@ stdout 'nota manages a vault of plain markdown notes'
 stdout '^  add\s+Create a note'
 stdout '^  search\s+Full-text search'
 stdout '--json\s+print JSON'
+stdout 'AI agents: run "nota guide"'
+nota guide
+stdout '^# Nota$'
+! stdout '^name: nota'
+nota guide --list
+stdout '^cli\s+'
+exitcode 2 nota guide bogus
+stderr 'no guide topic "bogus"'
+stderr '^hint: topics: .*cli'
 nota --version
 stdout '^nota version dev$'
 nota help set
@@ -11,11 +20,12 @@ stdout 'Only the edited'
 
 exitcode 2 nota bogus
 stderr 'unknown command "bogus"'
+stderr '^hint: run ''nota --help'' for the commands$'
 exitcode 2 nota ls --bogus
 stderr 'unknown flag: --bogus'
-stderr 'Run ''nota --help'' for usage.'
+stderr '^hint: usage: nota ls \[flags\]; run ''nota ls --help''$'
 exitcode 2 nota --json ls --bogus
-stderr '^\{"error":\{"code":"usage","message":"unknown flag: --bogus"\}\}$'
+stderr '^\{"error":\{"code":"usage","message":"unknown flag: --bogus","hint":"usage: nota ls \[flags\]; run ''nota ls --help''"\}\}$'
 
 nota completion bash
 stdout 'complete -o default -F __start_nota nota'

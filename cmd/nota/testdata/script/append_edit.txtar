@@ -1,0 +1,107 @@
+# nota append and nota edit change a note through the same path as the
+# MCP tools: updated is stamped, the rest of the file stays byte for byte.
+env NOTA_NOW=2026-11-22T10:42:00+01:00
+
+# cat --json carries the hash MCP read_note returns.
+nota cat Plan --json
+stdout '"hash": "sha256:732ddd67db2fd53faae6f8edfcf3695dd4557896bef9aa6dfa2e2b2bd4afab0e"'
+
+# append from arguments and from stdin.
+nota append Plan '- one' two
+stdout '^Plan.md$'
+stdin more.txt
+nota append Plan -
+cmp vault/Plan.md want/appended.md
+stdin more.txt
+nota append Plain - --json
+stdout '"path": "Plain.md"'
+stdout '"hash": "sha256:'
+cmp vault/Plain.md want/plain.md
+
+# Empty text is a usage error; a missing note is not found.
+exitcode 2 nota append Plan ' '
+stderr 'no text to add'
+stderr '^hint: usage: nota append'
+stdin empty.txt
+exitcode 2 nota append Plan -
+stderr 'no text to add: stdin was empty'
+exitcode 3 nota append Nope x
+stderr '^hint: find it with'
+
+# edit with a stale hash fails with exit 5, code changed, and leaves the note.
+stdin body.txt
+exitcode 5 nota edit Plan --body - --expected-hash sha256:732ddd67db2fd53faae6f8edfcf3695dd4557896bef9aa6dfa2e2b2bd4afab0e
+stderr 'note changed since it was read'
+stderr '^hint: re-read it with nota cat "Plan.md" --json'
+cmp vault/Plan.md want/appended.md
+stdin body.txt
+exitcode 5 nota --json edit Plan --body - --expected-hash sha256:00
+stderr '"code":"changed"'
+exitcode 2 nota edit Plan
+stderr 'give the new body with --body'
+
+# With the current hash it replaces the body and keeps the frontmatter.
+stdin body.txt
+nota edit Plan --body - --expected-hash sha256:d1dea17e8f00c80bde839daa2340b1458e5d5e6aa0e2779efa4ddefdd8841b15
+stdout '^Plan.md$'
+cmp vault/Plan.md want/edited.md
+nota edit --json Plan --body 'Short.'
+stdout '"body": "Short."'
+
+# The index sees the new body.
+nota search Kaffe
+! stdout .
+nota search Short
+stdout '^Plan.md'
+
+-- vault/Plan.md --
+---
+title: Plan
+tags: [projekt]   # keep this comment
+updated: 2026-01-01T00:00:00Z
+---
+# Plan
+
+First line.
+-- vault/Plain.md --
+Plain note
+-- more.txt --
+
+## More
+
+From stdin.
+-- empty.txt --
+
+-- body.txt --
+# Plan
+
+Kaffe is gone, this is new.
+-- want/appended.md --
+---
+title: Plan
+tags: [projekt]   # keep this comment
+updated: 2026-11-22T10:42:00+01:00
+---
+# Plan
+
+First line.
+- one two
+
+## More
+
+From stdin.
+-- want/plain.md --
+Plain note
+
+## More
+
+From stdin.
+-- want/edited.md --
+---
+title: Plan
+tags: [projekt]   # keep this comment
+updated: 2026-11-22T10:42:00+01:00
+---
+# Plan
+
+Kaffe is gone, this is new.

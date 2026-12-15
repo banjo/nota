@@ -23,6 +23,7 @@ import (
 	"github.com/banjo/nota/internal/icons"
 	"github.com/banjo/nota/internal/index"
 	"github.com/banjo/nota/internal/markdown"
+	"github.com/banjo/nota/internal/mcp"
 	"github.com/banjo/nota/internal/plugins"
 	"github.com/banjo/nota/internal/relink"
 	"github.com/banjo/nota/internal/vault"
@@ -198,7 +199,8 @@ func (a *app) lsCmd() *cobra.Command {
 				}
 				vw, ok := views.Find(vs, view)
 				if !ok {
-					return &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no view %q; see `nota views`", view)}
+					return &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no view %q", view),
+						Hint: "nota views lists the saved views"}
 				}
 				if q, err = vw.Query(); err != nil {
 					return err
@@ -215,7 +217,7 @@ func (a *app) lsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			a.attrs = append(a.attrs, "results", len(es))
+			a.setResults(len(es))
 			return a.printEntries(es)
 		},
 	}
@@ -244,6 +246,7 @@ func (a *app) inboxCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.setResults(len(es))
 			return a.printEntries(es)
 		},
 	}
@@ -274,7 +277,7 @@ either. Best matches first; title matches weigh more.`,
 			if err != nil {
 				return err
 			}
-			a.attrs = append(a.attrs, "results", len(es))
+			a.setResults(len(es))
 			if a.json {
 				return a.printJSON(es)
 			}
@@ -296,6 +299,22 @@ type noteJSON struct {
 	index.Entry
 	Body    string `json:"body"`
 	Content string `json:"content"`
+	Hash    string `json:"hash"`
+}
+
+// printNoteJSON prints a note as cat --json does. hash is the value MCP
+// read_note returns, for edit --expected-hash and update_note.
+func (a *app) printNoteJSON(n *vault.Note) error {
+	ix, err := a.index()
+	if err != nil {
+		return err
+	}
+	e, err := ix.Get(n.Path)
+	if err != nil {
+		// An ignored note can be read by path but is not indexed.
+		e = index.Entry{Path: n.Path, Folder: n.Folder(), Title: n.Title, Props: n.Props, Tags: []string{}, Modified: n.ModTime, Size: n.Size}
+	}
+	return a.printJSON(noteJSON{Entry: e, Body: n.Body, Content: string(n.Raw), Hash: mcp.Hash(n.Raw)})
 }
 
 func (a *app) catCmd() *cobra.Command {
@@ -317,16 +336,7 @@ func (a *app) catCmd() *cobra.Command {
 				_, err := a.stdout.Write(n.Raw)
 				return err
 			}
-			ix, err := a.index()
-			if err != nil {
-				return err
-			}
-			e, err := ix.Get(p)
-			if err != nil {
-				// An ignored note can be read by path but is not indexed.
-				e = index.Entry{Path: n.Path, Folder: n.Folder(), Title: n.Title, Props: n.Props, Tags: []string{}, Modified: n.ModTime, Size: n.Size}
-			}
-			return a.printJSON(noteJSON{Entry: e, Body: n.Body, Content: string(n.Raw)})
+			return a.printNoteJSON(n)
 		},
 	}
 }
@@ -1305,6 +1315,7 @@ func (a *app) backlinksCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.setResults(len(ls))
 			if a.json {
 				return a.printJSON(ls)
 			}
@@ -1334,6 +1345,7 @@ func (a *app) tagsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.setResults(len(ts))
 			if a.json {
 				return a.printJSON(ts)
 			}

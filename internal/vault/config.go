@@ -26,6 +26,8 @@ type Config struct {
 	// Onboarded is set when the desktop app's first-run setup finished,
 	// so it never asks again, even if the vault later goes missing.
 	Onboarded bool `toml:"onboarded"`
+	// Usage = false turns the local usage log off (see internal/usage).
+	Usage *bool `toml:"usage"`
 }
 
 // ConfigPath returns the config file location: $XDG_CONFIG_HOME/nota/config.toml,

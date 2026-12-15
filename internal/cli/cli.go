@@ -41,6 +41,8 @@ type Error struct {
 	Kind    string   `json:"code"`
 	Message string   `json:"message"`
 	Matches []string `json:"matches,omitempty"`
+	// Hint is the concrete next step, when there is one.
+	Hint string `json:"hint,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -60,9 +62,11 @@ func classify(err error) *Error {
 	case errors.Is(err, vault.ErrNotFound):
 		return &Error{Code: ExitNotFound, Kind: "not_found", Message: msg}
 	case errors.Is(err, vault.ErrCaseCollision):
-		return &Error{Code: ExitConflict, Kind: "case_collision", Message: msg}
+		return &Error{Code: ExitConflict, Kind: "case_collision", Message: msg,
+			Hint: "a note with the same name in other letter case exists; use its exact path or another name"}
 	case errors.Is(err, vault.ErrExists):
-		return &Error{Code: ExitConflict, Kind: "exists", Message: msg}
+		return &Error{Code: ExitConflict, Kind: "exists", Message: msg,
+			Hint: "the target exists; choose another name or folder"}
 	case errors.Is(err, edit.ErrInvalidTag):
 		return &Error{Code: ExitUsage, Kind: "usage", Message: msg}
 	case errors.Is(err, vault.ErrInvalidPath), errors.Is(err, index.ErrEmptyQuery):
@@ -93,6 +97,10 @@ type app struct {
 	hooks *hooks.Runner
 	// attrs are added to the command's wide log event.
 	attrs []any
+	// intent is --intent: what the caller is trying to achieve (logged only).
+	intent string
+	// results is the command's result count for the usage log.
+	results *int
 }
 
 // Main runs the CLI with args (without the program name) and returns the
@@ -108,13 +116,17 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	start := time.Now()
 	cmd, err := root.ExecuteC()
-	code := ExitOK
+	code, kind := ExitOK, ""
 	if err != nil {
 		ce := classify(err)
-		code = ce.Code
+		code, kind = ce.Code, ce.Kind
+		if ce.Kind == "usage" && ce.Hint == "" {
+			ce.Hint = usageHint(root, cmd)
+		}
 		a.printError(ce)
 	}
 	a.close()
+	a.logUsage(cmd, code, kind, time.Since(start))
 	name := "nota"
 	if cmd != nil {
 		name = cmd.CommandPath()
@@ -136,9 +148,17 @@ func (a *app) printError(e *Error) {
 	for _, m := range e.Matches {
 		fmt.Fprintf(a.stderr, "  %s\n", m)
 	}
-	if e.Code == ExitUsage && e.Kind == "usage" {
-		fmt.Fprintln(a.stderr, "Run 'nota --help' for usage.")
+	if e.Hint != "" {
+		fmt.Fprintf(a.stderr, "hint: %s\n", e.Hint)
 	}
+}
+
+// usageHint points at the help of the command that was run.
+func usageHint(root, cmd *cobra.Command) string {
+	if cmd == nil || cmd == root {
+		return "run 'nota --help' for the commands"
+	}
+	return fmt.Sprintf("usage: %s; run '%s --help'", cmd.UseLine(), cmd.CommandPath())
 }
 
 func (a *app) rootCmd() *cobra.Command {
@@ -163,19 +183,23 @@ Every command prints JSON with --json.`,
 			slog.SetDefault(a.log)
 		},
 	}
+	root.SetUsageTemplate(root.UsageTemplate() + `{{if not .HasParent}}
+AI agents: run "nota guide" for how to use Nota.
+{{end}}`)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageErr("%v", err) })
 	pf := root.PersistentFlags()
 	pf.StringVar(&a.vaultFlag, "vault", "", "vault directory (overrides $NOTA_VAULT and the config file)")
 	pf.BoolVar(&a.json, "json", false, "print JSON")
 	pf.BoolVarP(&a.verbose, "verbose", "v", false, "log debug information to stderr")
+	pf.StringVar(&a.intent, "intent", "", "what you are trying to achieve, in one sentence (only written to the local usage log; $NOTA_INTENT)")
 	_ = root.MarkPersistentFlagDirname("vault")
 
 	root.AddCommand(
-		a.addCmd(), a.attachCmd(), a.lsCmd(), a.searchCmd(), a.catCmd(), a.openCmd(), a.mvCmd(), a.folderCmd(),
+		a.addCmd(), a.appendCmd(), a.editCmd(), a.attachCmd(), a.lsCmd(), a.searchCmd(), a.catCmd(), a.openCmd(), a.mvCmd(), a.folderCmd(),
 		a.rmCmd(), a.tagCmd(), a.setCmd(), a.pinCmd(), a.unpinCmd(), a.replaceCmd(), a.exportCmd(), a.importCmd(), a.inboxCmd(), a.indexCmd(), a.viewsCmd(), a.iconsCmd(), a.pluginsCmd(),
-		a.backlinksCmd(), a.tagsCmd(), a.mcpCmd(), a.hooksCmd(), a.serveCmd(),
+		a.backlinksCmd(), a.tagsCmd(), withoutUsage(a.mcpCmd()), a.hooksCmd(), a.serveCmd(),
 		a.syncCmd(), a.remoteCmd(), a.loginCmd(), a.logoutCmd(), a.devicesCmd(),
-		a.historyCmd(), a.restoreCmd(), a.trashCmd(), a.settingsCmd(),
+		a.historyCmd(), a.restoreCmd(), a.trashCmd(), a.settingsCmd(), withoutUsage(a.guideCmd()), a.feedbackCmd(), a.usageCmd(),
 	)
 	return root
 }
@@ -326,12 +350,14 @@ func (a *app) resolve(ref string) (string, error) {
 	}
 	switch len(ms) {
 	case 0:
-		return "", &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no note matches %q", ref)}
+		return "", &Error{Code: ExitNotFound, Kind: "not_found", Message: fmt.Sprintf("no note matches %q", ref),
+			Hint: "find it with: nota search <words> --json (or nota ls --json)"}
 	case 1:
 		return ms[0], nil
 	}
 	return "", &Error{Code: ExitAmbiguous, Kind: "ambiguous", Matches: ms,
-		Message: fmt.Sprintf("%q matches %d notes; use the path", ref, len(ms))}
+		Message: fmt.Sprintf("%q matches %d notes; use the path", ref, len(ms)),
+		Hint:    "retry with the full path of one of the matches"}
 }
 
 // completeNotes completes note paths for the first argument.

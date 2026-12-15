@@ -50,6 +50,7 @@ since shared notes.
 | `NOTA_SERVER_SIGNUP` | `invite` | `invite`, `open` or `closed` |
 | `NOTA_SERVER_TRUSTED_PROXIES` | none | reverse proxies whose `X-Forwarded-For` is believed for the client IP (rate limits): IPs, CIDRs or `private` (loopback + RFC 1918 + fc00::/7). Behind a reverse proxy on the same host or network (Traefik, Caddy, nginx) use `private`. Without it the client IP is the TCP peer. |
 | `NOTA_SERVER_HOOKS` | `off` | `on` runs each vault's `.nota/hooks.toml` on changes from clients. Hooks are shell commands that come from the synced vault and run inside the container with the server's permissions; only their timeouts limit them. Leave it off unless every account on the server is yours. |
+| `NOTA_SERVER_USAGE` | `off` | `on` writes one JSON line per `/mcp` tool call to `<data>/usage.jsonl`: tool, outcome, duration, result count, MCP client and the agent's intent, with user, device and vault hashed. No arguments, note paths or content. Read it with `nota serve usage [--since 7d] [--json]`. |
 | `NOTA_SERVER_POLL_INTERVAL` | `5s` | minimum interval between `nota login` polls |
 | `NOTA_SERVER_BLOB_GC_INTERVAL` | `off` | run [blob garbage collection](#blob-garbage-collection) this often, e.g. `24h` or `7d` (at least `1m`); the first pass is one interval after start |
 | `NOTA_SERVER_BLOBS` | `/data/blobs` | `s3://bucket/prefix` keeps file contents in an S3-compatible bucket; see [Blobs in a bucket](#blobs-in-a-bucket) |

@@ -1,0 +1,20 @@
+# nota serve usage summarises the server's /mcp usage log.
+env NOTA_NOW=2026-12-14T12:00:00Z
+mkdir data
+cp log.jsonl data/usage.jsonl
+
+nota serve usage --data data
+stdout '^Usage since 2026-12-07 12:00 UTC: 2 calls in 1 sessions$'
+stdout '^Surfaces: mcp-http 2$'
+stdout 'only with \$NOTA_SERVER_USAGE=on'
+env NOTA_SERVER_USAGE=on
+nota serve usage --data data --json
+stdout '"calls": 2'
+! stdout NOTA_SERVER_USAGE
+env NOTA_SERVER_USAGE=maybe
+exitcode 2 nota serve --data data
+stderr 'NOTA_SERVER_USAGE: want on or off'
+
+-- log.jsonl --
+{"ts":"2026-12-13T09:00:00Z","surface":"mcp-http","cmd":"search_notes","ok":true,"duration_ms":2,"results":1,"agent":"claude-ai","session":"a1b2c3d4e5f6","user":"0a1b2c3d4e5f","vault":"f6e5d4c3b2a1","intent":"Find the plan"}
+{"ts":"2026-12-13T09:00:05Z","surface":"mcp-http","cmd":"read_note","ok":true,"duration_ms":1,"agent":"claude-ai","session":"a1b2c3d4e5f6","user":"0a1b2c3d4e5f","vault":"f6e5d4c3b2a1"}

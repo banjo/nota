@@ -36,6 +36,8 @@ type Service struct {
 	mu sync.Locker
 	v  *vault.Vault
 	ix *index.Index
+	// usage, when set, receives a line per tool call (SetUsage).
+	usage *Usage
 }
 
 // NewService returns a service for v. ix is the vault's index; Service
@@ -57,6 +59,9 @@ var (
 	ErrAmbiguous = errors.New("ambiguous note reference")
 	ErrConflict  = errors.New("note changed since it was read")
 )
+
+// errNoMatch is the vault.ErrNotFound of a note reference that matched nothing.
+var errNoMatch = fmt.Errorf("%w", vault.ErrNotFound)
 
 // NoteInfo describes a note without its content.
 type NoteInfo struct {
@@ -163,7 +168,7 @@ func (s *Service) resolve(ref string) (string, error) {
 	}
 	switch len(ms) {
 	case 0:
-		return "", fmt.Errorf("no note matches %q: %w", ref, vault.ErrNotFound)
+		return "", fmt.Errorf("no note matches %q: %w", ref, errNoMatch)
 	case 1:
 		return ms[0], nil
 	}
