@@ -1,5 +1,11 @@
 # @nota/desktop
 
+## 0.1.13
+
+### Patch Changes
+
+- [#95](https://github.com/banjo/nota/pull/95) [`9cda3f7`](https://github.com/banjo/nota/commit/9cda3f793c66878da4679624b38e6f49d26191bf) - Agents can learn Nota from the binary: `nota guide` prints the agent guide, errors carry a hint with the next step, and `nota append` / `nota edit --body -` edit notes like the MCP tools do. A local usage log (on by default, metadata only, `NOTA_USAGE=off` turns it off) records CLI commands and MCP tool calls with an optional intent; `nota usage` summarises it, `nota feedback` and the MCP tool `send_feedback` add feedback, and `NOTA_SERVER_USAGE=on` logs the server's `/mcp` calls.
+
 ## 0.1.12
 
 ### Patch Changes
