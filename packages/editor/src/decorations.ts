@@ -1129,19 +1129,35 @@ function collect(state: EditorState, opts: PreviewOptions, inTable: boolean): De
           case "FencedCode": {
             const first = lineOf(ref.from);
             const last = lineOf(ref.to);
+            // In a quote or callout the line also carries the quote's
+            // border and background, so the code box is drawn inset.
+            let quoted = false;
+            for (let p = node.parent; p; p = p.parent)
+              if (p.name === "Blockquote") {
+                quoted = true;
+                break;
+              }
+            const base = quoted ? "cm-codeblock cm-codeblock-nested" : "cm-codeblock";
             for (let l = first; l <= last; l++) {
               const ln = doc.line(l);
               line(
                 ln.from,
-                l === first
-                  ? "cm-codeblock cm-codeblock-first"
-                  : l === last
-                    ? "cm-codeblock cm-codeblock-last"
-                    : "cm-codeblock",
+                l === first && l === last
+                  ? `${base} cm-codeblock-first cm-codeblock-last`
+                  : l === first
+                    ? `${base} cm-codeblock-first`
+                    : l === last
+                      ? `${base} cm-codeblock-last`
+                      : base,
               );
             }
             for (const c of [...children(node, "CodeMark"), ...children(node, "CodeInfo")])
               mark(c.from, c.to, "cm-fence");
+            // The "> " of a code line in a quote belongs to the quote.
+            for (const q of children(node, "QuoteMark")) {
+              if (!active(q.from)) hide(q.from, withSpace(q.to));
+              else mark(q.from, q.to, "cm-marker");
+            }
             return false;
           }
           case "ListItem": {
