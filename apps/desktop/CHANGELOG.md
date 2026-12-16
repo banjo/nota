@@ -1,5 +1,11 @@
 # @nota/desktop
 
+## 0.1.14
+
+### Patch Changes
+
+- [#97](https://github.com/banjo/nota/pull/97) [`5f0161d`](https://github.com/banjo/nota/commit/5f0161d5d9d41e48bd3a0de287e3cbbfd95771f0) - Code blocks inside callouts and quotes keep the callout's border and draw as an inset box, and the `>` marks on their lines are hidden like everywhere else in the callout.
+
 ## 0.1.13
 
 ### Patch Changes
