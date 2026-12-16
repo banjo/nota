@@ -293,6 +293,47 @@ export const notaTheme = EditorView.theme({
     paddingBottom: "8px !important",
   },
   ".cm-fence": { color: v("faint", "#9ca0a8") },
+  // Code in a quote or callout: the line keeps the quote's border and
+  // background, and the code box is a layer inset past the quote's
+  // padding, rounded on its own first and last lines.
+  ".cm-codeblock.cm-codeblock-nested": {
+    position: "relative",
+    isolation: "isolate",
+    borderRadius: "0",
+    paddingLeft: "calc(var(--code-inset) + 12px) !important",
+    paddingRight: "26px !important",
+  },
+  ".cm-codeblock-nested::before": {
+    content: '""',
+    position: "absolute",
+    zIndex: "-1",
+    top: "0",
+    bottom: "0",
+    left: "var(--code-inset)",
+    right: "14px",
+    backgroundColor: v("code", "#f1f1ee"),
+  },
+  ".cm-codeblock-nested.cm-codeblock-first::before": {
+    top: "4px",
+    borderTopLeftRadius: "6px",
+    borderTopRightRadius: "6px",
+  },
+  ".cm-codeblock-nested.cm-codeblock-first": { paddingTop: "12px !important" },
+  ".cm-codeblock-nested.cm-codeblock-last::before": {
+    bottom: "4px",
+    borderBottomLeftRadius: "6px",
+    borderBottomRightRadius: "6px",
+  },
+  ".cm-codeblock-nested.cm-codeblock-last": { paddingBottom: "12px !important" },
+  ".cm-callout.cm-codeblock-nested": {
+    "--code-inset": "14px",
+    backgroundColor: "color-mix(in srgb, var(--callout) 8%, transparent)",
+  },
+  ".cm-callout-last.cm-codeblock-nested": { borderBottomRightRadius: "6px" },
+  ".cm-quote.cm-codeblock-nested": {
+    "--code-inset": "calc(var(--quote-depth, 1) * 14px + 3px)",
+    backgroundColor: "transparent",
+  },
 
   // Images and embedded notes: alone on a line they're blocks, in text
   // they sit on the line. Never wider than the column.

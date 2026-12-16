@@ -350,6 +350,17 @@ describe("callouts", () => {
     expect(lines(sp, "cm-callout-tip")).toEqual([0, doc.indexOf("> text")]);
   });
 
+  test("fenced code inside keeps the callout's lines and hides its quote marks", () => {
+    const doc = "> [!note] Windows\n> run:\n> ```sh\n> cd ~/code\n> ```\n> done\n\nslut";
+    const { specs: sp } = specs(doc);
+    const code = [doc.indexOf("> ```sh"), doc.indexOf("> cd"), doc.lastIndexOf("> ```")];
+    expect(lines(sp, "cm-codeblock-nested")).toEqual(code);
+    expect(lines(sp, "cm-codeblock-first")).toEqual([code[0]]);
+    expect(lines(sp, "cm-codeblock-last")).toEqual([code[2]]);
+    expect(lines(sp, "cm-callout-note")).toHaveLength(6);
+    expect(hidden(doc, sp).filter((h) => h === "> ")).toHaveLength(6);
+  });
+
   test("a plain quote stays a quote", () => {
     const doc = "> [inte] en callout\n> rad";
     const { specs: sp } = specs(doc);
