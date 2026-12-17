@@ -42,6 +42,9 @@ func ReadStatus(v *vault.Vault, stateDir string) (*Status, error) {
 			out.Added = append(out.Added, e.Path)
 			return nil
 		})
+		if li, ok := Running(stateDir); ok {
+			out.Running, out.Holder = true, li
+		}
 		return out, err
 	}
 	st, err := openState(stateDir)
@@ -86,11 +89,22 @@ func ReadStatus(v *vault.Vault, stateDir string) (*Status, error) {
 		}
 	}
 	slices.Sort(out.Deleted)
-	if li, age, err := readLock(filepath.Join(stateDir, LockFile)); err == nil && age < DefaultStaleLock {
-		host, _ := os.Hostname()
-		if li.Host != host || pidAlive(li.PID) {
-			out.Running, out.Holder = true, &li
-		}
+	if li, ok := Running(stateDir); ok {
+		out.Running, out.Holder = true, li
 	}
 	return out, nil
+}
+
+// Running reports the live engine holding the lock in stateDir, if any,
+// without taking the lock.
+func Running(stateDir string) (*LockInfo, bool) {
+	li, age, err := readLock(filepath.Join(stateDir, LockFile))
+	if err != nil || age >= DefaultStaleLock {
+		return nil, false
+	}
+	host, _ := os.Hostname()
+	if li.Host == host && !pidAlive(li.PID) {
+		return nil, false
+	}
+	return &li, true
 }

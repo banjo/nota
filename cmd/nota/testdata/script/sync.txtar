@@ -95,7 +95,9 @@ exec nota --vault b sync --watch --interval 1h --debounce 50ms &watch&
 waitfor b/.nota/sync.lock pid
 nota --vault b sync status
 stdout '^daemon   running \(pid \d+'
-exitcode 1 nota --vault b sync
+nota --vault b sync
+stdout '^synced in the background by nota sync \(pid \d+ on .*\); local changes are pushed automatically'
+exitcode 1 nota --vault b sync --watch
 stderr 'already being synced'
 cp idea.md a/Idé.md
 nota --vault a sync
@@ -121,6 +123,28 @@ stdout '^removed remote http://127.0.0.1:\d+ \(vault main\)$'
 exists a/Idé.md
 ! grep '#laptop' $XDG_CONFIG_HOME/nota/credentials
 grep '#desktop' $XDG_CONFIG_HOME/nota/credentials
+
+# A vault the desktop app connected keeps its token in the app's own
+# store. While the app runs, a sync is not a failure: the app pushes the
+# changes itself.
+mkdir c/.nota
+cp app-sync.toml c/.nota/sync.toml
+nota --vault c remote show
+stdout '^token   kept by the Nota app \(the CLI cannot read it\)$'
+exitcode 1 nota --vault c sync
+stderr 'connected in the Nota app, which keeps the token in its own store'
+! stderr 'remote add` again'
+nota --vault c sync status
+stdout '^server   not checked: the Nota app keeps this vault''s token$'
+stdout '^daemon   not running$'
+cp app.lock c/.nota/sync.lock
+nota --vault c sync
+stdout '^synced in the background by the Nota app \(pid 4242 on antons-mac\); local changes are pushed automatically'
+nota --vault c sync --json
+stdout '"synced_by": "the Nota app"'
+stdout '"background": true'
+nota --vault c sync status
+stdout '^daemon   running \(pid 4242 on antons-mac, the Nota app\)$'
 
 -- a/Plan.md --
 # Plan
@@ -168,5 +192,12 @@ Tid: 14:30
 [[hook]]
 event = "sync.completed"
 run = "echo $NOTA_EVENT >> .nota/synced.log"
+-- app-sync.toml --
+url = "http://127.0.0.1:1"
+vault = "main"
+device = "Antons Mac"
+token_store = "app"
+-- app.lock --
+{"pid":4242,"host":"antons-mac","started":"2026-11-22T10:42:00+01:00","name":"the Nota app","background":true}
 -- idea.md --
 # Ny idé

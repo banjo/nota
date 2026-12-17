@@ -28,7 +28,10 @@ and the device uses `nota remote add <url> --token <token>`.
 - `nota remote show`, `nota remote rm` (files stay), `nota devices`, `nota devices revoke`,
   `nota logout` (revokes this device's token).
 - The desktop app signs in through the browser and syncs in the background when the vault has a
-  remote.
+  remote. While it runs, `nota sync` prints "synced in the background by the Nota app" and exits
+  0: the app pushes changes made through the CLI by itself, so this is not a failure. A vault
+  the app connected keeps its token in the app (`nota remote show`: "kept by the Nota app"), so
+  the CLI cannot sync it on its own while the app is closed; that is expected, not a missing remote.
 
 ## How merges work
 

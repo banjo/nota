@@ -150,7 +150,10 @@ func (a *app) remoteShowCmd() *cobra.Command {
 				return a.printJSON(map[string]any{"remote": r, "token": terr == nil})
 			}
 			tok := "stored in the " + r.TokenStore
-			if terr != nil {
+			switch {
+			case r.TokenStore == nsync.StoreApp:
+				tok = "kept by the Nota app (the CLI cannot read it)"
+			case terr != nil:
 				tok = "missing: " + terr.Error()
 			}
 			fmt.Fprintf(a.stdout, "url     %s\nvault   %s\ndevice  %s\ntoken   %s\n", r.URL, r.Vault, r.Device, tok)
@@ -235,6 +238,11 @@ With --watch it keeps running: it syncs after local changes, when the
 server announces a change and every --interval, until interrupted.`,
 		Args: exactArgs(0, "no arguments"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !watch {
+				if done, err := a.syncedInBackground(); done || err != nil {
+					return err
+				}
+			}
 			e, r, err := a.engine(watch)
 			if err != nil {
 				return err
@@ -347,6 +355,32 @@ func (a *app) printResult(res *nsync.Result, r nsync.Remote, summary bool) {
 	fmt.Fprintf(w, "synced with %s (vault %s): %s; cursor %d\n", r.URL, r.Vault, strings.Join(parts, ", "), res.Cursor)
 }
 
+// syncedInBackground reports, and prints, that a background engine (the
+// desktop app or `nota sync --watch`) already syncs the vault: it pushes
+// local changes by itself, so a one-off pass has nothing to do and must
+// not read as a failure.
+func (a *app) syncedInBackground() (bool, error) {
+	r, err := a.loadRemote()
+	if err != nil {
+		return false, err
+	}
+	li, ok := nsync.Running(a.vault.MetaDir())
+	if !ok || !li.Background {
+		return false, nil
+	}
+	name := li.Name
+	if name == "" {
+		name = "another process"
+	}
+	a.attrs = append(a.attrs, "sync_background", name)
+	if a.json {
+		return true, a.printJSON(map[string]any{"background": true, "synced_by": name, "holder": li, "remote": r})
+	}
+	fmt.Fprintf(a.stdout, "synced in the background by %s (pid %d on %s); local changes are pushed automatically, `nota sync status` shows the state\n",
+		name, li.PID, li.Host)
+	return true, nil
+}
+
 func (a *app) syncStatusCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
@@ -397,6 +431,8 @@ func (a *app) syncStatusCmd() *cobra.Command {
 					behind = fmt.Sprintf("%d version(s) to pull", c-st.Cursor)
 				}
 				fmt.Fprintf(w, "server   cursor %d (%s)\n", c, behind)
+			} else if r.TokenStore == nsync.StoreApp {
+				fmt.Fprintln(w, "server   not checked: the Nota app keeps this vault's token")
 			} else {
 				fmt.Fprintf(w, "server   unreachable: %v\n", server["error"])
 			}
@@ -411,7 +447,11 @@ func (a *app) syncStatusCmd() *cobra.Command {
 				fmt.Fprintf(w, "  deleted %s\n", p)
 			}
 			if st.Running {
-				fmt.Fprintf(w, "daemon   running (pid %d on %s)\n", st.Holder.PID, st.Holder.Host)
+				fmt.Fprintf(w, "daemon   running (pid %d on %s", st.Holder.PID, st.Holder.Host)
+				if st.Holder.Name != "" {
+					fmt.Fprintf(w, ", %s", st.Holder.Name)
+				}
+				fmt.Fprintln(w, ")")
 			} else {
 				fmt.Fprintln(w, "daemon   not running")
 			}
