@@ -1,5 +1,11 @@
 # @nota/desktop
 
+## 0.1.15
+
+### Patch Changes
+
+- [#99](https://github.com/banjo/nota/pull/99) [`c14e755`](https://github.com/banjo/nota/commit/c14e7559321730965d90e6ae83a435f60d43a41b) - `nota sync` no longer reports a missing remote when the desktop app syncs the vault: it says the app syncs it in the background and exits successfully.
+
 ## 0.1.14
 
 ### Patch Changes
