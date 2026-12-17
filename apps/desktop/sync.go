@@ -40,7 +40,7 @@ var syncStatusEvent = mygo.NewEvent[SyncStatus]("syncStatus")
 // storeApp marks a token kept in the app's credential store
 // (mygo.Secrets: the Keychain on macOS) rather than the CLI's keyring
 // entry or credentials file.
-const storeApp = "app"
+const storeApp = nsync.StoreApp
 
 // loadToken reads a remote's device token from where sign-in put it.
 func loadToken(r nsync.Remote) (string, error) {

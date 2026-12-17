@@ -29,7 +29,8 @@ type Remote struct {
 	Vault string `toml:"vault" json:"vault"`
 	// Device names this machine in conflict copies.
 	Device string `toml:"device" json:"device"`
-	// TokenStore is "keyring" or "file".
+	// TokenStore is "keyring", "file" or "app" (the desktop app's own
+	// credential store, which the CLI cannot read).
 	TokenStore string `toml:"token_store" json:"token_store"`
 }
 
@@ -112,6 +113,9 @@ func writeFileAtomic(dst string, data []byte, perm os.FileMode) error {
 const (
 	StoreKeyring = "keyring"
 	StoreFile    = "file"
+	// StoreApp is the desktop app's credential store (the Keychain on
+	// macOS). Only the app reads it.
+	StoreApp = "app"
 )
 
 // Environment variables for tokens.
@@ -214,6 +218,12 @@ func SaveToken(account, token string) (store, fallback string, err error) {
 // ErrNoToken is returned by LoadToken when no token is stored.
 var ErrNoToken = errors.New("sync: no token stored for this remote; run `nota remote add` again")
 
+// ErrAppToken is returned by LoadToken for a vault the desktop app
+// connected: the app keeps that token in its own store, out of the
+// CLI's reach.
+var ErrAppToken = errors.New("sync: this vault was connected in the Nota app, which keeps the token in its own store; " +
+	"the app syncs the vault while it runs, or give the CLI its own token with `nota login` and `nota remote add <url>`")
+
 // LoadToken returns the token of an account from store. $NOTA_TOKEN wins.
 func LoadToken(account, store string) (string, error) {
 	if t := os.Getenv(EnvToken); t != "" {
@@ -226,6 +236,9 @@ func envKeyringFile() bool { return os.Getenv(EnvKeyring) == StoreFile }
 
 // loadStored reads a token from one store, ignoring $NOTA_TOKEN.
 func loadStored(account, store string) (string, error) {
+	if store == StoreApp {
+		return "", ErrAppToken
+	}
 	if store == StoreKeyring {
 		var tok string
 		err := withTimeout(func() error {
