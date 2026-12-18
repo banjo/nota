@@ -266,6 +266,9 @@ func (s *Server) authRoutes() {
 	s.route("POST /v1/auth/passkeys/finish", routeOpts{auth: authSession, pending: true, limited: true}, s.passkeyFinish)
 	s.route("DELETE /v1/auth/passkeys/{id}", routeOpts{auth: authSession}, s.deletePasskey)
 	s.route("POST /v1/auth/recovery-codes", routeOpts{auth: authSession, limited: true}, s.regenerateCodes)
+	if s.cfg.DevLogin {
+		s.route("POST /v1/auth/dev/login", pub, s.devLogin)
+	}
 }
 
 // AuthConfig is the body of GET /v1/auth/config, for the web app.
@@ -273,10 +276,13 @@ type AuthConfig struct {
 	Signup   SignupMode `json:"signup"`
 	RPID     string     `json:"rp_id"`
 	Passkeys bool       `json:"passkeys"`
+	// DevLogin offers sign-in without a passkey (local testing only).
+	DevLogin bool `json:"dev_login,omitempty"`
 }
 
 func (s *Server) authConfig(w http.ResponseWriter, _ *http.Request, _ Principal) error {
-	writeJSON(w, http.StatusOK, AuthConfig{Signup: s.cfg.Signup, RPID: s.cfg.RPID, Passkeys: s.wa != nil})
+	writeJSON(w, http.StatusOK, AuthConfig{Signup: s.cfg.Signup, RPID: s.cfg.RPID, Passkeys: s.wa != nil,
+		DevLogin: s.cfg.DevLogin})
 	return nil
 }
 

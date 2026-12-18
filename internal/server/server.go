@@ -71,6 +71,10 @@ type Config struct {
 	CookieInsecure bool
 	// Signup is who may create an account (default SignupInvite).
 	Signup SignupMode
+	// DevLogin lets a browser on this machine sign in as any email,
+	// without a passkey (POST /v1/auth/dev/login), for testing the web
+	// app locally. Every web origin must be a loopback address.
+	DevLogin bool
 	// SessionTTL is how long an unused browser session lives
 	// (DefaultSessionTTL if 0); each use extends it.
 	SessionTTL time.Duration
@@ -173,6 +177,11 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 		wa, err = webauthn.New(&webauthn.Config{RPID: cfg.RPID, RPDisplayName: "Nota", RPOrigins: cfg.WebOrigins})
 		if err != nil {
 			return nil, fmt.Errorf("server: passkeys: %w", err)
+		}
+	}
+	if cfg.DevLogin {
+		if err := checkDevOrigins(cfg.WebOrigins); err != nil {
+			return nil, err
 		}
 	}
 	st, err := OpenData(ctx, cfg.DataDir)

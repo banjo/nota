@@ -39,6 +39,9 @@ const (
 	EnvServerCookieDomain = "NOTA_SERVER_COOKIE_DOMAIN"
 	// EnvServerCookieInsecure=1 drops the cookie's Secure flag (local http only).
 	EnvServerCookieInsecure = "NOTA_SERVER_COOKIE_INSECURE"
+	// EnvServerDevLogin=1 lets a browser on this machine sign in without
+	// a passkey, for testing the web app locally (loopback origins only).
+	EnvServerDevLogin = "NOTA_SERVER_DEV_LOGIN"
 	// EnvServerSignup is invite (default), open or closed.
 	EnvServerSignup = "NOTA_SERVER_SIGNUP"
 	// EnvServerTrustedProxies lists proxies (IPs, CIDRs or "private")
@@ -646,6 +649,9 @@ func (a *app) runServe(cmd *cobra.Command, f *serveFlags) error {
 		return err
 	}
 	defer srv.Close()
+	if cfg.DevLogin {
+		log.Warn("nota serve: dev login is on: any browser on this machine can sign in as anyone without a passkey")
+	}
 	err = srv.ListenAndServe(ctx, addr, 10*time.Second, func(ln net.Addr) {
 		log.Info("nota serve: listening", "addr", ln.String(), "data", dir, "blobs", blobsName(cfg.Blobs, dir),
 			"max_file_size", maxSize, "version", Version,
@@ -674,6 +680,7 @@ func serverConfigFromEnv() (server.Config, error) {
 	cfg.RPID = strings.TrimSpace(os.Getenv(EnvServerRPID))
 	cfg.CookieDomain = strings.TrimSpace(os.Getenv(EnvServerCookieDomain))
 	cfg.CookieInsecure = truthy(os.Getenv(EnvServerCookieInsecure))
+	cfg.DevLogin = truthy(os.Getenv(EnvServerDevLogin))
 	var err error
 	if cfg.Signup, err = server.ParseSignupMode(os.Getenv(EnvServerSignup)); err != nil {
 		return cfg, err

@@ -677,6 +677,8 @@ export interface AuthConfig {
   signup: "invite" | "open" | "closed";
   rpId: string;
   passkeys: boolean;
+  /** The server lets a local browser sign in without a passkey (testing only). */
+  devLogin: boolean;
 }
 
 export interface PasskeyInfo {
@@ -728,6 +730,8 @@ export interface AuthApi {
   }): Promise<{ user: SessionUser; recoveryCodes: string[] }>;
   login(email?: string): Promise<AuthSession>;
   recovery(email: string, code: string): Promise<AuthSession>;
+  /** Signs in as `email` without a passkey, when `config().devLogin` is on. */
+  devLogin(email: string): Promise<AuthSession>;
   addPasskey(name: string): Promise<PasskeyInfo[]>;
   passkeys(): Promise<PasskeyInfo[]>;
   removePasskey(id: string): Promise<void>;

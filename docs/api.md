@@ -51,12 +51,13 @@ then send the result (`credential.toJSON()`) with the `ceremony` id to
 
 | Route | Auth | Body → response |
 | --- | --- | --- |
-| `GET /v1/auth/config` | – | → `{signup, rp_id, passkeys}` |
+| `GET /v1/auth/config` | – | → `{signup, rp_id, passkeys, dev_login?}` |
 | `POST /v1/auth/register/begin` | – (CSRF) | `{email, invite?}` → `{ceremony, options}`; `403 invite_required`, `invalid_invite`, `signup_closed`; `409 exists` |
 | `POST /v1/auth/register/finish` | – (CSRF) | `{ceremony, credential, name?}` → `{user, recovery_codes}` and the session cookie. The 10 recovery codes are shown only here. |
 | `POST /v1/auth/login/begin` | – (CSRF) | `{email?}` → `{ceremony, options}`. Without an email (or with an unknown one) the options are usernameless (discoverable passkeys). |
 | `POST /v1/auth/login/finish` | – (CSRF) | `{ceremony, credential}` → `{user, recovery_codes_left}` and the cookie; `400 webauthn_failed` (wrong origin, bad signature, unknown passkey), `400 expired` |
 | `POST /v1/auth/recovery` | – (CSRF) | `{email, code}` → `{user, needs_passkey: true, recovery_codes_left}`; `401 invalid_credentials`. Each code works once. The session may only add a passkey (and sign out) until it has: other routes answer `403 passkey_required`. |
+| `POST /v1/auth/dev/login` | – (CSRF) | Only with `NOTA_SERVER_DEV_LOGIN=1` and from a loopback peer: `{email}` → `{user, recovery_codes_left}`, signs in without a passkey and creates the account if it is new. For testing the web app locally. |
 | `GET /v1/auth/me` | any | → `{user, via, device?, needs_passkey, passkeys, recovery_codes_left}` |
 | `POST /v1/auth/logout` | session | → `204`, cookie cleared |
 | `GET /v1/auth/passkeys` | any | → `{passkeys: [{id, name, created_at, last_used_at}]}` |

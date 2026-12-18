@@ -164,6 +164,7 @@ You need Go 1.27+ and [Bun](https://bun.sh). See [CONTRIBUTING.md](CONTRIBUTING.
 ```sh
 bun install
 bun run dev              # Desktop app (MyGo + Vite+).
+bun run dev:local        # Web app + a local server; sign in with any email, no passkey.
 bunx vp check            # Format, lint and types.
 bunx vp run -r test      # TypeScript tests.
 go test ./...            # Go tests, incl. the CLI scripts and the 10k-note budget.

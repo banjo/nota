@@ -47,6 +47,7 @@ since shared notes.
 | `NOTA_SERVER_RP_ID` | – | the WebAuthn relying party id, the web app's domain, e.g. `notes.example.com`. Passkeys are off without it. Changing it later invalidates every passkey. |
 | `NOTA_SERVER_COOKIE_DOMAIN` | host only | session cookie domain; `example.com` lets the cookie set by the API (`api.notes.example.com`) be sent from the web app's site (`notes.example.com`) |
 | `NOTA_SERVER_COOKIE_INSECURE` | off | `1` drops the cookie's `Secure` flag, for local http only |
+| `NOTA_SERVER_DEV_LOGIN` | off | `1` lets a browser on the same machine sign in as any email without a passkey, creating the account if needed. For testing the web app locally (`bun run dev:local`); the server refuses to start with it unless every web origin is a loopback address. Never on a deployed server. |
 | `NOTA_SERVER_SIGNUP` | `invite` | `invite`, `open` or `closed` |
 | `NOTA_SERVER_TRUSTED_PROXIES` | none | reverse proxies whose `X-Forwarded-For` is believed for the client IP (rate limits): IPs, CIDRs or `private` (loopback + RFC 1918 + fc00::/7). Behind a reverse proxy on the same host or network (Traefik, Caddy, nginx) use `private`. Without it the client IP is the TCP peer. |
 | `NOTA_SERVER_HOOKS` | `off` | `on` runs each vault's `.nota/hooks.toml` on changes from clients. Hooks are shell commands that come from the synced vault and run inside the container with the server's permissions; only their timeouts limit them. Leave it off unless every account on the server is yours. |
