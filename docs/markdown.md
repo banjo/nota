@@ -86,6 +86,7 @@ link" for the file under the cursor, add or remove the one `!` (`![](a.pdf)` ↔
 | Table | `csv tsv` | The header and the first 50 rows; quoted fields, `""` and CRLF are read as in RFC 4180, and a CSV whose first line has more `;` than `,` is split on `;` |
 | Audio | `mp3 m4a wav ogg flac` | The browser's player |
 | Video | `mp4 m4v webm mov` | The browser's player in a 16:9 frame |
+| HTML | `html htm` | The page in a sandboxed frame 480 px high, with **Run scripts** and **Full screen** |
 
 Cards load lazily: nothing is read until the card comes near the screen, and pdf.js loads with the
 first PDF. A text or table preview reads at most the first 256 KB of the file. Audio and video load
@@ -94,6 +95,14 @@ the file loads, so the text around it stays put. A file that can't be read or pa
 PDF, a binary file named `.txt`) shows its chip with "Couldn't preview". Office documents, archives
 and HEIC stay chips. The list of types is shared by the app and the server
 (`internal/vault/testdata/preview-types.json`).
+
+An HTML page (a prototype, a report) runs in a sandboxed frame with no access to the app, the
+vault or its cookies. Its scripts are off until **Run scripts**; that choice is kept on this
+device for the file's exact bytes (a SHA-256 hash), so any change to the file turns them off
+again. With scripts off the page can still load images, CSS and fonts from the web. Links open in
+a new window. **Full screen** (or ⌘K "Open HTML full screen") opens the page over the window at
+`/html/<path>`, and Back or Esc closes it. The page must be one file of at most 5 MB: files next
+to it (`./style.css`) aren't loaded.
 
 The sidebar lists the folder as **Attachments**, outside the folder tree (as long as it holds no
 notes), and it opens a page of its files: a thumbnail (or the file type), the size and the notes
