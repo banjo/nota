@@ -50,6 +50,7 @@ func TestFileScheme(t *testing.T) {
 		"Attachments/Möte 1.svg": "<svg/>",
 		".nota/secret.png":       "no",
 		"Projekt/page.html":      "<script>",
+		"Projekt/arkiv.zip":      "PK",
 	})
 	// A vault path, as ![](…) resolves it.
 	w := scheme(t, s, "GET", "notafile://vault/Projekt/skiss.png", "")
@@ -61,10 +62,15 @@ func TestFileScheme(t *testing.T) {
 	if w := scheme(t, s, "GET", "notafile://vault/M%C3%B6te%201.svg?from=Projekt/Plan.md", ""); w.Code != 200 || w.Body.String() != "<svg/>" || w.Header().Get("Content-Type") != "image/svg+xml" {
 		t.Fatalf("by name: %d %q", w.Code, w.Body)
 	}
+	// An HTML page is read by its card, never rendered from the scheme.
+	if w := scheme(t, s, "GET", "notafile://vault/Projekt/page.html", ""); w.Code != 200 || w.Header().Get("Content-Type") != "application/octet-stream" ||
+		!strings.Contains(w.Header().Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("html: %d %v", w.Code, w.Header())
+	}
 	// Nothing else: not Nota's own files, not other types, not outside.
 	for _, u := range []string{
 		"notafile://vault/.nota/secret.png",
-		"notafile://vault/Projekt/page.html",
+		"notafile://vault/Projekt/arkiv.zip",
 		"notafile://vault/Projekt/Plan.md",
 		"notafile://vault/../x.png",
 		"notafile://vault/saknas.png",
