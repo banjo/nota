@@ -21,6 +21,7 @@
       "settings.ini"
     ],
     "csv": ["data.csv", "Export.TSV"],
+    "html": ["page.html", "Prototyp (v2).HTM"],
     "audio": ["clip.mp3", "memo.m4a", "take.wav", "song.ogg", "master.flac"],
     "video": ["clip.mp4", "screen.webm", "IMG_0001.MOV", "film.m4v"],
     "": [
@@ -33,8 +34,7 @@
       "film.mkv",
       "README",
       "Plan.md",
-      "a.",
-      "page.html"
+      "a."
     ]
   },
   "media": {

@@ -2,7 +2,7 @@
 // vault.PreviewType; both read internal/vault/testdata/preview-types.json
 // in their tests.
 
-export type PreviewKind = "pdf" | "text" | "csv" | "audio" | "video";
+export type PreviewKind = "pdf" | "text" | "csv" | "audio" | "video" | "html";
 
 const TEXT = [
   "txt",
@@ -50,6 +50,8 @@ const KINDS: Record<string, PreviewKind> = {
   pdf: "pdf",
   csv: "csv",
   tsv: "csv",
+  html: "html",
+  htm: "html",
   mp3: "audio",
   m4a: "audio",
   wav: "audio",

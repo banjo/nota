@@ -17,6 +17,10 @@ const ACTION_ICONS: Record<string, string> = {
   open: "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",
   download:
     "<path d='M12 15V3'/><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='m7 10 5 5 5-5'/>",
+  run: "<path d='M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z'/>",
+  stop: "<rect width='14' height='14' x='5' y='5' rx='2'/>",
+  fullscreen:
+    "<path d='M8 3H5a2 2 0 0 0-2 2v3'/><path d='M21 8V5a2 2 0 0 0-2-2h-3'/><path d='M3 16v3a2 2 0 0 0 2 2h3'/><path d='M16 21h3a2 2 0 0 0 2-2v-3'/>",
 };
 const actionIcons = Object.entries(ACTION_ICONS)
   .map(([action, paths]) => {
@@ -93,6 +97,7 @@ ${actionIcons}
   box-shadow: ${v("shadow-card", "0 0 0 1px #e7e7e4, 0 1px 2px rgba(0, 0, 0, 0.04)")};
 }
 
+.cm-preview-html { display: block; width: 100%; height: 100%; border: 0; background-color: #fff; }
 .cm-preview[data-kind="text"] .cm-preview-frame { background-color: ${v("code", "#f1f1ee")}; }
 .cm-preview-text {
   margin: 0; padding: 10px 14px; font-family: ${mono}; font-size: 12.5px; line-height: 1.6;
