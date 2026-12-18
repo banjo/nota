@@ -144,6 +144,40 @@ describe("createHttpAuth", () => {
     await expect(auth.session()).rejects.toMatchObject({ code: "unreachable" });
   });
 
+  test("reads the config in camelCase, dev login off when the server leaves it out", async () => {
+    const f = mockFetch(
+      json({ signup: "invite", rp_id: "nota.banjoanton.com", passkeys: true }),
+      json({ signup: "open", rp_id: "localhost", passkeys: true, dev_login: true }),
+    );
+    const auth = createHttpAuth({ baseUrl: BASE, fetch: f.fn as unknown as typeof fetch });
+    expect(await auth.config()).toEqual({
+      signup: "invite",
+      rpId: "nota.banjoanton.com",
+      passkeys: true,
+      devLogin: false,
+    });
+    expect(await auth.config()).toMatchObject({ rpId: "localhost", devLogin: true });
+  });
+
+  test("signs in without a passkey through dev login", async () => {
+    const f = mockFetch(
+      json({
+        user: { id: 3, email: "dev@localhost", created_at: "2026-12-18T10:00:00Z" },
+        recovery_codes_left: 0,
+      }),
+    );
+    const auth = createHttpAuth({ baseUrl: BASE, fetch: f.fn as unknown as typeof fetch });
+    const changed = vi.fn();
+    auth.subscribe(changed);
+    const s = await auth.devLogin("dev@localhost");
+    expect(s).toMatchObject({ user: { id: 3, email: "dev@localhost" }, needsPasskey: false });
+    const c = f.call(0);
+    expect(c.method).toBe("POST");
+    expect(c.url.pathname).toBe("/v1/auth/dev/login");
+    expect(c.body).toEqual({ email: "dev@localhost" });
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
   test("signs up: begin, create a passkey, finish with its name", async () => {
     const { created } = fakeAuthenticator();
     const f = mockFetch(

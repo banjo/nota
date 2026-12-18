@@ -29,6 +29,7 @@ Dokku, Fly): port 8080 behind HTTPS, a persistent volume at `/data`, health chec
 | `NOTA_SERVER_RP_ID`            |               | Passkey domain: the web app's domain. Passkeys are off without it; changing it invalidates every passkey.                                                |
 | `NOTA_SERVER_COOKIE_DOMAIN`    | host          | E.g. `example.com` when API and web app are on sibling subdomains.                                                                                       |
 | `NOTA_SERVER_COOKIE_INSECURE`  | off           | `1` for local http only.                                                                                                                                 |
+| `NOTA_SERVER_DEV_LOGIN`        | off           | `1` signs a local browser in without a passkey, for testing the web app (loopback web origins only). Never on a deployed server.                         |
 | `NOTA_SERVER_SIGNUP`           | `invite`      | `invite`, `open` or `closed`.                                                                                                                            |
 | `NOTA_SERVER_TRUSTED_PROXIES`  | none          | Proxies whose `X-Forwarded-For` is trusted; `private` behind Traefik, Caddy or nginx.                                                                    |
 | `NOTA_SERVER_HOOKS`            | `off`         | `on` runs vaults' hooks on the server as shell commands. Only when every account is the owner's.                                                         |

@@ -129,7 +129,20 @@ export function createHttpAuth(options: HttpAuthOptions): HttpAuth {
       return () => listeners.delete(listener);
     },
 
-    config: () => request<AuthConfig>("GET", "/v1/auth/config"),
+    async config(): Promise<AuthConfig> {
+      const c = await request<{
+        signup: AuthConfig["signup"];
+        rp_id: string;
+        passkeys: boolean;
+        dev_login?: boolean;
+      }>("GET", "/v1/auth/config");
+      return {
+        signup: c.signup,
+        rpId: c.rp_id,
+        passkeys: c.passkeys,
+        devLogin: c.dev_login ?? false,
+      };
+    },
 
     async session(): Promise<AuthSession | null> {
       try {
@@ -194,6 +207,20 @@ export function createHttpAuth(options: HttpAuthOptions): HttpAuth {
       return {
         user: { id: out.user.id, email: out.user.email, createdAt: out.user.created_at },
         needsPasskey: out.needs_passkey,
+        passkeys: 0,
+        recoveryCodesLeft: out.recovery_codes_left,
+      };
+    },
+
+    async devLogin(email: string) {
+      const out = await request<{
+        user: Me["user"];
+        recovery_codes_left: number;
+      }>("POST", "/v1/auth/dev/login", { email });
+      this.invalidate();
+      return {
+        user: { id: out.user.id, email: out.user.email, createdAt: out.user.created_at },
+        needsPasskey: false,
         passkeys: 0,
         recoveryCodesLeft: out.recovery_codes_left,
       };

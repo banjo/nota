@@ -12,6 +12,7 @@ Linux also needs WebKitGTK (`libwebkitgtk-6.0-4` (and GTK 4.14 or later)).
 bun install
 bun run dev                  # Desktop app (MyGo + Vite+), with hot reload.
 bun run dev:web              # Web app; VITE_NOTA_API=http://localhost:8080 for a local server.
+bun run dev:local            # Web app + a throwaway local server; sign in without a passkey.
 go build -o bin/nota ./cmd/nota
 scripts/demo-vault.sh /tmp/nota-demo   # A small vault to try things on.
 ```

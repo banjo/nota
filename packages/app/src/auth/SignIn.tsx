@@ -103,6 +103,7 @@ export function SignInFlow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
+  const [devEmail, setDevEmail] = useState("dev@localhost");
   const [code, setCode] = useState("");
   const [inviteCode, setInviteCode] = useState(invite ?? "");
   const [passkeyName, setPasskeyName] = useState(suggestPasskeyName());
@@ -152,6 +153,14 @@ export function SignInFlow({
       if (!email.trim() || !code.trim()) return setError("Enter the email and one recovery code.");
       const session = await auth.recovery(email.trim(), code.trim().toLowerCase());
       onSignedIn(session);
+    });
+  };
+
+  const devSignIn = (e: FormEvent) => {
+    e.preventDefault();
+    return run(async () => {
+      if (!devEmail.includes("@")) return setError("Enter an email address to sign in as.");
+      onSignedIn(await auth.devLogin(devEmail.trim()));
     });
   };
 
@@ -315,6 +324,26 @@ export function SignInFlow({
         <Button variant="outline" size="lg" className="w-full" onClick={() => setMode("recovery")}>
           Use a recovery code
         </Button>
+        {config?.devLogin ? (
+          <form
+            onSubmit={(e) => void devSignIn(e)}
+            className="mt-4 rounded-lg border border-dashed border-hairline p-3"
+          >
+            <Label>Local server: sign in without a passkey</Label>
+            <div className="flex gap-2">
+              <Input
+                type="email"
+                aria-label="Email to sign in as"
+                value={devEmail}
+                onChange={(e) => setDevEmail(e.target.value)}
+                spellCheck={false}
+              />
+              <Button type="submit" variant="secondary" disabled={busy}>
+                Sign in
+              </Button>
+            </div>
+          </form>
+        ) : null}
         {error ? <ErrorText>{error}</ErrorText> : null}
       </div>
     </AuthShell>
