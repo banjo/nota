@@ -83,7 +83,16 @@ export {
   wikilinkNewTab,
 } from "./preview.ts";
 export { previewKind, type PreviewKind } from "./previewKind.ts";
-export { HTML_LIMIT, htmlFrameAttrs, htmlHash, htmlSource } from "./previews/html.ts";
+export {
+  HTML_LIMIT,
+  htmlDocument,
+  htmlFrameAttrs,
+  htmlHash,
+  htmlNavigate,
+  htmlNavState,
+  htmlSource,
+  type HtmlNavState,
+} from "./previews/html.ts";
 export { findTags, notaSyntax, parseWikilink, tagLength, type Wikilink } from "./syntax.ts";
 export { notaTheme } from "./theme.ts";
 export { selectionText, textEdit, type EditorSelectionText } from "./text.ts";

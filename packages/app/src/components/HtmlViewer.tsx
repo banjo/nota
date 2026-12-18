@@ -1,4 +1,13 @@
-import { HTML_LIMIT, htmlFrameAttrs, htmlHash, htmlSource } from "@nota/editor";
+import {
+  HTML_LIMIT,
+  htmlDocument,
+  htmlFrameAttrs,
+  htmlHash,
+  htmlNavigate,
+  htmlNavState,
+  type HtmlNavState,
+  htmlSource,
+} from "@nota/editor";
 import { Button } from "@nota/ui/button";
 import {
   Fullscreen,
@@ -7,8 +16,17 @@ import {
   FullscreenTitle,
 } from "@nota/ui/fullscreen";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, ExternalLink, Play, Square, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  ExternalLink,
+  House,
+  Play,
+  Square,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { openVaultFile } from "../actions.ts";
 import { useClient } from "../context.ts";
 import { htmlTrustFor } from "../lib/htmlTrust.ts";
@@ -68,8 +86,29 @@ function Viewer({ path }: { path: string }) {
     if (!page.data) return;
     trust.set(path, page.data.hash, !scripts);
     setOverride(!scripts);
+    restart();
   };
   const attrs = htmlFrameAttrs(scripts);
+  const frame = useRef<HTMLIFrameElement>(null);
+  // A new key loads the page afresh: Start page, and scripts on or off.
+  const [load, setLoad] = useState(0);
+  const [nav, setNav] = useState<HtmlNavState>({ back: false, forward: false });
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow) return;
+      const s = htmlNavState(e.data);
+      if (s) setNav(s);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  const restart = () => {
+    setNav({ back: false, forward: false });
+    setLoad((n) => n + 1);
+  };
+  const go = (step: -1 | 1) => {
+    if (frame.current) htmlNavigate(frame.current, step);
+  };
   const desktop = client.kind === "desktop";
   return (
     <>
@@ -77,6 +116,39 @@ function Viewer({ path }: { path: string }) {
         <FullscreenTitle className="min-w-0 flex-1 truncate text-ui font-medium">
           {name}
         </FullscreenTitle>
+        {page.data && scripts ? (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => go(-1)}
+              disabled={!nav.back}
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => go(1)}
+              disabled={!nav.forward}
+              aria-label="Forward"
+              title="Forward"
+            >
+              <ArrowRight />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={restart}
+              aria-label="Start page"
+              title="Start page"
+            >
+              <House />
+            </Button>
+          </>
+        ) : null}
         {page.data ? (
           <Button
             variant="ghost"
@@ -109,13 +181,14 @@ function Viewer({ path }: { path: string }) {
       <div className="relative min-h-0 flex-1 pb-(--safe-bottom)">
         {page.data ? (
           <iframe
-            key={String(scripts)}
+            key={load}
+            ref={frame}
             title={name}
             className="block size-full border-0 bg-white"
             sandbox={attrs.sandbox}
             referrerPolicy="no-referrer"
             allow={attrs.allow}
-            srcDoc={page.data.html}
+            srcDoc={htmlDocument(page.data.html, scripts)}
           />
         ) : page.isError ? (
           <p className="p-6 text-ui text-muted-foreground">Couldn't show {name}.</p>

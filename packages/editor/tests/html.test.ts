@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
-import { HTML_LIMIT, htmlFrameAttrs, htmlHash, htmlSource } from "../src/index.ts";
+import {
+  HTML_LIMIT,
+  htmlDocument,
+  htmlFrameAttrs,
+  htmlHash,
+  htmlNavState,
+  htmlSource,
+} from "../src/index.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
 
@@ -35,5 +42,33 @@ describe("HTML previews", () => {
     const a = await htmlHash(bytes("<p>a</p>"));
     expect(a).toMatch(/^[0-9a-f]{64}$/);
     expect(await htmlHash(bytes("<p>b</p>"))).not.toBe(a);
+  });
+
+  test("open links in a new window, after the doctype", () => {
+    const doc = htmlDocument("<!DOCTYPE html><p>Hej</p>", false);
+    expect(doc).toBe('<!DOCTYPE html><base target="_blank"><p>Hej</p>');
+    expect(htmlDocument("<p>Hej</p>", false)).toBe('<base target="_blank"><p>Hej</p>');
+  });
+
+  test("keep a page's own <base>", () => {
+    const html = '<base href="https://example.com/"><p>Hej</p>';
+    expect(htmlDocument(html, false)).toBe(html);
+  });
+
+  test("add the Back and Forward bridge only with scripts on", () => {
+    expect(htmlDocument("<p>Hej</p>", false)).not.toContain("<script>");
+    const doc = htmlDocument("<!doctype html><p>Hej</p>", true);
+    expect(doc.indexOf("<script>")).toBeLessThan(doc.indexOf("<p>Hej</p>"));
+    expect(doc.startsWith("<!doctype html>")).toBe(true);
+  });
+
+  test("read Back and Forward from the frame's messages only", () => {
+    expect(htmlNavState({ "nota:html-nav": { back: true, forward: false } })).toEqual({
+      back: true,
+      forward: false,
+    });
+    expect(htmlNavState({ other: 1 })).toBeUndefined();
+    expect(htmlNavState("nota:html-nav")).toBeUndefined();
+    expect(htmlNavState(null)).toBeUndefined();
   });
 });
