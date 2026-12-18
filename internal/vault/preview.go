@@ -17,11 +17,13 @@ const (
 	PreviewCSV   = "csv"
 	PreviewAudio = "audio"
 	PreviewVideo = "video"
+	PreviewHTML  = "html"
 )
 
 var previewTypes = map[string]string{
 	".pdf": PreviewPDF,
 	".csv": PreviewCSV, ".tsv": PreviewCSV,
+	".html": PreviewHTML, ".htm": PreviewHTML,
 }
 
 // mediaTypes are the audio and video types served with their real media
@@ -51,7 +53,8 @@ func init() {
 }
 
 // PreviewType returns how an embedded file previews by its extension:
-// PreviewPDF, PreviewText, PreviewCSV, PreviewAudio, PreviewVideo, or ""
+// PreviewPDF, PreviewText, PreviewCSV, PreviewAudio, PreviewVideo,
+// PreviewHTML, or ""
 // for a file that stays a chip.
 func PreviewType(name string) string { return previewTypes[strings.ToLower(path.Ext(name))] }
 

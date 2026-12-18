@@ -516,6 +516,7 @@ export const notaTheme = EditorView.theme({
   ".cm-preview-body": { display: "block", position: "relative", minWidth: "0" },
   ".cm-preview-loading": { backgroundColor: v("code", "#f1f1ee") },
   '.cm-preview[data-kind="pdf"] .cm-preview-body': { height: "520px" },
+  '.cm-preview[data-kind="html"] .cm-preview-body': { height: "480px" },
   '.cm-preview[data-kind="text"] .cm-preview-loading, .cm-preview[data-kind="csv"] .cm-preview-loading':
     { height: "360px" },
   '.cm-preview[data-kind="audio"] .cm-preview-body': {

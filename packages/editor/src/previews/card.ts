@@ -12,6 +12,7 @@ const RENDERERS: Record<PreviewKind, () => Promise<PreviewRender>> = {
   csv: () => import("./csv.ts").then((m) => m.renderCsv),
   audio: () => import("./media.ts").then((m) => m.renderAudio),
   video: () => import("./media.ts").then((m) => m.renderVideo),
+  html: () => import("./html.ts").then((m) => m.renderHtml),
 };
 
 /** Fills in a card PreviewWidget drew, and loads its body. */
@@ -78,6 +79,12 @@ export async function fillCard(c: PreviewCard) {
       read: (limit) => (read ? read(found.path, limit) : Promise.reject(new Error("no reader"))),
       meta: (text) => setMeta(1, text),
       gone: c.gone,
+      handlers,
+      action: (label, action, run) => {
+        const b = actionButton(label, action, run);
+        actions.insertBefore(b, open);
+        return b;
+      },
     });
     if (cleanup) c.onCleanup(cleanup);
     body.classList.remove("cm-preview-loading");

@@ -1,3 +1,4 @@
+import { HtmlViewer } from "./HtmlViewer.tsx";
 import { Button } from "@nota/ui/button";
 import { Kbd } from "@nota/ui/kbd";
 import { cn } from "@nota/ui/utils";
@@ -140,6 +141,9 @@ function Page({ route, run }: { route: Route; run: (id: string) => void }) {
       return <ReplaceView />;
     case "settings":
       return <Settings />;
+    case "html":
+      // HtmlViewer covers the window.
+      return null;
     default:
       return <Home run={run} />;
   }
@@ -225,6 +229,7 @@ export function Shell({ children }: { children?: ReactNode }) {
       <ImportDialog />
       <PluginRuntimeGate />
       <ImageViewer />
+      <HtmlViewer />
       {vaultFlow ? (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-background">
           <Onboarding flow="switch" initialMode={vaultFlow.mode} onCancel={closeVaultFlow} />

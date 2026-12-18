@@ -2,6 +2,7 @@ import type { AttachmentList, NotesClient } from "@nota/client";
 import { type FileInfo, type ImageGallery, type PreviewHandlers, previewKind } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import type { QueryClient } from "@tanstack/react-query";
+import { htmlTrustFor } from "./lib/htmlTrust.ts";
 import { fail, openLink, openVaultFile, openWikilink, openWikilinkInTab } from "./actions.ts";
 import {
   attachmentName,
@@ -122,6 +123,9 @@ export function noteHandlers(
       fileUrl && {
         readFile: (p, limit) => client.readFile!(p, limit === undefined ? undefined : { limit }),
         fileUrl: (p) => fileUrl(p),
+        htmlTrust: htmlTrustFor(client, qc),
+        onHtmlFullScreen: (p: string) =>
+          useUI.getState().navigate({ kind: "html", path: p, from: path }),
       }),
     ...(client.openFile && {
       openLabel: client.kind === "web" ? "Download" : "Open",

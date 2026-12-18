@@ -653,6 +653,10 @@ export interface PreviewContext {
   meta: (text: string) => void;
   /** Whether the card is gone (scrolled away and destroyed). */
   gone: () => boolean;
+  /** The editor's handlers (an HTML card's trust and full screen). */
+  handlers: PreviewHandlers;
+  /** Adds a button to the header, before Open. */
+  action: (label: string, action: string, run: () => void) => HTMLButtonElement;
 }
 
 /** A body renderer: draws the preview, rejects when it can't; may return a cleanup. */
@@ -1057,6 +1061,20 @@ export interface PreviewHandlers {
   readFile?: (path: string, limit?: number) => Promise<ArrayBuffer>;
   /** The URL <audio> and <video> in a preview card load a vault file from. */
   fileUrl?: (path: string) => string;
+  /**
+   * Whether an embedded HTML file may run its scripts on this device,
+   * pinned to the SHA-256 of its bytes. Without it, they never run.
+   */
+  htmlTrust?: HtmlTrust;
+  /** An HTML card's "Full screen". Without it, the card has no such button. */
+  onHtmlFullScreen?: (path: string) => void;
+}
+
+/** Which HTML files may run scripts here, by vault path and the hash of their bytes. */
+export interface HtmlTrust {
+  allowed(path: string, hash: string): boolean;
+  /** Allows (on) or stops (off) the scripts of the file at this hash. */
+  set(path: string, hash: string, on: boolean): void;
 }
 
 /** Whether embedded files show as preview cards with these handlers. */

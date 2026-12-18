@@ -45,6 +45,11 @@ export type Route =
   | { kind: "replace" }
   /** A Markdown file from outside the vault (desktop), by its opener id. */
   | { kind: "external"; id: string }
+  /**
+   * An HTML file of the vault, full screen. `from`: opened from a note in
+   * this window, so closing goes back to it (a URL alone has none).
+   */
+  | { kind: "html"; path: string; from?: string }
   | { kind: "list"; list: ListSpec }
   | { kind: "settings" };
 
