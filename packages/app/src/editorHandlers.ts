@@ -1,8 +1,8 @@
-import type { AttachmentList, NotesClient, VaultInfo } from "@nota/client";
+import type { AttachmentList, NotesClient } from "@nota/client";
 import { type FileInfo, type ImageGallery, type PreviewHandlers, previewKind } from "@nota/editor";
 import { toast } from "@nota/ui/sonner";
 import type { QueryClient } from "@tanstack/react-query";
-import { createHtmlTrust } from "./lib/htmlTrust.ts";
+import { htmlTrustFor } from "./lib/htmlTrust.ts";
 import { fail, openLink, openVaultFile, openWikilink, openWikilinkInTab } from "./actions.ts";
 import {
   attachmentName,
@@ -13,7 +13,6 @@ import {
   splitTitle,
   vaultPath,
 } from "./lib/notes.ts";
-import { vaultKey } from "./plugins/trust.ts";
 import { keys } from "./queries.ts";
 import { useUI } from "./state.ts";
 import { galleryItems } from "./viewer/gallery.ts";
@@ -23,14 +22,6 @@ import { openViewer } from "./viewer/store.ts";
 const LARGE_FILE = 10 << 20;
 /** The most a file may be (the server's default NOTA_SERVER_MAX_FILE_SIZE, the desktop's cap). */
 export const MAX_FILE = 100 << 20;
-
-function deviceStorage(): Storage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 const isImage = (name: string) => /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(name);
 const sameName = (a: string, b: string) =>
@@ -132,10 +123,9 @@ export function noteHandlers(
       fileUrl && {
         readFile: (p, limit) => client.readFile!(p, limit === undefined ? undefined : { limit }),
         fileUrl: (p) => fileUrl(p),
-        htmlTrust: createHtmlTrust(() => {
-          const info = qc.getQueryData<VaultInfo>(keys.info);
-          return info ? vaultKey(client.kind, info) : null;
-        }, deviceStorage()),
+        htmlTrust: htmlTrustFor(client, qc),
+        onHtmlFullScreen: (p: string) =>
+          useUI.getState().navigate({ kind: "html", path: p, from: path }),
       }),
     ...(client.openFile && {
       openLabel: client.kind === "web" ? "Download" : "Open",

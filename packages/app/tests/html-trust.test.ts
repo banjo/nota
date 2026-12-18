@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { createHtmlTrust, HTML_TRUST_KEY } from "../src/lib/htmlTrust.ts";
+import { createHtmlTrust, HTML_TRUST_KEY, htmlEmbeds } from "../src/lib/htmlTrust.ts";
 import { SETTING_KEYS } from "../src/settings/keys.ts";
 
 function fakeStorage() {
@@ -51,5 +51,21 @@ describe("HTML trust", () => {
 
   test("never syncs", () => {
     expect(SETTING_KEYS.map((k) => k.storage)).not.toContain(HTML_TRUST_KEY);
+  });
+});
+
+describe("htmlEmbeds", () => {
+  test("finds embedded HTML files, not links or other files", () => {
+    const body = [
+      "![[proto.html]] and ![[Kalender v2.HTM|wide]]",
+      "![shot](../Attachments/a%20b.html) and [link](c.html)",
+      "![[d.pdf]] ![[e.html.md]] ![[f.html#x]]",
+    ].join("\n");
+    expect(htmlEmbeds(body)).toEqual([
+      { src: "proto.html", wiki: true },
+      { src: "Kalender v2.HTM", wiki: true },
+      { src: "../Attachments/a%20b.html", wiki: false },
+      { src: "f.html", wiki: true },
+    ]);
   });
 });

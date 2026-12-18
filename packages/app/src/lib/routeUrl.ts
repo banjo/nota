@@ -8,6 +8,7 @@ import type { Route } from "../state.ts";
 //   /f/<folder>       a folder's notes
 //   /tag/<tag>        a tag's notes
 //   /view/<id>        a saved view
+//   /html/<path>      an HTML file, full screen
 //   /recent /inbox /trash /attachments /replace /settings
 //
 // Every segment of a path is percent-encoded on its own (after NFC), so
@@ -42,6 +43,8 @@ export function routeToPath(route: Route): string {
           return route.list.path ? `/f/${encodePath(route.list.path)}` : "/f";
       }
       break;
+    case "html":
+      return `/html/${encodePath(route.path)}`;
     case "external":
       // Outside files are the desktop's; they have no address.
       return "/";
@@ -93,6 +96,8 @@ export function pathToRoute(path: string): Route | null {
     }
     case "f":
       return { kind: "list", list: { type: "folder", path: segs.join("/") } };
+    case "html":
+      return segs.length ? { kind: "html", path: segs.join("/") } : null;
     case "tag":
       return segs.length ? { kind: "list", list: { type: "tag", tag: segs.join("/") } } : null;
     case "view":

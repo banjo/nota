@@ -3,6 +3,7 @@ import {
   ChevronsDownUp,
   BookOpen,
   Code2,
+  Maximize,
   ExternalLink,
   FileDown,
   FileInput,
@@ -79,7 +80,12 @@ import { openExport, printNote } from "../components/Export.tsx";
 import { openImport } from "../components/Import.tsx";
 import { startRename } from "../components/Rename.tsx";
 import { keys } from "../queries.ts";
-import { hasNoteImages, previewNoteImages } from "../viewer/noteImages.ts";
+import {
+  hasNoteHtml,
+  hasNoteImages,
+  openNoteHtml,
+  previewNoteImages,
+} from "../viewer/noteImages.ts";
 import type { Registry } from "../registry.ts";
 
 import { suggestFolders } from "../lib/suggest.ts";
@@ -291,6 +297,18 @@ export function registerBuiltins(r: Registry): () => void {
       icon: Images,
       when: (ctx) => ctx.route.kind === "note" && hasNoteImages(ctx.notePath),
       run: (ctx) => void previewNoteImages(ctx.notePath),
+    }),
+    r.register("command", {
+      id: "html.fullscreen",
+      title: "Open HTML full screen",
+      group: "Notes",
+      keywords: ["html", "page", "prototype", "design", "full screen", "helskärm", "prototyp"],
+      icon: Maximize,
+      when: (ctx) => ctx.route.kind === "note" && hasNoteHtml(ctx.notePath),
+      run: async (ctx) => {
+        if (!(await openNoteHtml(ctx.notePath, cursorFile())))
+          toast("Couldn't find the HTML file this note embeds.");
+      },
     }),
     r.register("command", {
       id: "file.toggleEmbed",

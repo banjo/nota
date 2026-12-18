@@ -56,6 +56,7 @@ export function requestToggleEmbed(): boolean {
 
 /** The file link or embed under the cursor of the note on screen, if any. */
 export function cursorFile(): { src: string; wiki: boolean } | null {
+  if (typeof document === "undefined") return null;
   let out: { src: string; wiki: boolean } | null = null;
   const detail: CursorFileDetail = { reply: (f) => (out = f) };
   document.dispatchEvent(new CustomEvent(CURSOR_FILE_EVENT, { detail }));

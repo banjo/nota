@@ -25,6 +25,10 @@ describe("route ↔ path", () => {
     [{ kind: "attachments" }, "/attachments"],
     [{ kind: "replace" }, "/replace"],
     [{ kind: "settings" }, "/settings"],
+    [
+      { kind: "html", path: "Attachments/Kalender v2.html" },
+      "/html/Attachments/Kalender%20v2.html",
+    ],
   ];
 
   test.each(table)("%j is %s and back", (route, path) => {
@@ -41,6 +45,7 @@ describe("route ↔ path", () => {
   test("what a URL can't name is left out", () => {
     expect(routeToPath({ kind: "note", path: "a.md", anchor: "Mål", via: "open" })).toBe("/n/a");
     expect(routeToPath({ kind: "external", id: "x1" })).toBe("/");
+    expect(routeToPath({ kind: "html", path: "a.html", from: "n.md" })).toBe("/html/a.html");
   });
 
   test("a view keeps only its id; the list looks the name up", () => {
@@ -67,6 +72,8 @@ describe("route ↔ path", () => {
     "/tag",
     "/view",
     "/view/a/b",
+    "/html",
+    "/html/../x.html",
     "/inbox/x",
     "/signup",
     "/connect",

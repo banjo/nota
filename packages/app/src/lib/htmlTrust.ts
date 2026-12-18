@@ -1,4 +1,8 @@
+import type { NotesClient, VaultInfo } from "@nota/client";
 import type { HtmlTrust } from "@nota/editor";
+import type { QueryClient } from "@tanstack/react-query";
+import { vaultKey } from "../plugins/trust.ts";
+import { keys } from "../queries.ts";
 
 // Which embedded HTML files may run their scripts, per device
 // (docs/markdown.md#html). Like plugins (plugins/trust.ts), stored in
@@ -43,4 +47,31 @@ export function createHtmlTrust(key: () => string | null, storage: Storage | nul
       }
     },
   };
+}
+
+function deviceStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The open vault's HTML trust on this device. */
+export const htmlTrustFor = (client: NotesClient, qc: QueryClient): HtmlTrust =>
+  createHtmlTrust(() => {
+    const info = qc.getQueryData<VaultInfo>(keys.info);
+    return info ? vaultKey(client.kind, info) : null;
+  }, deviceStorage());
+
+/** The HTML files a note embeds (![[x.html]], ![](x.html)), as written, in order. */
+export function htmlEmbeds(body: string): { src: string; wiki: boolean }[] {
+  const out: { src: string; wiki: boolean }[] = [];
+  for (const m of body.matchAll(
+    /!\[\[([^\]|#]+?\.html?)(?:[#|][^\]]*)?\]\]|!\[[^\]]*\]\(<?([^)\s>]+?\.html?)>?\)/gi,
+  )) {
+    if (m[1]) out.push({ src: m[1].trim(), wiki: true });
+    else if (m[2]) out.push({ src: m[2], wiki: false });
+  }
+  return out;
 }
