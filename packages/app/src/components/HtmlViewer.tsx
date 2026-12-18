@@ -138,16 +138,18 @@ function Viewer({ path }: { path: string }) {
             >
               <ArrowRight />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={restart}
-              aria-label="Start page"
-              title="Start page"
-            >
-              <House />
-            </Button>
           </>
+        ) : null}
+        {page.data ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={restart}
+            aria-label="Start page"
+            title="Start page"
+          >
+            <House />
+          </Button>
         ) : null}
         {page.data ? (
           <Button

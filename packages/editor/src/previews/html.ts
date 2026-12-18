@@ -149,13 +149,13 @@ export const renderHtml: PreviewRender = async (ctx) => {
 
   const back = ctx.action("Back", "back", () => htmlNavigate(frame, -1));
   const forward = ctx.action("Forward", "forward", () => htmlNavigate(frame, 1));
-  const home = ctx.action("Start page", "home", () => reload());
+  ctx.action("Start page", "home", () => reload());
   const nav = (s: HtmlNavState) => {
     back.disabled = !s.back;
     forward.disabled = !s.forward;
   };
   const showNav = () => {
-    for (const b of [back, forward, home]) b.hidden = !scripts;
+    for (const b of [back, forward]) b.hidden = !scripts;
     nav({ back: false, forward: false });
   };
   const onMessage = (e: MessageEvent) => {

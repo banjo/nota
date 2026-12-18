@@ -100,9 +100,9 @@ An HTML page (a prototype, a report) runs in a sandboxed frame with no access to
 vault or its cookies. Its scripts are off until **Run scripts**; that choice is kept on this
 device for the file's exact bytes (a SHA-256 hash), so any change to the file turns them off
 again. With scripts off the page can still load images, CSS and fonts from the web. Links open in
-a new window; `#section` links stay in the page. With scripts on, **Back** and **Forward** step
-through the page's own steps (`#section` links, `location.hash`, `history.pushState`), and
-**Start page** reloads the page as it opened. **Full screen** (or ⌘K "Open HTML full screen") opens the page over the window at
+a new window (the default browser in the desktop app); `#section` links stay in the page. With
+scripts on, **Back** and **Forward** step through the page's own steps (`#section` links,
+`location.hash`, `history.pushState`). **Start page** reloads the page as it opened. **Full screen** (or ⌘K "Open HTML full screen") opens the page over the window at
 `/html/<path>`, and Back or Esc closes it. The page must be one file of at most 5 MB: files next
 to it (`./style.css`) aren't loaded.
 
