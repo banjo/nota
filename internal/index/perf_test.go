@@ -59,6 +59,9 @@ func genVault(tb testing.TB, dir string, n int) {
 			}
 			b.WriteString("\n\n")
 		}
+		if i%4 == 0 {
+			fmt.Fprintf(&b, "- [ ] %s\n- [x] %s\n- [/] %s\n\n", word(), word(), word())
+		}
 		if i%10 == 0 {
 			b.WriteString("```go\n#define [[not a link]]\n```\n")
 		}

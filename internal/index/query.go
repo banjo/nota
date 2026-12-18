@@ -26,8 +26,23 @@ type Entry struct {
 	Updated  time.Time      `json:"updated"`
 	Modified time.Time      `json:"modified"`
 	Size     int64          `json:"size"`
+	// Tasks counts the note's checkboxes (markdown.Tasks); nil when it has
+	// none.
+	Tasks *TaskCount `json:"tasks,omitempty"`
+	// Parent is the path of the nearest folder note above the note (a note
+	// named like its folder, views.IsFolderNote), not the note itself: a
+	// folder note's parent is the next one up. Empty when there is none.
+	Parent string `json:"parent,omitempty"`
+	// ParentTitle is the parent's title.
+	ParentTitle string `json:"parent_title,omitempty"`
 	// Snippet is the matching text, for search results.
 	Snippet string `json:"snippet,omitempty"`
+}
+
+// TaskCount is the number of open and done checkbox items of a note.
+type TaskCount struct {
+	Open int `json:"open"`
+	Done int `json:"done"`
 }
 
 // Cond is one property condition of a query.
@@ -140,7 +155,8 @@ func (q Query) filter() (string, []any) {
 }
 
 const entryCols = `n.path, n.folder, n.title, n.props, n.created, n.updated, n.mtime, n.size,
-	(SELECT group_concat(t.tag, char(31) ORDER BY t.pos) FROM tags t WHERE t.note_id = n.id)`
+	(SELECT group_concat(t.tag, char(31) ORDER BY t.pos) FROM tags t WHERE t.note_id = n.id),
+	n.tasks_open, n.tasks_done`
 
 func scanEntries(rows *sql.Rows, snippet bool) ([]Entry, error) {
 	defer rows.Close()
@@ -150,7 +166,8 @@ func scanEntries(rows *sql.Rows, snippet bool) ([]Entry, error) {
 		var props string
 		var created, updated, mtime int64
 		var tags sql.NullString
-		dst := []any{&e.Path, &e.Folder, &e.Title, &props, &created, &updated, &mtime, &e.Size, &tags}
+		var open, done int
+		dst := []any{&e.Path, &e.Folder, &e.Title, &props, &created, &updated, &mtime, &e.Size, &tags, &open, &done}
 		if snippet {
 			dst = append(dst, &e.Snippet)
 		}
@@ -165,6 +182,9 @@ func scanEntries(rows *sql.Rows, snippet bool) ([]Entry, error) {
 		e.Tags = []string{}
 		if tags.Valid && tags.String != "" {
 			e.Tags = strings.Split(tags.String, "\x1f")
+		}
+		if open+done > 0 {
+			e.Tasks = &TaskCount{Open: open, Done: done}
 		}
 		out = append(out, e)
 	}
@@ -190,7 +210,11 @@ func (ix *Index) Query(q Query) ([]Entry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("index: query: %w", err)
 	}
-	return scanEntries(rows, false)
+	es, err := scanEntries(rows, false)
+	if err != nil {
+		return nil, err
+	}
+	return es, ix.setParents(es)
 }
 
 // Get returns one note by its exact path.
@@ -206,7 +230,7 @@ func (ix *Index) Get(p string) (Entry, error) {
 	if len(es) == 0 {
 		return Entry{}, &vault.PathError{Op: "index", Path: p, Err: vault.ErrNotFound}
 	}
-	return es[0], nil
+	return es[0], ix.setParents(es)
 }
 
 // Count returns the number of indexed notes.

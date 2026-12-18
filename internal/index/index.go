@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion is bumped on every schema change; a database with another
 // version is dropped and rebuilt.
-const SchemaVersion = 2
+const SchemaVersion = 3
 
 // FileName is the index file inside the vault's .nota directory.
 const FileName = "index.db"
@@ -51,7 +51,9 @@ var schema = []string{
 		hash      TEXT NOT NULL,
 		created   INTEGER NOT NULL, -- unix milliseconds, frontmatter or mtime
 		updated   INTEGER NOT NULL,
-		props     TEXT NOT NULL     -- all frontmatter as a JSON object
+		props     TEXT NOT NULL,    -- all frontmatter as a JSON object
+		tasks_open INTEGER NOT NULL DEFAULT 0, -- checkbox items, markdown.Tasks
+		tasks_done INTEGER NOT NULL DEFAULT 0
 	)`,
 	`CREATE INDEX notes_path_key ON notes(path_key)`,
 	`CREATE INDEX notes_folder ON notes(folder)`,

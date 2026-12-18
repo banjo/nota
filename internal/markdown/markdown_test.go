@@ -81,3 +81,27 @@ func TestParseWikilinkInTable(t *testing.T) {
 		t.Fatalf("links =\n%#v\nwant\n%#v", got, want)
 	}
 }
+
+func TestParseTasks(t *testing.T) {
+	for name, c := range map[string]struct {
+		body string
+		want Tasks
+	}{
+		"none":               {"# Plan\n\nJust text, [ ] not in a list.\n", Tasks{}},
+		"basic":              {"- [ ] a\n- [x] b\n- [X] c\n- plain item\n", Tasks{Open: 1, Done: 2}},
+		"statuses":           {"- [/] doing\n- [-] cancelled\n- [>] later\n- [?] maybe\n- [!] now\n", Tasks{Open: 4}},
+		"ordered and nested": {"1. [ ] one\n   - [x] sub\n   - [ ] sub2\n2. [x] two\n", Tasks{Open: 2, Done: 2}},
+		"loose list":         {"- [ ] a\n\n- [x] b\n", Tasks{Open: 1, Done: 1}},
+		"star and plus":      {"* [ ] a\n+ [x] b\n", Tasks{Open: 1, Done: 1}},
+		"in a quote":         {"> - [ ] quoted\n", Tasks{Open: 1}},
+		"code blocks skipped": {"```md\n- [ ] in fence\n- [x] too\n```\n\n    - [ ] indented code\n\n- [ ] real\n",
+			Tasks{Open: 1}},
+		"not a checkbox": {"- [ ]\n- [x]no space\n- [[Link]] x\n- [ab] c\n- [] d\n", Tasks{}},
+		"unicode marker": {"- [✓] check\n", Tasks{Open: 1}},
+		"tab after":      {"- [x]\tdone\n", Tasks{Done: 1}},
+	} {
+		if got := Parse([]byte(c.body), "").Tasks; got != c.want {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
+	}
+}
