@@ -859,6 +859,8 @@ type View struct {
 	Folder string         `json:"folder,omitempty"`
 	Sort   string         `json:"sort,omitempty"`
 	Count  int            `json:"count"`
+	// Warnings are problems that did not stop the view loading (unknown keys).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // ViewsOutput is the result of list_views.
@@ -883,7 +885,8 @@ func (s *Service) Views() (ViewsOutput, error) {
 		if err != nil {
 			return ViewsOutput{}, err
 		}
-		out.Views = append(out.Views, View{ID: vw.ID, Name: vw.Name, Where: vw.Where, Tag: vw.Tag, Folder: vw.Folder, Sort: vw.Sort, Count: len(es)})
+		out.Views = append(out.Views, View{ID: vw.ID, Name: vw.Name, Where: vw.Where, Tag: vw.Tag, Folder: vw.Folder, Sort: vw.Sort, Count: len(es),
+			Warnings: vw.Warnings})
 	}
 	return out, nil
 }

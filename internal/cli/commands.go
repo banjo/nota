@@ -193,7 +193,7 @@ func (a *app) lsCmd() *cobra.Command {
 			}
 			q := index.Query{}
 			if view != "" {
-				vs, err := views.Load(a.vault)
+				vs, err := a.loadViews()
 				if err != nil {
 					return err
 				}
@@ -1122,6 +1122,21 @@ command does this on its own; run it after big outside changes or with
 	return cmd
 }
 
+// loadViews loads the vault's views and prints their warnings (unknown
+// keys) to stderr, naming the file.
+func (a *app) loadViews() ([]views.View, error) {
+	vs, err := views.Load(a.vault)
+	if err != nil {
+		return nil, err
+	}
+	for _, vw := range vs {
+		for _, w := range vw.Warnings {
+			fmt.Fprintf(a.stderr, "nota: warning: %s: %s\n", vw.File, w)
+		}
+	}
+	return vs, nil
+}
+
 func (a *app) viewsCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "views",
@@ -1132,7 +1147,7 @@ func (a *app) viewsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			vs, err := views.Load(a.vault)
+			vs, err := a.loadViews()
 			if err != nil {
 				return err
 			}

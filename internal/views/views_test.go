@@ -96,7 +96,6 @@ func TestLoadAndEval(t *testing.T) {
 func TestInvalidViews(t *testing.T) {
 	for name, src := range map[string]string{
 		"bad sort":      "name: X\nsort: sideways\n",
-		"unknown field": "name: X\nfilter: y\n",
 		"list in where": "name: X\nwhere: { tags: [a, b] }\n",
 		"broken yaml":   "name: [x\n",
 	} {
@@ -158,5 +157,74 @@ func TestSetIcon(t *testing.T) {
 		if _, err := SetIcon(v, c[0], c[1], c[2]); err == nil {
 			t.Errorf("SetIcon(%q) = nil, want an error", c)
 		}
+	}
+}
+
+func TestUnknownKeysWarn(t *testing.T) {
+	vw, err := Parse([]byte("name: X\nfilter: y\nwhere: { status: draft }\nswimlanes: parent\n" +
+		"layout: board\ngroup_by: status\ncolumns:\n  - draft\n  - { value: active, label: In progress, wip: 3 }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`unknown key "filter" (ignored)`, `unknown key "swimlanes" (ignored)`, `columns[1]: unknown key "wip" (ignored)`}
+	if !slices.Equal(vw.Warnings, want) {
+		t.Fatalf("warnings %q", vw.Warnings)
+	}
+	if vw.Name != "X" || vw.Where["status"] != "draft" {
+		t.Fatalf("known keys lost: %+v", vw)
+	}
+	// A known file has no warnings.
+	vw, err = Parse([]byte("name: Hubs\nicon: compass\nwhere: { type: hub }\nsort: title asc\nexpand: folder\n"))
+	if err != nil || vw.Warnings != nil {
+		t.Fatalf("%v %q", err, vw.Warnings)
+	}
+}
+
+func TestBoardKeys(t *testing.T) {
+	vw, err := Parse([]byte("name: Plans\nwhere: { type: plan }\nlayout: board\ngroup_by: status\n" +
+		"columns:\n  - draft\n  - { value: active, label: In progress }\n  - 3\nhidden: [dropped, none]\ncard: [parent, progress, owner]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !vw.IsBoard() || vw.GroupBy != "status" {
+		t.Fatalf("%+v", vw)
+	}
+	if !slices.Equal(vw.Columns, []Column{{Value: "draft"}, {Value: "active", Label: "In progress"}, {Value: "3"}}) {
+		t.Fatalf("columns %+v", vw.Columns)
+	}
+	if !slices.Equal(vw.Hidden, Values{"dropped", "none"}) || !slices.Equal(vw.Card, []string{"parent", "progress", "owner"}) {
+		t.Fatalf("hidden %q card %q", vw.Hidden, vw.Card)
+	}
+	if vw, err := Parse([]byte("name: L\nlayout: list\n")); err != nil || vw.IsBoard() {
+		t.Fatalf("list: %v", err)
+	}
+	for name, c := range map[string]struct{ src, key string }{
+		"board without group_by": {"name: X\nlayout: board\n", "group_by"},
+		"unknown layout":         {"name: X\nlayout: kanban\ngroup_by: status\n", "layout"},
+		"column twice":           {"name: X\nlayout: board\ngroup_by: status\ncolumns: [draft, Draft]\n", "columns"},
+		"reserved column":        {"name: X\nlayout: board\ngroup_by: status\ncolumns: [none]\n", "columns"},
+		"empty column":           {"name: X\nlayout: board\ngroup_by: status\ncolumns: [\"\"]\n", "columns[0]"},
+		"column list":            {"name: X\nlayout: board\ngroup_by: status\ncolumns: [[a]]\n", "column"},
+		"card twice":             {"name: X\ncard: [tags, Tags]\n", "card"},
+		"empty card item":        {"name: X\ncard: [\"\"]\n", "card[0]"},
+		"hidden map":             {"name: X\nhidden: [{a: b}]\n", "hidden"},
+	} {
+		_, err := Parse([]byte(c.src))
+		if err == nil || !strings.Contains(err.Error(), c.key) {
+			t.Errorf("%s: error %v should name %q", name, err, c.key)
+		}
+	}
+}
+
+func TestLoadWarnings(t *testing.T) {
+	v, _ := setup(t)
+	write(t, v.Root(), ".nota/views/future.yaml", "name: Future\nlanes: parent\n")
+	vs, err := Load(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, ok := Find(vs, "future")
+	if !ok || !slices.Equal(f.Warnings, []string{`unknown key "lanes" (ignored)`}) {
+		t.Fatalf("%+v", f)
 	}
 }

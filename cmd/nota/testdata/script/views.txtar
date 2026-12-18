@@ -39,6 +39,26 @@ stderr '.nota/views/zz.yaml'
 cp bad-expand.yaml vault/.nota/views/zz.yaml
 exitcode 1 nota views
 stderr 'zz.yaml: expand: "tree" is not a known value'
+cp board-no-group.yaml vault/.nota/views/zz.yaml
+exitcode 1 nota views
+stderr 'zz.yaml: group_by: required for layout: board'
+cp board-twice.yaml vault/.nota/views/zz.yaml
+exitcode 1 nota views
+stderr 'zz.yaml: columns: "Draft" is listed twice'
+
+# Keys this version does not know load with a warning on stderr, so a
+# view written for a newer client still works.
+cp future.yaml vault/.nota/views/zz.yaml
+nota views
+stdout '^zz\s+Future\s+4$'
+stderr '^nota: warning: .nota/views/zz.yaml: unknown key "lanes" \(ignored\)$'
+nota views --json
+stdout '"warnings": \[\s+"unknown key \\"lanes\\" \(ignored\)"'
+stdout '"layout": "board"'
+stdout '"group_by": "status"'
+nota ls --view zz
+stderr 'unknown key "lanes"'
+stdout -count=4 '\.md'
 
 -- vault/.nota/views/drafts.yaml --
 name: Drafts
@@ -83,6 +103,20 @@ sort: sideways
 -- bad-expand.yaml --
 name: Z
 expand: tree
+-- board-no-group.yaml --
+name: Z
+layout: board
+-- board-twice.yaml --
+name: Z
+layout: board
+group_by: status
+columns: [draft, Draft]
+-- future.yaml --
+name: Future
+where: { status: draft }
+layout: board
+group_by: status
+lanes: parent
 -- views.txt --
 drafts   Drafts        3
 projekt  Mina projekt  2
