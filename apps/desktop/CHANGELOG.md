@@ -1,5 +1,17 @@
 # @nota/desktop
 
+## 0.1.16
+
+### Patch Changes
+
+- [#101](https://github.com/banjo/nota/pull/101) [`9b7f457`](https://github.com/banjo/nota/commit/9b7f4570b8948d1ef18488aaeeec2922bf1d9fd8) - `bun run dev:local` runs the web app against a throwaway local server where you sign in without a passkey (`NOTA_SERVER_DEV_LOGIN=1`, loopback web origins only).
+
+- [#103](https://github.com/banjo/nota/pull/103) [`2f62b37`](https://github.com/banjo/nota/commit/2f62b370c93629c2baf102bb9190a8b1ed0a8aa7) - Embedded HTML files (`![[page.html]]`) show as the page in a sandboxed frame, with Run scripts (kept per device until the file changes), Back, Forward, Start page and Full screen.
+
+- [#105](https://github.com/banjo/nota/pull/105) [`3dc8aec`](https://github.com/banjo/nota/commit/3dc8aecab5689acfe7235f9060fa4228b29dfebb) - Shared notes show embedded HTML files as the page in a sandboxed frame, with its scripts on.
+
+- [#104](https://github.com/banjo/nota/pull/104) [`ce3ecae`](https://github.com/banjo/nota/commit/ce3ecae9e128a8a101deda8cdb2136e35b04aa92) - ⌘K can be narrowed to notes, commands, folders or tags with chips, Tab or the prefixes `>`, `/` and `#`. Matches are marked in bold, full-text hits show the matching line, notes show how long ago they changed, and the footer hint follows the selected row.
+
 ## 0.1.15
 
 ### Patch Changes
