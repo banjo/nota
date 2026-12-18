@@ -275,6 +275,21 @@ footer a:hover {
   width: auto;
   max-width: 100%;
 }
+/* An embedded HTML page: the page in a frame, a link to it under it. */
+.note .page {
+  display: block;
+}
+.note .page iframe {
+  display: block;
+  width: 100%;
+  height: 480px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: #fff;
+}
+.note .page a {
+  font-size: 0.875em;
+}
 .note table {
   display: block;
   max-width: 100%;
@@ -528,6 +543,7 @@ details[open] > summary.callout-title::after {
   .note .callout,
   .note table,
   .note img,
+  .note .page,
   .note figure {
     break-inside: avoid;
   }

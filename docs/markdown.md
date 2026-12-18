@@ -104,7 +104,7 @@ a new window (the default browser in the desktop app); `#section` links stay in 
 scripts on, **Back** and **Forward** step through the page's own steps (`#section` links,
 `location.hash`, `history.pushState`). **Start page** reloads the page as it opened. **Full screen** (or ⌘K "Open HTML full screen") opens the page over the window at
 `/html/<path>`, and Back or Esc closes it. The page must be one file of at most 5 MB: files next
-to it (`./style.css`) aren't loaded.
+to it (`./style.css`) aren't loaded. A shared note shows the page too, with its scripts on.
 
 The sidebar lists the folder as **Attachments**, outside the folder tree (as long as it holds no
 notes), and it opens a page of its files: a thumbnail (or the file type), the size and the notes

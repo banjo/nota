@@ -41,6 +41,6 @@ Maths and Mermaid show as code.
 - An embedded `.html`/`.htm` file (`![[proto.html]]`) shows as the page in a sandboxed frame; its
   scripts run only after the user allows them on the device. Keep such pages to one file (inline
   CSS and JS, at most 5 MB): files next to it aren't loaded. For a page with several views, route
-  them with `#hash` links or `location.hash` so the preview's Back and Forward step through them.
+  them with `#hash` links or `location.hash` so the preview's Back and Forward step through them. A shared note shows the page with its scripts on.
 - MCP has no tool to add a file: with only MCP (for example over HTTP), embed images that are
   already in the vault, or ask the user to drop the image into the note.

@@ -50,6 +50,13 @@ type FileResolver interface {
 	File(target string, wiki bool) (href string, ok bool)
 }
 
+// FrameResolver is a Resolver that also shows embedded HTML pages
+// (![[page.html]]) in a sandboxed frame: src is where the page is
+// served, target as for Image. Without it such embeds are files.
+type FrameResolver interface {
+	Frame(target string, wiki bool) (src string, ok bool)
+}
+
 // Options are the note's place in the vault and its Resolver.
 type Options struct {
 	// Path is the note's vault path; relative links resolve from its folder.
@@ -98,6 +105,7 @@ var (
 	blockIDRe = regexp.MustCompile(`(?m)(^|[ \t])\^[A-Za-z0-9-]+[ \t]*$`)
 	inlineFn  = regexp.MustCompile(`\^\[([^\[\]\n]+)\]`)
 	imageExts = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".bmp"}
+	pageExts  = []string{".html", ".htm"}
 )
 
 const (
@@ -219,6 +227,10 @@ func isImage(p string) bool {
 	return slices.Contains(imageExts, strings.ToLower(path.Ext(p)))
 }
 
+func isPage(p string) bool {
+	return slices.Contains(pageExts, strings.ToLower(path.Ext(p)))
+}
+
 // transformer resolves links and images, gives headings their anchors and
 // turns "> [!type]" quotes into callouts.
 type transformer struct{ o Options }
@@ -331,6 +343,19 @@ func (t *transformer) file(target string, wiki bool) (string, bool) {
 	return fr.File(target, wiki)
 }
 
+// frame is the URL of an embedded HTML page, when the Resolver shows them.
+func (t *transformer) frame(target string, wiki bool) (string, bool) {
+	fr, ok := t.o.Resolver.(FrameResolver)
+	if !ok {
+		return "", false
+	}
+	return fr.Frame(target, wiki)
+}
+
+func replaceFrame(n ast.Node, src, title string) {
+	n.Parent().ReplaceChild(n.Parent(), n, &Frame{Src: src, Title: title})
+}
+
 // fileLink puts a link to a file in place of an image node.
 func fileLink(n *ast.Image, href, label string) {
 	link := ast.NewLink()
@@ -355,6 +380,16 @@ func (t *transformer) image(n *ast.Image, folder string, src []byte) {
 	case strings.HasPrefix(dest, embedScheme):
 		inner, _ := url.PathUnescape(strings.TrimPrefix(dest, embedScheme))
 		l := markdown.ParseWiki(inner)
+		if isPage(l.Target) {
+			if src, ok := t.frame(l.Target, true); ok {
+				label := l.Alias
+				if label == "" || isSize(label) {
+					label = path.Base(l.Target)
+				}
+				replaceFrame(n, src, label)
+				return
+			}
+		}
 		if !isImage(l.Target) {
 			// An embedded file (![[a.pdf]]) is a link to it.
 			if href, ok := t.file(l.Target, true); ok {
@@ -404,6 +439,16 @@ func (t *transformer) image(n *ast.Image, folder string, src []byte) {
 		return
 	default:
 		l, file, ok := markdown.ParseLocalLink(dest, folder)
+		if ok && file && isPage(l.Target) {
+			if src, ok := t.frame(l.Target, false); ok {
+				label := alt
+				if label == "" {
+					label = path.Base(l.Target)
+				}
+				replaceFrame(n, src, label)
+				return
+			}
+		}
 		if ok && file && !isImage(l.Target) {
 			if href, ok := t.file(l.Target, false); ok {
 				label := alt
@@ -604,5 +649,17 @@ var KindSpan = ast.NewNodeKind("Span")
 
 func (s *Span) Kind() ast.NodeKind     { return KindSpan }
 func (s *Span) Dump(src []byte, l int) { ast.DumpHelper(s, src, l, nil, nil) }
+
+// Frame is an embedded HTML page, shown in a sandboxed frame.
+type Frame struct {
+	ast.BaseInline
+	Src, Title string
+}
+
+// KindFrame is the NodeKind of Frame.
+var KindFrame = ast.NewNodeKind("Frame")
+
+func (f *Frame) Kind() ast.NodeKind     { return KindFrame }
+func (f *Frame) Dump(src []byte, l int) { ast.DumpHelper(f, src, l, nil, nil) }
 
 var _ renderer.NodeRenderer = (*nodeRenderer)(nil)

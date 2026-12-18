@@ -154,3 +154,30 @@ func TestRenderFiles(t *testing.T) {
 		}
 	}
 }
+
+type frameStub struct{ stub }
+
+func (frameStub) Frame(target string, wiki bool) (string, bool) {
+	if target == "saknas.html" {
+		return "", false
+	}
+	return "/s/me/f/" + target, true
+}
+
+func TestRenderFrames(t *testing.T) {
+	const src = "# F\n\n![[proto.html]]\n\n![Skiss](../Attachments/skiss.htm)\n\n![[saknas.html]]\n"
+	out := string(Render([]byte(src), Options{Path: "Projekt/F.md", Resolver: frameStub{}}))
+	for _, w := range []string{
+		`<span class="page"><iframe src="/s/me/f/proto.html" title="proto.html" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" loading="lazy"></iframe><a href="/s/me/f/proto.html" class="file" target="_blank" rel="noopener">proto.html</a></span>`,
+		`<iframe src="/s/me/f/Attachments/skiss.htm" title="Skiss"`,
+		`<span class="unresolved">saknas.html</span>`,
+	} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %s in:\n%s", w, out)
+		}
+	}
+	// Without a FrameResolver a page is not shown.
+	if out := string(Render([]byte(src), Options{Path: "Projekt/F.md", Resolver: stub{}})); strings.Contains(out, "<iframe") {
+		t.Errorf("framed without FrameResolver:\n%s", out)
+	}
+}
