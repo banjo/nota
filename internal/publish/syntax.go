@@ -148,6 +148,18 @@ func (r *nodeRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		}
 		return ast.WalkContinue, nil
 	})
+	// The page runs its scripts in an opaque origin (no allow-same-origin;
+	// the response's CSP sandboxes it too) and opens links in a new window.
+	reg.Register(KindFrame, func(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering {
+			f := n.(*Frame)
+			src, title := html.EscapeString(f.Src), html.EscapeString(f.Title)
+			_, _ = w.WriteString(`<span class="page"><iframe src="` + src + `" title="` + title +
+				`" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" loading="lazy"></iframe>` +
+				`<a href="` + src + `" class="file" target="_blank" rel="noopener">` + title + `</a></span>`)
+		}
+		return ast.WalkSkipChildren, nil
+	})
 	reg.Register(ast.KindRawHTML, renderRawHTML)
 }
 

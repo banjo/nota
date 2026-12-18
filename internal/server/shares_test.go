@@ -53,12 +53,14 @@ func TestShares(t *testing.T) {
 	e, _ := authEnv(t, Config{Signup: SignupOpen})
 	b, tok := webUser(t, e, "anton@example.com")
 	for p, c := range map[string]string{
-		"Projekt/Plan.md":         "---\nsecret: yes\n---\n# Plan\n\nSe [[Mål]] och [[Privat]].\n\n![[bild.png]]\n![[hemlig.png|hemlig]]\n",
+		"Projekt/Plan.md":         "---\nsecret: yes\n---\n# Plan\n\nSe [[Mål]] och [[Privat]].\n\n![[bild.png]]\n![[hemlig.png|hemlig]]\n\n![[proto.html]]\n",
 		"Projekt/Mål.md":          "# Mål\n",
 		"Privat.md":               "# Privat\n",
 		"Attachments/bild.png":    "\x89PNG bild",
 		"Attachments/annan.png":   "\x89PNG annan",
 		"Attachments/hemlig.png2": "x",
+		"Design/proto.html":       "<!doctype html><title>P</title><a href=\"x.html\">x</a>",
+		"Design/annan.html":       "<p>annan</p>",
 	} {
 		if st, _, perr := e.put(tok, p, 0, c); st != 200 {
 			t.Fatalf("put %s: %d %v", p, st, perr)
@@ -96,7 +98,8 @@ func TestShares(t *testing.T) {
 	}
 	for _, want := range []string{`<h1 class="title">Plan</h1>`, `data-mode="dark"`, `--ink:#ff8800;`,
 		`<span class="unresolved">Mål</span>`, `<span class="unresolved">Privat</span>`,
-		`<img src="/s/` + plan.ID + `/f/Attachments/bild.png"`} {
+		`<img src="/s/` + plan.ID + `/f/Attachments/bild.png"`,
+		`<iframe src="/s/` + plan.ID + `/f/Design/proto.html" title="proto.html" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page: missing %s", want)
 		}
@@ -111,7 +114,7 @@ func TestShares(t *testing.T) {
 	// The link's preview: the title, the start of the note and a card.
 	card := e.ts.URL + "/s/" + plan.ID + "/og.png"
 	for _, want := range []string{`<meta property="og:title" content="Plan">`,
-		`<meta name="description" content="Se Mål och Privat. hemlig">`,
+		`<meta name="description" content="Se Mål och Privat. hemlig proto.html">`,
 		`<meta property="og:url" content="` + plan.URL + `">`,
 		`<meta property="og:image" content="` + card + `?v=`,
 		`<meta name="twitter:card" content="summary_large_image">`,
@@ -142,7 +145,17 @@ func TestShares(t *testing.T) {
 	if st, body, h := rd.get(base + "Attachments/bild.png"); st != 200 || body != "\x89PNG bild" || h.Get("Content-Type") != "image/png" {
 		t.Errorf("image: %d %q %v", st, body, h)
 	}
-	for _, p := range []string{"Attachments/annan.png", "Privat.md", "Attachments/hemlig.png2"} {
+	// HTML pages: the ones the note shows, sandboxed to an opaque origin.
+	st, body, h := rd.get(base + "Design/proto.html")
+	if st != 200 || h.Get("Content-Type") != "text/html; charset=utf-8" || h.Get("X-Content-Type-Options") != "nosniff" ||
+		!strings.HasPrefix(h.Get("Content-Security-Policy"), "sandbox allow-scripts ") ||
+		!strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'self'") {
+		t.Errorf("page: %d %v", st, h)
+	}
+	if !strings.HasPrefix(body, "<!doctype html><script>") || !strings.HasSuffix(body, `<title>P</title><a href="x.html">x</a>`) {
+		t.Errorf("page body: %q", body)
+	}
+	for _, p := range []string{"Attachments/annan.png", "Privat.md", "Attachments/hemlig.png2", "Design/annan.html"} {
 		if st, _, _ := rd.get(base + p); st != 404 {
 			t.Errorf("%s: %d, want 404", p, st)
 		}

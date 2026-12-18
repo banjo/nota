@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -321,7 +322,7 @@ func (s *Server) public(h func(w http.ResponseWriter, r *http.Request) error) ht
 	return func(w http.ResponseWriter, r *http.Request) {
 		hd := w.Header()
 		hd.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; "+
-			"form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+			"frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		hd.Set("X-Content-Type-Options", "nosniff")
 		hd.Set("Referrer-Policy", "no-referrer")
 		hd.Set("X-Robots-Tag", "noindex, nofollow")
@@ -461,13 +462,14 @@ func (s *Server) shareCard(w http.ResponseWriter, r *http.Request) error {
 }
 
 // shareResolver resolves the links and images of a shared note: notes
-// shared from the same vault are links, images of the vault are served
-// under the share. The caller holds ws.mu.
+// shared from the same vault are links, images and HTML pages of the
+// vault are served under the share. The caller holds ws.mu.
 type shareResolver struct {
 	ws     *workspace
 	sh     share
 	shared map[string]string // path → share id
 	images map[string]bool   // the vault paths of the images shown
+	pages  map[string]bool   // the vault paths of the HTML pages shown
 }
 
 func (sr *shareResolver) Note(l markdown.Link) (string, bool) {
@@ -483,20 +485,33 @@ func (sr *shareResolver) Note(l markdown.Link) (string, bool) {
 }
 
 func (sr *shareResolver) Image(target string, wiki bool) (string, bool) {
-	p := target
-	if wiki {
-		var err error
-		if p, err = sr.ws.client.FindFile(target, sr.sh.Path); err != nil {
-			return "", false
-		}
-	} else if !sr.ws.client.HasFile(p) {
-		return "", false
-	}
-	if nvault.ImageType(p) == "" {
+	p, ok := sr.find(target, wiki)
+	if !ok || nvault.ImageType(p) == "" {
 		return "", false
 	}
 	sr.images[p] = true
 	return "/s/" + sr.sh.ID + "/f/" + protocol.EscapePath(p), true
+}
+
+// Frame shows an embedded HTML page (publish.FrameResolver). The sharer
+// chose to share it, so its scripts run, sandboxed (shareFile).
+func (sr *shareResolver) Frame(target string, wiki bool) (string, bool) {
+	p, ok := sr.find(target, wiki)
+	if !ok || nvault.PreviewType(p) != nvault.PreviewHTML {
+		return "", false
+	}
+	sr.pages[p] = true
+	return "/s/" + sr.sh.ID + "/f/" + protocol.EscapePath(p), true
+}
+
+// find is the vault path of an embed: a ![[name]] as written (wiki) or a
+// vault path.
+func (sr *shareResolver) find(target string, wiki bool) (string, bool) {
+	if !wiki {
+		return target, sr.ws.client.HasFile(target)
+	}
+	p, err := sr.ws.client.FindFile(target, sr.sh.Path)
+	return p, err == nil
 }
 
 // render reads the shared note and renders it. The caller holds ws.mu.
@@ -509,7 +524,7 @@ func (s *Server) render(ctx context.Context, ws *workspace, sh share) (*nvault.N
 	if err != nil {
 		return nil, nil, "", err
 	}
-	sr := &shareResolver{ws: ws, sh: sh, shared: map[string]string{}, images: map[string]bool{}}
+	sr := &shareResolver{ws: ws, sh: sh, shared: map[string]string{}, images: map[string]bool{}, pages: map[string]bool{}}
 	for _, o := range list {
 		sr.shared[o.Path] = o.ID
 	}
@@ -594,7 +609,8 @@ func (s *Server) shareUnlock(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// shareFile serves an image the shared note shows, and nothing else.
+// shareFile serves an image or HTML page the shared note shows, and
+// nothing else.
 func (s *Server) shareFile(w http.ResponseWriter, r *http.Request) error {
 	sh, ws, err := s.openShare(r)
 	if err != nil {
@@ -615,7 +631,8 @@ func (s *Server) shareFile(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if !sr.images[p] {
+	page := sr.pages[p]
+	if !sr.images[p] && !page {
 		return fmt.Errorf("%s is not shown by share %s: %w", p, sh.ID, ErrNotFound)
 	}
 	e, live, err := ws.current(r.Context(), p)
@@ -639,9 +656,45 @@ func (s *Server) shareFile(w http.ResponseWriter, r *http.Request) error {
 	defer rc.Close()
 	h := w.Header()
 	h.Set("ETag", strconv.Quote(strconv.FormatInt(e.Version, 10)))
+	if page {
+		return writeSharedPage(w, rc, e.Size)
+	}
 	h.Set("Content-Type", nvault.ImageType(p))
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
 	h.Set("Content-Length", strconv.FormatInt(e.Size, 10))
 	_, err = io.Copy(w, rc)
+	return err
+}
+
+// sharedPageLimit is the largest HTML page a share shows, as in the app.
+const sharedPageLimit = 5 << 20
+
+// pageLinks runs first in a shared HTML page: a link that would load in
+// the frame opens in a new window instead; #section links stay.
+const pageLinks = `<script>addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest("a[href]");` +
+	`if(a&&!a.target&&!(a.getAttribute("href")||"").startsWith("#"))a.target="_blank"},true)</script>`
+
+var doctypeRe = regexp.MustCompile(`(?i)^\s*<!doctype[^>]*>`)
+
+// writeSharedPage serves an HTML page of a share. The CSP sandbox gives it
+// an opaque origin, also when opened on its own: its scripts can't read
+// the share's cookie or call the API with it. Only the share page may
+// frame it.
+func writeSharedPage(w http.ResponseWriter, r io.Reader, size int64) error {
+	if size > sharedPageLimit {
+		return fmt.Errorf("page of %d bytes: %w", size, ErrNotFound)
+	}
+	src, err := io.ReadAll(io.LimitReader(r, sharedPageLimit))
+	if err != nil {
+		return err
+	}
+	at := len(doctypeRe.Find(src))
+	body := make([]byte, 0, len(src)+len(pageLinks))
+	body = append(append(append(body, src[:at]...), pageLinks...), src[at:]...)
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors 'self'")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	_, err = w.Write(body)
 	return err
 }

@@ -210,9 +210,13 @@ A note of a vault can be shared as a web page of the server, at
 `/s/{id}` on `NOTA_SERVER_PUBLIC_URL`. The page is the note as it is
 now (every save shows), rendered on the server as static HTML in the
 look of Reading mode: no scripts, a strict CSP, `noindex`, no referrer.
-The frontmatter and `%%comments%%` are left out. Images of the vault the
-note shows are served under the share (`/s/{id}/f/{path}`), and nothing
-else of the vault is. A link to another note is a link only when that
+The frontmatter and `%%comments%%` are left out. Images and embedded HTML
+pages of the vault the note shows are served under the share
+(`/s/{id}/f/{path}`), and nothing else of the vault is. An HTML page shows
+in a frame 480 px high with its scripts on (sharing the note shares it),
+served with `Content-Security-Policy: sandbox allow-scripts …` so it has
+an opaque origin and can't use the share's cookie; links in it open in a
+new window. A link to another note is a link only when that
 note is shared too, otherwise plain text. Images from the web are links,
 as in the app.
 
