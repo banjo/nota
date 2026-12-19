@@ -1,0 +1,639 @@
+[
+  {
+    "why": "no columns: No status first, then values found A–Z case-insensitive, notes keep the view's order",
+    "view": {
+      "group_by": "status"
+    },
+    "notes": [
+      {
+        "path": "e.md",
+        "properties": {
+          "status": "beta"
+        }
+      },
+      {
+        "path": "a.md",
+        "properties": {}
+      },
+      {
+        "path": "b.md",
+        "properties": {
+          "status": "Alpha"
+        }
+      },
+      {
+        "path": "c.md",
+        "properties": {
+          "status": "alpha"
+        }
+      },
+      {
+        "path": "d.md",
+        "properties": {
+          "status": "Beta"
+        }
+      },
+      {
+        "path": "f.md",
+        "properties": {
+          "status": ""
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": ["a.md", "f.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "Alpha",
+          "label": "Alpha",
+          "notes": ["b.md", "c.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "beta",
+          "label": "beta",
+          "notes": ["e.md", "d.md"],
+          "droppable": true
+        }
+      ],
+      "hidden": 0,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "configured columns: in order, labels, empty ones kept, Other last when non-empty and not a drop target",
+    "view": {
+      "group_by": "status",
+      "columns": [
+        {
+          "value": "draft"
+        },
+        {
+          "value": "active",
+          "label": "In progress"
+        },
+        {
+          "value": "done"
+        }
+      ]
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "status": "Active"
+        }
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "status": "idea"
+        }
+      },
+      {
+        "path": "3.md",
+        "properties": {
+          "status": "draft"
+        }
+      },
+      {
+        "path": "4.md",
+        "properties": {}
+      },
+      {
+        "path": "5.md",
+        "properties": {
+          "status": "zzz"
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": ["4.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "draft",
+          "label": "draft",
+          "notes": ["3.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "active",
+          "label": "In progress",
+          "notes": ["1.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "done",
+          "label": "done",
+          "notes": [],
+          "droppable": true
+        },
+        {
+          "kind": "other",
+          "value": "",
+          "label": "Other",
+          "notes": ["2.md", "5.md"],
+          "droppable": false
+        }
+      ],
+      "hidden": 0,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "configured columns: no Other column when every value has one",
+    "view": {
+      "group_by": "status",
+      "columns": [
+        {
+          "value": "draft"
+        }
+      ]
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "status": "DRAFT"
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": [],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "draft",
+          "label": "draft",
+          "notes": ["1.md"],
+          "droppable": true
+        }
+      ],
+      "hidden": 0,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "hidden values are no column and no card, counted, even a configured column; matching ignores case",
+    "view": {
+      "group_by": "status",
+      "columns": [
+        {
+          "value": "draft"
+        },
+        {
+          "value": "dropped"
+        }
+      ],
+      "hidden": ["Dropped", "old"]
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "status": "dropped"
+        }
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "status": "draft"
+        }
+      },
+      {
+        "path": "3.md",
+        "properties": {
+          "status": "OLD"
+        }
+      },
+      {
+        "path": "4.md",
+        "properties": {
+          "status": "new"
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": [],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "draft",
+          "label": "draft",
+          "notes": ["2.md"],
+          "droppable": true
+        },
+        {
+          "kind": "other",
+          "value": "",
+          "label": "Other",
+          "notes": ["4.md"],
+          "droppable": false
+        }
+      ],
+      "hidden": 2,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "hidden: [none] hides the No status column and its notes",
+    "view": {
+      "group_by": "status",
+      "hidden": ["none"]
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {}
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "status": "todo"
+        }
+      },
+      {
+        "path": "3.md",
+        "properties": {
+          "status": null
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "value",
+          "value": "todo",
+          "label": "todo",
+          "notes": ["2.md"],
+          "droppable": true
+        }
+      ],
+      "hidden": 2,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "numbers and booleans group by their text; the key matches exactly",
+    "view": {
+      "group_by": "priority"
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "priority": 2
+        }
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "priority": 1
+        }
+      },
+      {
+        "path": "3.md",
+        "properties": {
+          "Priority": 1
+        }
+      },
+      {
+        "path": "4.md",
+        "properties": {
+          "priority": true
+        }
+      },
+      {
+        "path": "5.md",
+        "properties": {
+          "priority": 1.5
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": ["3.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "1",
+          "label": "1",
+          "notes": ["2.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "1.5",
+          "label": "1.5",
+          "notes": ["5.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "2",
+          "label": "2",
+          "notes": ["1.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "true",
+          "label": "true",
+          "notes": ["4.md"],
+          "droppable": true
+        }
+      ],
+      "hidden": 0,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "a list-valued key: the first value with a column wins, an empty list is No status, the board is read-only",
+    "view": {
+      "group_by": "tags",
+      "columns": [
+        {
+          "value": "work"
+        },
+        {
+          "value": "home"
+        }
+      ]
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "tags": ["misc", "home", "work"]
+        }
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "tags": []
+        }
+      },
+      {
+        "path": "3.md",
+        "properties": {
+          "tags": ["x"]
+        }
+      },
+      {
+        "path": "4.md",
+        "properties": {
+          "tags": "work"
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": ["2.md"],
+          "droppable": false
+        },
+        {
+          "kind": "value",
+          "value": "work",
+          "label": "work",
+          "notes": ["4.md"],
+          "droppable": false
+        },
+        {
+          "kind": "value",
+          "value": "home",
+          "label": "home",
+          "notes": ["1.md"],
+          "droppable": false
+        },
+        {
+          "kind": "other",
+          "value": "",
+          "label": "Other",
+          "notes": ["3.md"],
+          "droppable": false
+        }
+      ],
+      "hidden": 0,
+      "readOnly": true
+    }
+  },
+  {
+    "why": "a list-valued key without columns: the first value; any hidden value hides the note",
+    "view": {
+      "group_by": "tags",
+      "hidden": ["archived"]
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "tags": ["b", "a"]
+        }
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "tags": ["a", "Archived"]
+        }
+      },
+      {
+        "path": "3.md",
+        "properties": {
+          "tags": ["a"]
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": [],
+          "droppable": false
+        },
+        {
+          "kind": "value",
+          "value": "a",
+          "label": "a",
+          "notes": ["3.md"],
+          "droppable": false
+        },
+        {
+          "kind": "value",
+          "value": "b",
+          "label": "b",
+          "notes": ["1.md"],
+          "droppable": false
+        }
+      ],
+      "hidden": 1,
+      "readOnly": true
+    }
+  },
+  {
+    "why": "values are trimmed and NFC-normalised before they are compared",
+    "view": {
+      "group_by": "status",
+      "columns": [
+        {
+          "value": "Klär"
+        }
+      ]
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "status": "  klär "
+        }
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "status": "KLÄ"
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": [],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "Klär",
+          "label": "Klär",
+          "notes": ["1.md"],
+          "droppable": true
+        },
+        {
+          "kind": "other",
+          "value": "",
+          "label": "Other",
+          "notes": ["2.md"],
+          "droppable": false
+        }
+      ],
+      "hidden": 0,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "a map value counts as no value",
+    "view": {
+      "group_by": "status"
+    },
+    "notes": [
+      {
+        "path": "1.md",
+        "properties": {
+          "status": {
+            "a": 1
+          }
+        }
+      },
+      {
+        "path": "2.md",
+        "properties": {
+          "status": "x"
+        }
+      }
+    ],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": ["1.md"],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "x",
+          "label": "x",
+          "notes": ["2.md"],
+          "droppable": true
+        }
+      ],
+      "hidden": 0,
+      "readOnly": false
+    }
+  },
+  {
+    "why": "no notes: only No status, and the configured columns",
+    "view": {
+      "group_by": "status",
+      "columns": [
+        {
+          "value": "a",
+          "label": "A"
+        }
+      ]
+    },
+    "notes": [],
+    "want": {
+      "columns": [
+        {
+          "kind": "none",
+          "value": "",
+          "label": "No status",
+          "notes": [],
+          "droppable": true
+        },
+        {
+          "kind": "value",
+          "value": "a",
+          "label": "A",
+          "notes": [],
+          "droppable": true
+        }
+      ],
+      "hidden": 0,
+      "readOnly": false
+    }
+  }
+]
