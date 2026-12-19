@@ -13,12 +13,26 @@ import (
 	"github.com/banjo/nota/internal/vault"
 )
 
-// Performance budgets from the plan (issue #1, decision 11).
-const (
-	budgetNotes   = 10_000
-	budgetReindex = 10 * time.Second
-	budgetSearch  = 50 * time.Millisecond
+// Performance budgets from the plan (issue #1, decision 11), measured on
+// a developer machine.
+const budgetNotes = 10_000
+
+var (
+	budgetReindex = ciSlack(10 * time.Second)
+	budgetSearch  = ciSlack(50 * time.Millisecond)
 )
+
+// ciSlack widens a budget threefold on CI: the shared runners run this
+// test next to every other package of `go test ./...`, and a search
+// median there sits right at 50 ms on a busy runner (17 ms on a laptop).
+// Three times still catches the regressions the budget is for (a lost
+// FTS index, a quadratic loop).
+func ciSlack(d time.Duration) time.Duration {
+	if os.Getenv("CI") != "" {
+		return 3 * d
+	}
+	return d
+}
 
 var words = strings.Fields(`möte anteckning projekt plan idé sommar vinter kaffe
 	resa bok film musik arbete hem familj vän stad skog sjö fjäll båt cykel tåg
