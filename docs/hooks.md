@@ -78,7 +78,13 @@ writes `<group_by>: <value>` into the note, or removes the key for No status; on
 line changes (and `updated`). The `+` on a column makes a note with the view's `where`
 values, the column's value and the view's `tag`. ⌘K "New board…" writes a new view file,
 and "Show as board" / "Show as list" edit the open view's `layout` line, keeping the rest
-of the file and its comments.
+of the file and its comments. On a phone the columns scroll sideways and snap, and each card
+has a "Move to…" menu instead of drag.
+
+From a terminal or an agent, `nota board plans` prints the columns with their notes (`--json`:
+the same grouping, each note with `tasks` and `parent`), and `nota set <note> status=done`
+moves a card. `nota ls --view plans --json` and the MCP `list_notes` carry `tasks` and
+`parent` as well; `list_views` carries the board keys.
 
 ### Unknown keys
 

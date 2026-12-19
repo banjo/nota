@@ -24,29 +24,31 @@ machines.
 Without this skill installed, `nota guide` prints it from the binary and `nota guide <topic>`
 prints a reference (`nota guide --list`). Errors carry a `hint` with the next step.
 
-| Task                 | MCP tool                                  | CLI                                               |
-| -------------------- | ----------------------------------------- | ------------------------------------------------- |
-| Find by content      | `search_notes`                            | `nota search <query> --json`                      |
-| Read                 | `read_note`                               | `nota cat <note> --json`                          |
-| List / filter        | `list_notes`                              | `nota ls --folder/--tag/--where/--view/--pinned`  |
-| Unsorted notes       | `list_notes` with `folder: "Inbox"`       | `nota inbox --json`                               |
-| Create               | `create_note`                             | `nota add` (body on stdin with `-`)               |
-| Add to the end       | `append_to_note`                          | `nota append <note> <text>` (stdin with `-`)      |
-| Rewrite the body     | `update_note` with `expected_hash`        | `nota edit <note> --body - --expected-hash <h>`   |
-| Replace across notes | `replace_in_notes` (dry run first)        | `nota replace <find> <with> --dry-run`            |
-| Properties           | `update_frontmatter`                      | `nota set <note> k=v --unset k`                   |
-| Tags                 | `update_frontmatter` (`tags` list)        | `nota tag <note> +a -b`                           |
-| Pin to the sidebar   | `update_frontmatter` (`pinned: true`)     | `nota pin <note>`, `nota unpin <note>`            |
-| File into a folder   | `move_note`                               | `nota mv <note> <folder>`                         |
-| Folders, tags, views | `list_folders`, `list_tags`, `list_views` | `nota folder ls`, `nota tags`, `nota views`       |
-| Folder icons         | `search_icons`, `set_folder_icon`         | `nota icons <words>`, `nota folder icon <f> <id>` |
-| Who links here       | `get_backlinks`                           | `nota backlinks <note>`                           |
-| Attach a file        | `attach_file` (base64, `note?`)           | `nota attach <file> --note <note>`                |
-| Export / import      | none                                      | `nota export`, `nota import` (dry run first)      |
-| Show the user a note | none                                      | `nota open --app <note or file.md>`               |
-| Delete               | none: ask the user                        | `nota rm <note>` (moves it to `.trash/`)          |
-| Undo a delete        | `list_trash`, then `restore_note`         | `nota trash ls`, `nota trash restore <note>`      |
-| Report a problem     | `send_feedback`                           | `nota feedback <message> --tool <t> --kind <k>`   |
+| Task                 | MCP tool                                    | CLI                                               |
+| -------------------- | ------------------------------------------- | ------------------------------------------------- |
+| Find by content      | `search_notes`                              | `nota search <query> --json`                      |
+| Read                 | `read_note`                                 | `nota cat <note> --json`                          |
+| List / filter        | `list_notes`                                | `nota ls --folder/--tag/--where/--view/--pinned`  |
+| Unsorted notes       | `list_notes` with `folder: "Inbox"`         | `nota inbox --json`                               |
+| Create               | `create_note`                               | `nota add` (body on stdin with `-`)               |
+| Add to the end       | `append_to_note`                            | `nota append <note> <text>` (stdin with `-`)      |
+| Rewrite the body     | `update_note` with `expected_hash`          | `nota edit <note> --body - --expected-hash <h>`   |
+| Replace across notes | `replace_in_notes` (dry run first)          | `nota replace <find> <with> --dry-run`            |
+| Properties           | `update_frontmatter`                        | `nota set <note> k=v --unset k`                   |
+| Tags                 | `update_frontmatter` (`tags` list)          | `nota tag <note> +a -b`                           |
+| Pin to the sidebar   | `update_frontmatter` (`pinned: true`)       | `nota pin <note>`, `nota unpin <note>`            |
+| File into a folder   | `move_note`                                 | `nota mv <note> <folder>`                         |
+| Folders, tags, views | `list_folders`, `list_tags`, `list_views`   | `nota folder ls`, `nota tags`, `nota views`       |
+| Read a board         | `list_views`, then `list_notes` with `view` | `nota board <view> --json`                        |
+| Move a card          | `update_frontmatter` (the board's key)      | `nota set <note> <key>=<value>`                   |
+| Folder icons         | `search_icons`, `set_folder_icon`           | `nota icons <words>`, `nota folder icon <f> <id>` |
+| Who links here       | `get_backlinks`                             | `nota backlinks <note>`                           |
+| Attach a file        | `attach_file` (base64, `note?`)             | `nota attach <file> --note <note>`                |
+| Export / import      | none                                        | `nota export`, `nota import` (dry run first)      |
+| Show the user a note | none                                        | `nota open --app <note or file.md>`               |
+| Delete               | none: ask the user                          | `nota rm <note>` (moves it to `.trash/`)          |
+| Undo a delete        | `list_trash`, then `restore_note`           | `nota trash ls`, `nota trash restore <note>`      |
+| Report a problem     | `send_feedback`                             | `nota feedback <message> --tool <t> --kind <k>`   |
 
 ## The model
 

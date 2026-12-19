@@ -35,6 +35,7 @@ nota backlinks Plan --json                   # [{from, to, target}]
 nota tags --json
 nota folder ls --json                        # Every folder, empty ones too, with counts.
 nota views --json
+nota board plans --json                      # A board view as columns (No status, values, Other).
 
 nota add "Call the plumber" --tag home --json           # Title only.
 printf '# Plan\n\nFirst draft.\n' | nota add --folder Projects --tag work --json -

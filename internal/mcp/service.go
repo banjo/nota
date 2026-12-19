@@ -75,6 +75,9 @@ type NoteInfo struct {
 	Updated    string         `json:"updated,omitempty" jsonschema:"RFC 3339"`
 	Modified   string         `json:"modified" jsonschema:"file modification time, RFC 3339"`
 	Snippet    string         `json:"snippet,omitempty" jsonschema:"matching text, for search results"`
+	// Tasks and Parent come from the index (lists and searches).
+	Tasks  *index.TaskCount `json:"tasks,omitempty" jsonschema:"checkbox items in the body: open and done; absent when there are none"`
+	Parent *index.Parent    `json:"parent,omitempty" jsonschema:"nearest folder note above the note (a note named like its folder)"`
 }
 
 // Note is a note with its content.
@@ -132,7 +135,7 @@ func info(e index.Entry) NoteInfo {
 	return NoteInfo{
 		Path: e.Path, URI: URI(e.Path), Folder: e.Folder, Title: e.Title, Tags: tags, Properties: props,
 		Created: timeString(e.Created), Updated: timeString(e.Updated), Modified: timeString(e.Modified),
-		Snippet: e.Snippet,
+		Snippet: e.Snippet, Tasks: e.Tasks, Parent: e.Parent,
 	}
 }
 
@@ -858,7 +861,13 @@ type View struct {
 	Tag    string         `json:"tag,omitempty"`
 	Folder string         `json:"folder,omitempty"`
 	Sort   string         `json:"sort,omitempty"`
-	Count  int            `json:"count"`
+	// Board keys (layout: board): see `nota board` for the grouped columns.
+	Layout  string         `json:"layout,omitempty" jsonschema:"list (default) or board"`
+	GroupBy string         `json:"group_by,omitempty" jsonschema:"for a board: the frontmatter key its columns are values of; moving a card = setting this key"`
+	Columns []views.Column `json:"columns,omitempty" jsonschema:"for a board: its columns in order (value and optional label); omitted = the values found"`
+	Hidden  []string       `json:"hidden,omitempty" jsonschema:"for a board: values never shown (none = notes without the key)"`
+	Card    []string       `json:"card,omitempty" jsonschema:"for a board: what a card shows"`
+	Count   int            `json:"count"`
 	// Warnings are problems that did not stop the view loading (unknown keys).
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -886,6 +895,7 @@ func (s *Service) Views() (ViewsOutput, error) {
 			return ViewsOutput{}, err
 		}
 		out.Views = append(out.Views, View{ID: vw.ID, Name: vw.Name, Where: vw.Where, Tag: vw.Tag, Folder: vw.Folder, Sort: vw.Sort, Count: len(es),
+			Layout: vw.Layout, GroupBy: vw.GroupBy, Columns: vw.Columns, Hidden: vw.Hidden, Card: vw.Card,
 			Warnings: vw.Warnings})
 	}
 	return out, nil

@@ -14,6 +14,7 @@ import (
 	"github.com/banjo/nota/internal/hooks"
 	"github.com/banjo/nota/internal/index"
 	"github.com/banjo/nota/internal/vault"
+	"github.com/banjo/nota/internal/views"
 )
 
 var now = time.Date(2026, 11, 22, 10, 42, 0, 0, time.FixedZone("CET", 3600))
@@ -136,6 +137,55 @@ func TestToolErrorHints(t *testing.T) {
 		msg := toolError(t, cs, c.name, c.args)
 		if c.hint == "" && strings.Contains(msg, "hint:") || !strings.Contains(msg, c.hint) {
 			t.Errorf("%s(%v) = %q, want hint %q", c.name, c.args, msg, c.hint)
+		}
+	}
+}
+
+// A board view's keys reach list_views, and list_notes carries the task
+// counts and the parent folder note a card shows.
+func TestBoardFields(t *testing.T) {
+	cs, _ := connect(t, map[string]string{
+		"Garden/Garden.md":            "# Garden\n",
+		"Garden/Plans/Beds.md":        "---\ntype: plan\nstatus: active\n---\n# Beds\n\n- [x] Measure\n- [ ] Build\n- [-] Paint\n",
+		"Garden/Plans/Barrel.md":      "---\ntype: plan\nstatus: draft\n---\n# Barrel\n",
+		".nota/views/plans.yaml":      "name: Plans\nwhere: { type: plan }\nlayout: board\ngroup_by: status\ncolumns:\n  - draft\n  - { value: active, label: In progress }\nhidden: [dropped]\ncard: [parent, progress]\n",
+		".nota/views/plain-list.yaml": "name: Plain\ntag: x\n",
+	})
+	var vs ViewsOutput
+	call(t, cs, "list_views", nil, &vs)
+	var board, plain View
+	for _, v := range vs.Views {
+		switch v.ID {
+		case "plans":
+			board = v
+		case "plain-list":
+			plain = v
+		}
+	}
+	wantCols := []views.Column{{Value: "draft"}, {Value: "active", Label: "In progress"}}
+	if board.Layout != "board" || board.GroupBy != "status" || !slices.Equal(board.Columns, wantCols) ||
+		!slices.Equal(board.Hidden, []string{"dropped"}) || !slices.Equal(board.Card, []string{"parent", "progress"}) || board.Count != 2 {
+		t.Fatalf("board view %+v", board)
+	}
+	if plain.Layout != "" || plain.GroupBy != "" || plain.Columns != nil {
+		t.Fatalf("list view %+v", plain)
+	}
+
+	var ls NotesOutput
+	call(t, cs, "list_notes", map[string]any{"view": "plans", "sort": "title"}, &ls)
+	if len(ls.Notes) != 2 {
+		t.Fatalf("notes %+v", ls.Notes)
+	}
+	barrel, beds := ls.Notes[0], ls.Notes[1]
+	if beds.Tasks == nil || *beds.Tasks != (index.TaskCount{Open: 1, Done: 1}) {
+		t.Fatalf("beds tasks %+v", beds.Tasks)
+	}
+	if barrel.Tasks != nil {
+		t.Fatalf("barrel has no checkboxes, tasks %+v", barrel.Tasks)
+	}
+	for _, n := range ls.Notes {
+		if n.Parent == nil || n.Parent.Path != "Garden/Garden.md" || n.Parent.Title != "Garden" {
+			t.Fatalf("%s parent %+v", n.Path, n.Parent)
 		}
 	}
 }
