@@ -5,8 +5,7 @@ import type { NoteInfo, ViewInfo } from "@nota/client";
 // same function, and both are tested against
 // internal/views/testdata/board.json.
 
-/** The layout value that shows a view as a board. */
-export const LAYOUT_BOARD = "board";
+export { isBoard, LAYOUT_BOARD } from "./layout.ts";
 
 /** The reserved value of the No status column (`hidden: [none]` hides it). */
 export const NONE_VALUE = "none";
@@ -39,11 +38,6 @@ export interface GroupedBoard {
 
 /** The view keys groupBoard reads. */
 export type BoardView = Pick<ViewInfo, "groupBy" | "columns" | "hidden">;
-
-/** Whether a view is shown as a board (it has `layout: board` and a key). */
-export function isBoard(view: Pick<ViewInfo, "layout" | "groupBy">): boolean {
-  return view.layout === LAYOUT_BOARD && !!view.groupBy;
-}
 
 /** How values compare: trimmed, NFC, ignoring case. */
 export function foldValue(s: string): string {

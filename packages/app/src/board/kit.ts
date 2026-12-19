@@ -1,0 +1,43 @@
+import type { Note, NoteInfo, NotesClient, ViewInfo } from "@nota/client";
+import type { QueryClient } from "@tanstack/react-query";
+import type { LucideIcon } from "lucide-react";
+import { type ComponentType, createContext, type ReactNode, useContext } from "react";
+import type { Route } from "../state.ts";
+
+// What the lazy board chunk gets from the main chunk, handed over as one
+// object (board/index.tsx builds it). The chunk imports nothing at run
+// time from the app's own modules: when a lazy chunk does, Rolldown moves
+// the modules it shares with the entry (React Query, tailwind-merge, the
+// queries…) out of the entry into an extra up-front chunk, which costs
+// ~2 kB gzip on every page load. Type imports are free.
+
+export interface BoardKit {
+  client: NotesClient;
+  queryClient: QueryClient;
+  /** The view's notes (the list query, shared with the list page). */
+  useNotes: (viewId: string) => { data?: NoteInfo[] };
+  /** The list query's key, for optimistic moves. */
+  listKey: (viewId: string) => readonly unknown[];
+  navigate: (route: Route) => void;
+  relativeTime: (iso: string | undefined) => string;
+  TopBar: ComponentType<{ crumbs: { label: string }[]; right?: ReactNode }>;
+  ViewNotice: ComponentType<{ view: Pick<ViewInfo, "file" | "warnings"> }>;
+  /** Records a written note (cache + the base of its next checked write). */
+  noteWritten: (note: Note) => void;
+  /** A quiet message, or an error one with a description. */
+  toast: (message: string, opts?: { description?: string; error?: boolean }) => void;
+  icons: { Plus: LucideIcon };
+}
+
+export const KitContext = createContext<BoardKit | null>(null);
+
+export function useKit(): BoardKit {
+  const kit = useContext(KitContext);
+  if (!kit) throw new Error("useKit outside <Board>");
+  return kit;
+}
+
+/** `cn` without tailwind-merge: the board's classes never conflict. */
+export function cx(...parts: (string | false | null | undefined)[]): string {
+  return parts.filter(Boolean).join(" ");
+}
