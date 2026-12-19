@@ -102,6 +102,7 @@ import { FoldersSection, NavSection, ViewsSection } from "./sections.tsx";
 import { OpenedSection } from "../components/OpenedSection.tsx";
 import { PinnedSection } from "../components/PinnedSection.tsx";
 import { registerPluginBuiltins } from "../plugins/builtins.ts";
+import { registerBoardCommands } from "../board/commands.ts";
 
 /** Whether the note on screen is pinned (from the cached tree). */
 function notePinned(ctx: { notePath?: string; queryClient: QueryClient }): boolean {
@@ -133,6 +134,7 @@ export function registerBuiltins(r: Registry): () => void {
     r.register("panel", { id: "nota.backlinks", order: 100, component: BacklinksPanel }),
 
     registerPluginBuiltins(r),
+    registerBoardCommands(r),
 
     r.register("inboxSuggester", {
       id: "nota.rules",

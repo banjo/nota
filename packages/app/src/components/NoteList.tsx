@@ -2,6 +2,7 @@ import type { ListQuery, NoteInfo } from "@nota/client";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Clock, Folder, Hash, Layers } from "lucide-react";
 import { useRef } from "react";
+import { BoardPage, isBoard, ViewNotice } from "../board/index.tsx";
 import { relativeTime } from "../lib/format.ts";
 import { folderLabel } from "../lib/notes.ts";
 import { useList, useViews } from "../queries.ts";
@@ -50,12 +51,13 @@ export function NoteList({ list }: { list: ListSpec }) {
     overscan: 10,
   });
   const views = useViews();
+  const view = list.type === "view" ? views.data?.find((v) => v.id === list.id) : undefined;
   // A view opened from its URL knows only its id.
-  const title =
-    list.type === "view" && !list.name
-      ? (views.data?.find((v) => v.id === list.id)?.name ?? list.id)
-      : heading(list);
+  const title = list.type === "view" && !list.name ? (view?.name ?? list.id) : heading(list);
 
+  // A view may be a board: wait for the views rather than flash a list.
+  if (list.type === "view" && views.isPending) return <div className="h-full" />;
+  if (view && isBoard(view)) return <BoardPage view={view} title={title} />;
   return (
     <div ref={scroller} className="h-full overflow-y-auto">
       <TopBar
@@ -66,6 +68,11 @@ export function NoteList({ list }: { list: ListSpec }) {
         <h1 className="mb-4 px-3 text-[26px] font-bold tracking-[-0.015em] text-foreground max-[720px]:hidden">
           {title}
         </h1>
+        {view?.warnings ? (
+          <div className="-mt-2 mb-4 px-3">
+            <ViewNotice view={view} />
+          </div>
+        ) : null}
         {notes.data && rows.length === 0 ? (
           <EmptyState
             icon={ICONS[list.type]}

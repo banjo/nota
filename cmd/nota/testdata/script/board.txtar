@@ -1,0 +1,157 @@
+# nota board prints a board view (layout: board) as columns: No status
+# first, the configured columns in order (empty ones too), Other for
+# values without a column; notes in the view's sort, hidden ones counted.
+nota board plans
+cmp stdout board.txt
+! stderr .
+
+# By name too, and the same with --json (views.GroupBoard).
+nota board Plans --json
+stdout '"id": "plans"'
+stdout '"group_by": "status"'
+stdout '"hidden": 1'
+stdout '"read_only": false'
+stdout -count=1 '"kind": "none"'
+stdout -count=1 '"kind": "other"'
+stdout '"label": "In progress"'
+stdout '"value": "active"'
+stdout -count=1 '"droppable": false'
+stdout '"tasks": \{\s+"open": 1,\s+"done": 2\s+\}'
+stdout '"parent": \{\s+"path": "Garden/Garden.md",\s+"title": "Garden"\s+\}'
+! stdout 'Greenhouse'
+
+# Moving a card = setting the key; the board follows.
+nota set 'Garden/Plans/Compost bin' status=active
+nota board plans
+stdout -count=1 '^draft \(0\)$'
+stdout -count=1 '^In progress \(2\)$'
+nota set 'Garden/Plans/Compost bin' --unset status
+nota board plans
+stdout '^No status \(1\)$'
+stdout '^In progress \(1\)$'
+
+# ls --json and list views carry tasks, parent and the board keys.
+nota ls --view plans --json --sort title
+stdout '"tasks": \{\s+"open": 1,\s+"done": 2\s+\}'
+stdout '"parent": \{\s+"path": "Garden/Garden.md"'
+nota views --json
+stdout '"layout": "board"'
+stdout '"columns": \[\s+\{\s+"value": "draft"\s+\},\s+\{\s+"value": "active",\s+"label": "In progress"\s+\}'
+stdout '"hidden": \[\s+"dropped"\s+\]'
+
+# Without configured columns the values found are the columns, A–Z.
+nota board found
+cmp stdout found.txt
+
+# A list-valued group_by makes the board read-only.
+nota board bytag
+stdout '^read-only: a note lists several values under tags$'
+nota board bytag --json
+stdout '"read_only": true'
+
+# Not a board, not a view, no argument.
+exitcode 2 nota board inbox
+stderr 'view "inbox" is a list, not a board'
+stderr '^hint: add layout: board and group_by: <key> to .nota/views/inbox.yaml, or use nota ls --view inbox$'
+exitcode 3 nota board nope
+stderr 'no view "nope"'
+exitcode 2 nota board
+
+-- board.txt --
+No status (1)
+  Garden/Plans/Compost bin.md  Compost bin  ↑ Garden
+
+draft (0)
+
+In progress (1)
+  Garden/Plans/Raised beds.md  Raised beds  2/3  ↑ Garden
+
+done (1)
+  Garden/Plans/Rain barrel.md  Rain barrel  1/1  ↑ Garden
+
+Other (1)
+  Bike service.md  Bike service
+
+1 hidden (status: dropped)
+-- found.txt --
+No status (1)
+  Garden/Plans/Compost bin.md  Compost bin  ↑ Garden
+
+active (1)
+  Garden/Plans/Raised beds.md  Raised beds  2/3  ↑ Garden
+
+Done (1)
+  Garden/Plans/Rain barrel.md  Rain barrel  1/1  ↑ Garden
+
+dropped (1)
+  Garden/Plans/Greenhouse.md  Greenhouse  ↑ Garden
+
+paused (1)
+  Bike service.md  Bike service
+-- vault/.nota/views/plans.yaml --
+name: Plans
+where: { type: plan }
+sort: title
+layout: board
+group_by: status
+columns:
+  - draft
+  - { value: active, label: In progress }
+  - done
+hidden: [dropped]
+-- vault/.nota/views/found.yaml --
+name: Found
+where: { type: plan }
+sort: title
+layout: board
+group_by: status
+-- vault/.nota/views/bytag.yaml --
+name: By tag
+where: { type: plan }
+layout: board
+group_by: tags
+-- vault/.nota/views/inbox.yaml --
+name: Inbox list
+folder: Inbox
+-- vault/Garden/Garden.md --
+# Garden
+
+The hub.
+-- vault/Garden/Plans/Raised beds.md --
+---
+type: plan
+status: active
+tags: [garden, wood]
+---
+# Raised beds
+
+- [x] Measure
+- [x] Order boards
+- [ ] Build
+- [-] Paint
+-- vault/Garden/Plans/Rain barrel.md --
+---
+type: plan
+status: Done
+tags: [garden]
+---
+# Rain barrel
+
+- [x] Buy a diverter
+-- vault/Garden/Plans/Compost bin.md --
+---
+type: plan
+---
+# Compost bin
+-- vault/Garden/Plans/Greenhouse.md --
+---
+type: plan
+status: dropped
+---
+# Greenhouse
+-- vault/Bike service.md --
+---
+type: plan
+status: paused
+---
+# Bike service

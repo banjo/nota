@@ -45,6 +45,10 @@ type NoteInfo struct {
 	Size       int64          `json:"size"`
 	// Snippet is the matching text, for search results.
 	Snippet string `json:"snippet,omitempty"`
+	// Tasks counts the note's checkboxes; absent when it has none.
+	Tasks *index.TaskCount `json:"tasks,omitempty"`
+	// Parent is the nearest folder note above the note (index.Entry).
+	Parent *index.Parent `json:"parent,omitempty"`
 }
 
 // Link is a link between two notes. To is "" when the target does not
@@ -135,8 +139,16 @@ type ViewInfo struct {
 	Sort   string         `json:"sort,omitempty"`
 	// Expand is "folder" when the view's folder notes unfold (views.View).
 	Expand string `json:"expand,omitempty"`
-	File   string `json:"file"`
-	Count  int    `json:"count"`
+	// Layout, GroupBy, Columns, Hidden and Card are the board keys
+	// (views.View), with the server's JSON names.
+	Layout   string         `json:"layout,omitempty"`
+	GroupBy  string         `json:"group_by,omitempty"`
+	Columns  []views.Column `json:"columns,omitempty"`
+	Hidden   []string       `json:"hidden,omitempty"`
+	Card     []string       `json:"card,omitempty"`
+	File     string         `json:"file"`
+	Count    int            `json:"count"`
+	Warnings []string       `json:"warnings,omitempty"`
 }
 
 // CreateRequest makes a new note. Folder defaults to the inbox; "/" is
@@ -294,7 +306,8 @@ func noteInfo(e index.Entry) NoteInfo {
 		e.Props = map[string]any{}
 	}
 	return NoteInfo{Path: e.Path, Folder: e.Folder, Title: e.Title, Tags: e.Tags, Properties: e.Props,
-		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet}
+		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet,
+		Tasks: e.Tasks, Parent: e.Parent}
 }
 
 func noteInfos(es []index.Entry) []NoteInfo {
@@ -591,15 +604,57 @@ func (s *Vault) Views() ([]ViewInfo, error) {
 	}
 	out := []ViewInfo{}
 	for _, vw := range vs {
-		es, err := views.Eval(s.ix, vw)
+		vi, err := s.viewInfo(vw)
 		if err != nil {
-			return nil, fmt.Errorf("view %s: %w", vw.ID, err)
+			return nil, err
 		}
-		l := icons.LookOf(vw.Icon, vw.Color)
-		out = append(out, ViewInfo{ID: vw.ID, Name: vw.Name, Icon: vw.Icon, Color: l.Color, SVG: l.SVG, Where: vw.Where, Tag: vw.Tag,
-			Folder: vw.Folder, Sort: vw.Sort, Expand: vw.Expand, File: vw.File, Count: len(es)})
+		out = append(out, vi)
 	}
 	return out, nil
+}
+
+// viewInfo is a view with its note count and icon drawn. s.mu is held.
+func (s *Vault) viewInfo(vw views.View) (ViewInfo, error) {
+	es, err := views.Eval(s.ix, vw)
+	if err != nil {
+		return ViewInfo{}, fmt.Errorf("view %s: %w", vw.ID, err)
+	}
+	l := icons.LookOf(vw.Icon, vw.Color)
+	return ViewInfo{ID: vw.ID, Name: vw.Name, Icon: vw.Icon, Color: l.Color, SVG: l.SVG, Where: vw.Where, Tag: vw.Tag,
+		Folder: vw.Folder, Sort: vw.Sort, Expand: vw.Expand, Layout: vw.Layout, GroupBy: vw.GroupBy, Columns: vw.Columns,
+		Hidden: vw.Hidden, Card: vw.Card, File: vw.File, Count: len(es), Warnings: vw.Warnings}, nil
+}
+
+// CreateView writes a new saved view (.nota/views/<slug>.yaml), e.g. a
+// board from ⌘K "New board…".
+func (s *Vault) CreateView(spec views.Spec) (ViewInfo, error) {
+	if s.v == nil {
+		return ViewInfo{}, ErrNoVault
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	vw, err := views.Create(s.v, spec)
+	if err != nil {
+		return ViewInfo{}, err
+	}
+	s.changes.add(viewsDir)
+	return s.viewInfo(vw)
+}
+
+// SetViewLayout shows a saved view as a board or a list (its layout line,
+// and group_by when given).
+func (s *Vault) SetViewLayout(id, layout, groupBy string) (ViewInfo, error) {
+	if s.v == nil {
+		return ViewInfo{}, ErrNoVault
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	vw, err := views.SetLayout(s.v, id, layout, groupBy)
+	if err != nil {
+		return ViewInfo{}, err
+	}
+	s.changes.add(viewsDir)
+	return s.viewInfo(vw)
 }
 
 // Plugins returns the plugins of .nota/plugins, broken ones with their

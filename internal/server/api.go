@@ -52,6 +52,8 @@ func (s *Server) apiRoutes() {
 	s.route("POST /v1/api/vaults/{vault}/folders/rename", ro, s.apiRenameFolder)
 	s.route("PUT /v1/api/vaults/{vault}/folders/icon", ro, s.apiFolderIcon)
 	s.route("PUT /v1/api/vaults/{vault}/views/{id}/icon", ro, s.apiViewIcon)
+	s.route("PUT /v1/api/vaults/{vault}/views/{id}/layout", ro, s.apiViewLayout)
+	s.route("POST /v1/api/vaults/{vault}/views", ro, s.apiCreateView)
 	s.route("GET /v1/api/vaults/{vault}/icons", ro, s.apiIcons)
 	s.route("GET /v1/api/vaults/{vault}/search", ro, s.apiSearch)
 	s.route("GET /v1/api/vaults/{vault}/tags", ro, s.apiTags)
@@ -85,6 +87,10 @@ type NoteInfo struct {
 	Modified   time.Time      `json:"modified"`
 	Size       int64          `json:"size"`
 	Snippet    string         `json:"snippet,omitempty"`
+	// Tasks counts the note's checkboxes; absent when it has none.
+	Tasks *index.TaskCount `json:"tasks,omitempty"`
+	// Parent is the nearest folder note above the note (index.Entry).
+	Parent *index.Parent `json:"parent,omitempty"`
 }
 
 // Note is one note with its content, version and links.
@@ -118,7 +124,8 @@ func noteInfo(e index.Entry) NoteInfo {
 		e.Props = map[string]any{}
 	}
 	return NoteInfo{Path: e.Path, Folder: e.Folder, Title: e.Title, Tags: e.Tags, Properties: e.Props,
-		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet}
+		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet,
+		Tasks: e.Tasks, Parent: e.Parent}
 }
 
 func noteInfos(es []index.Entry) []NoteInfo {
@@ -565,13 +572,11 @@ func (s *Server) apiViews(w http.ResponseWriter, r *http.Request, p Principal) e
 	}
 	out := []ViewInfo{}
 	for _, vw := range vs {
-		es, err := views.Eval(ws.ix, vw)
+		vi, err := viewInfo(ws, vw)
 		if err != nil {
-			return badRequest("view %s: %v", vw.ID, err)
+			return err
 		}
-		l := icons.LookOf(vw.Icon, vw.Color)
-		vw.Color = l.Color
-		out = append(out, ViewInfo{View: vw, SVG: l.SVG, Count: len(es)})
+		out = append(out, vi)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"views": out})
 	return nil

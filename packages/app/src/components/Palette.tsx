@@ -29,6 +29,7 @@ import {
   createNoteIn,
   fileNote,
 } from "../actions.ts";
+import { noteInRequest } from "../board/newCard.ts";
 import { useClient } from "../context.ts";
 import { sharesQuery } from "./Share.tsx";
 import { rankCommands } from "../lib/commands.ts";
@@ -470,13 +471,17 @@ function FolderMode({
   const suggesters = useContributions("inboxSuggester");
   const inbox = tree.data?.inbox ?? "Inbox";
   const note = path && !external ? tree.data?.notes.find((n) => n.path === path) : undefined;
-  const suggestion = external
-    ? { folder: inbox, reason: "Inbox", score: 1 }
-    : tree.data && note && note.folder === inbox
-      ? suggesters
-          .flatMap((s) => s.suggest(note, { tree: tree.data! }))
-          .sort((a, b) => b.score - a.score)[0]
-      : undefined;
+  // "+" on a board column: a new note for that column (board/newCard.ts).
+  const card = !path && !external ? noteInRequest() : null;
+  const suggestion = card
+    ? { folder: card.folder, reason: card.reason, score: 1 }
+    : external
+      ? { folder: inbox, reason: "Inbox", score: 1 }
+      : tree.data && note && note.folder === inbox
+        ? suggesters
+            .flatMap((s) => s.suggest(note, { tree: tree.data! }))
+            .sort((a, b) => b.score - a.score)[0]
+        : undefined;
   const choices = folderChoices({
     tree: tree.data ?? { inbox, folders: [] },
     query,
@@ -489,6 +494,7 @@ function FolderMode({
     if (external?.move) confirmMove(client, qc, external.id, folder);
     else if (external) void saveToVault(client, qc, external.id, folder);
     else if (path) void fileNote(client, qc, path, folder);
+    else if (card) void card.create(client, qc, folder);
     else void createNoteIn(client, qc, folder);
   };
   const row = (f: string, hint?: string) => (
@@ -522,7 +528,7 @@ function FolderMode({
               : "Save in"
             : path
               ? "Add to folder"
-              : "New note in"
+              : (card?.heading ?? "New note in")
         }
       >
         {choices.rest.map((f) => row(f))}
@@ -535,6 +541,10 @@ function FolderMode({
               if (external) return pick(choices.create!);
               close();
               if (path) void createFolderAndMove(client, qc, path, choices.create!);
+              else if (card)
+                void addFolder(client, qc, choices.create!).then(
+                  (f) => f !== undefined && card.create(client, qc, f),
+                );
               else void addFolderThenNote(client, qc, choices.create!);
             }}
           >

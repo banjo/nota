@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -42,6 +43,16 @@ type Parsed struct {
 	// Files are the vault paths of markdown links to local files that
 	// are not notes (![](img.png), [pdf](doc.pdf)), which Links leaves out.
 	Files []string
+	// Tasks counts the checkbox list items.
+	Tasks Tasks
+}
+
+// Tasks counts a note's checkbox list items ("- [ ] a", "1. [x] b"): [x]
+// and [X] are done, [-] (cancelled) is neither, and every other one-letter
+// marker ([ ], [/], [>], [?] …) is open, as the editor shows them. Items in
+// code blocks are not list items, so they do not count.
+type Tasks struct {
+	Open, Done int
 }
 
 var (
@@ -56,8 +67,8 @@ var (
 // folder is the note's vault-relative folder, used to resolve relative
 // markdown links.
 func Parse(body []byte, folder string) Parsed {
-	src := mask(body)
-	var p Parsed
+	src, tasks := scan(body)
+	p := Parsed{Tasks: tasks}
 	seenTag := map[string]bool{}
 	for _, m := range tagRe.FindAllSubmatch(src, -1) {
 		if t := CleanTag(string(m[1])); t != "" && !seenTag[strings.ToLower(t)] {
@@ -213,6 +224,29 @@ func parseLocalLink(dest, folder string) (l Link, file, ok bool) {
 // mask returns a copy of body with code blocks, code spans and raw HTML
 // replaced by spaces (newlines kept), so they yield no tags or links.
 func mask(body []byte) []byte {
+	out, _ := scan(body)
+	return out
+}
+
+// task reads the checkbox at the start of a list item's first line:
+// "[c]" with one character c, followed by a space or tab.
+func task(line []byte) (marker rune, ok bool) {
+	if len(line) < 4 || line[0] != '[' {
+		return 0, false
+	}
+	r, size := utf8.DecodeRune(line[1:])
+	if r == utf8.RuneError || r == '\n' || r == ']' || len(line) < 3+size {
+		return 0, false
+	}
+	if line[1+size] != ']' || (line[2+size] != ' ' && line[2+size] != '\t') {
+		return 0, false
+	}
+	return r, true
+}
+
+// scan is mask plus the task count, from one goldmark parse.
+func scan(body []byte) ([]byte, Tasks) {
+	var tasks Tasks
 	out := append([]byte(nil), body...)
 	blank := func(start, stop int) {
 		for i := start; i < stop && i < len(out); i++ {
@@ -234,6 +268,19 @@ func mask(body []byte) []byte {
 			return ast.WalkContinue, nil
 		}
 		switch n := n.(type) {
+		case *ast.ListItem:
+			if c := n.FirstChild(); c != nil && (c.Kind() == ast.KindTextBlock || c.Kind() == ast.KindParagraph) && c.Lines().Len() > 0 {
+				s := c.Lines().At(0)
+				if m, ok := task(body[s.Start:s.Stop]); ok {
+					switch m {
+					case 'x', 'X':
+						tasks.Done++
+					case '-':
+					default:
+						tasks.Open++
+					}
+				}
+			}
 		case *ast.FencedCodeBlock:
 			blankLines(n)
 			if n.Info != nil {
@@ -259,7 +306,7 @@ func mask(body []byte) []byte {
 		}
 		return ast.WalkContinue, nil
 	})
-	return out
+	return out, tasks
 }
 
 // CodeRanges returns the byte ranges [start, end) of the code in body:

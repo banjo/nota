@@ -1,4 +1,5 @@
 import {
+  type CreateInput,
   type IconColor,
   type LinksUpdated,
   type NotesClient,
@@ -67,9 +68,11 @@ export async function createNote(
   qc: QueryClient,
   folder?: string,
   title = "Untitled",
+  /** Frontmatter to start with (a new board card's column, for one). */
+  extra: Pick<CreateInput, "properties" | "tags"> = {},
 ) {
   try {
-    const note = await client.create({ title, folder });
+    const note = await client.create({ ...extra, title, folder });
     // A new note is for writing: leave reading mode.
     if (useUI.getState().noteMode === "reading") useUI.getState().setNoteMode("live");
     noteWritten(qc, note);
@@ -288,8 +291,13 @@ export async function fileNote(client: NotesClient, qc: QueryClient, path: strin
 }
 
 /** Makes a note in a folder chosen in the palette and remembers the choice. */
-export async function createNoteIn(client: NotesClient, qc: QueryClient, folder: string) {
-  const n = await createNote(client, qc, folder);
+export async function createNoteIn(
+  client: NotesClient,
+  qc: QueryClient,
+  folder: string,
+  extra?: Pick<CreateInput, "properties" | "tags">,
+) {
+  const n = await createNote(client, qc, folder, undefined, extra);
   if (n) rememberFolder(folder);
   return n;
 }

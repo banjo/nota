@@ -74,6 +74,15 @@ export interface Changes {
 }
 
 /**
+ * Column is one board column: a value of the group_by property and an
+ * optional label. In YAML it is a plain value or {value, label}.
+ */
+export interface Column {
+  value: string;
+  label?: string;
+}
+
+/**
  * Command is a ⌘K command of a plugin. The app lists it without
  * running any code; running it boots the plugin.
  */
@@ -351,6 +360,10 @@ export interface NoteInfo {
   size: number;
   /** Snippet is the matching text, for search results. */
   snippet?: string;
+  /** Tasks counts the note's checkboxes; absent when it has none. */
+  tasks?: TaskCount;
+  /** Parent is the nearest folder note above the note (index.Entry). */
+  parent?: Parent;
 }
 
 /** OpenFileResult says what OpenFile did. */
@@ -381,6 +394,12 @@ export interface Opened {
 /** OpenedNudge says there are opened files to take (Opener.Take). */
 export interface OpenedNudge {
   seq: number;
+}
+
+/** Parent is a note's nearest folder note. */
+export interface Parent {
+  path: string;
+  title: string;
 }
 
 /** PatchRequest edits frontmatter: only the touched lines change. */
@@ -636,6 +655,20 @@ export interface ShareTheme {
   tokens?: Record<string, string>;
 }
 
+/**
+ * Spec is a new view: what Create writes into .nota/views/<slug>.yaml.
+ * Where values are scalars (strings, numbers, booleans), as in a file.
+ */
+export interface Spec {
+  name: string;
+  where?: Record<string, unknown>;
+  tag?: string;
+  folder?: string;
+  sort?: string;
+  layout?: string;
+  group_by?: string;
+}
+
 /** Status is what happened to one file. */
 export type Status = "imported" | "renamed" | "skipped";
 
@@ -668,6 +701,12 @@ export interface TagCount {
 export interface TagEdit {
   add?: string[];
   remove?: string[];
+}
+
+/** TaskCount is the number of open and done checkbox items of a note. */
+export interface TaskCount {
+  open: number;
+  done: number;
 }
 
 /**
@@ -750,8 +789,18 @@ export interface ViewInfo {
   sort?: string;
   /** Expand is "folder" when the view's folder notes unfold (views.View). */
   expand?: string;
+  /**
+   * Layout, GroupBy, Columns, Hidden and Card are the board keys
+   * (views.View), with the server's JSON names.
+   */
+  layout?: string;
+  group_by?: string;
+  columns?: Column[];
+  hidden?: string[];
+  card?: string[];
   file: string;
   count: number;
+  warnings?: string[];
 }
 
 // ---- Services ----
@@ -778,6 +827,11 @@ export const Vault = {
    * local until they hold a note (docs/sync.md).
    */
   createFolder: bind<[string], string>("Vault.CreateFolder", (path: string) => [path]),
+  /**
+   * CreateView writes a new saved view (.nota/views/<slug>.yaml), e.g. a
+   * board from ⌘K "New board…".
+   */
+  createView: bind<[Spec], ViewInfo>("Vault.CreateView", (spec: Spec) => [spec]),
   /** Delete moves a note to .trash/ and returns where it went. */
   delete: bind<[string], string>("Vault.Delete", (path: string) => [path]),
   /**
@@ -929,6 +983,11 @@ export const Vault = {
   setPluginData: bind<[string, string], void>("Vault.SetPluginData", (id: string, data: string) => [id, data]),
   /** SetViewIcon writes a saved view's icon and colour into its file. */
   setViewIcon: bind<[string, string, string], IconLook>("Vault.SetViewIcon", (id: string, icon: string, color: string) => [id, icon, color]),
+  /**
+   * SetViewLayout shows a saved view as a board or a list (its layout line,
+   * and group_by when given).
+   */
+  setViewLayout: bind<[string, string, string], ViewInfo>("Vault.SetViewLayout", (id: string, layout: string, groupBy: string) => [id, layout, groupBy]),
   /**
    * Share shares a note as a page of the sync server, or changes its
    * share (protocol.ShareRequest), and returns the link.

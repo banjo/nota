@@ -46,6 +46,7 @@ type doc struct {
 	aliases                   []string
 	links                     []markdown.Link
 	files                     []string
+	tasks                     markdown.Tasks
 }
 
 func parseDoc(e vault.Entry, raw []byte) *doc {
@@ -74,6 +75,7 @@ func parseDoc(e vault.Entry, raw []byte) *doc {
 	d.aliases = append(propStrings(d.props["aliases"], false), propStrings(d.props["alias"], false)...)
 	d.links = parsed.Links
 	d.files = parsed.Files
+	d.tasks = parsed.Tasks
 	return d
 }
 
@@ -421,13 +423,13 @@ func newWriter(tx *sql.Tx) (*writer, error) {
 		w.all = append(w.all, s)
 		return nil
 	}
-	cols := `path, path_key, folder, name, title, title_key, mtime, size, hash, created, updated, props`
+	cols := `path, path_key, folder, name, title, title_key, mtime, size, hash, created, updated, props, tasks_open, tasks_done`
 	stmts := []struct {
 		dst **sql.Stmt
 		q   string
 	}{
-		{&w.insert, `INSERT INTO notes(` + cols + `) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`},
-		{&w.update, `UPDATE notes SET (` + cols + `) = (?,?,?,?,?,?,?,?,?,?,?,?) WHERE id = ?`},
+		{&w.insert, `INSERT INTO notes(` + cols + `) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`},
+		{&w.update, `UPDATE notes SET (` + cols + `) = (?,?,?,?,?,?,?,?,?,?,?,?,?,?) WHERE id = ?`},
 		{&w.touch, `UPDATE notes SET mtime = ?, size = ? WHERE id = ?`},
 		{&w.tag, `INSERT OR IGNORE INTO tags(note_id, pos, tag, tag_key) VALUES (?,?,?,?)`},
 		{&w.prop, `INSERT OR REPLACE INTO properties(note_id, key, value) VALUES (?,?,?)`},
@@ -487,7 +489,7 @@ func (w *writer) remove(id int64) error {
 // put inserts (id == 0) or replaces a note and all its rows.
 func (w *writer) put(id int64, d *doc) error {
 	args := []any{d.path, pathKey(d.path), d.folder, key(d.name), d.title, key(d.title),
-		d.mtime.UnixNano(), d.size, d.hash, d.created, d.updated, d.propsJSON}
+		d.mtime.UnixNano(), d.size, d.hash, d.created, d.updated, d.propsJSON, d.tasks.Open, d.tasks.Done}
 	if id == 0 {
 		res, err := w.insert.Exec(args...)
 		if err != nil {

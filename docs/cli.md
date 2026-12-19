@@ -32,6 +32,7 @@ nota folder icon Work lucide:briefcase --color blue  # The folder's icon in the 
 nota icons house                               # Find an icon: Lucide, Tabler, emoji, Simple Icons.
 nota inbox
 nota ls --view drafts                          # .nota/views/drafts.yaml
+nota board plans                               # A board view (layout: board) as its columns
 nota plugins                                   # .nota/plugins: themes, or why one is broken
 nota plugins new hello [--title "Hello"] [--permissions notes:read]  # a new plugin to start from
 nota settings                                  # Theme, palette, note mode, properties, and where each comes from.

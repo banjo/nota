@@ -23,6 +23,17 @@ limit: 50
 Every field except `name` is optional. Check it with `nota views --json` (each view with its
 note count) and `nota ls --view drafts --json`.
 
+`layout: board` + `group_by: <key>` shows the view as columns, one per value of that key
+(optional `columns` order with `{ value, label }`, `hidden` values, `none` = the No status
+column, `card` items). Unknown keys only warn (stderr, `warnings` in `--json`). Details:
+the repo's `docs/hooks.md#boards`.
+
+Read a board grouped as the app shows it with `nota board <view> --json` (columns with their
+notes, each with `tasks` {open, done} and `parent` {path, title}); with MCP, `list_views` gives
+the board keys and `list_notes` with `view` the notes, which carry `tasks` and `parent` too.
+Moving a card is setting the key: `nota set <note> status=done` (`--unset status` for No
+status), or `update_frontmatter`. A value in `hidden` takes the card off the board.
+
 ## Folder icons
 
 A folder's icon in the sidebar, and its colour, are in `.nota/folders.yaml` by folder path. Set
