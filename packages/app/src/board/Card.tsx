@@ -39,7 +39,8 @@ export function Card({
       {...handle}
       onClick={open}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.defaultPrevented) {
+        // Enter opens, unless it is putting a dragged card down.
+        if (e.key === "Enter" && !dragging && !e.defaultPrevented) {
           e.preventDefault();
           open();
         }
