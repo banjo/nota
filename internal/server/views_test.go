@@ -26,7 +26,7 @@ func TestWebAPICreateViewAndLayout(t *testing.T) {
 	}
 	// A version of the web device: it syncs.
 	res, body := e.do(tok, "GET", protocol.FilePath("main", ".nota/views/plans.yaml"), nil, "")
-	if res.StatusCode != 200 || string(body) != "name: \"Plans\"\nwhere:\n  type: \"plan\"\nlayout: \"board\"\ngroup_by: \"status\"\n" {
+	if res.StatusCode != 200 || string(body) != "name: Plans\nwhere:\n  type: plan\nlayout: board\ngroup_by: status\n" {
 		t.Fatalf("plans.yaml: %d %q", res.StatusCode, body)
 	}
 	if st, m := b.call("POST", api+"/views", spec, nil); st != 409 || code(m) != protocol.CodeExists {
@@ -40,7 +40,7 @@ func TestWebAPICreateViewAndLayout(t *testing.T) {
 		t.Fatalf("as board: %d %v %+v", st, m, vi)
 	}
 	res, body = e.do(tok, "GET", protocol.FilePath("main", ".nota/views/drafts.yaml"), nil, "")
-	if string(body) != "# kept\nname: Drafts\nlayout: \"board\"\ngroup_by: \"status\"\nwhere: { status: draft }\n" {
+	if string(body) != "# kept\nname: Drafts\nlayout: board\ngroup_by: status\nwhere: { status: draft }\n" {
 		t.Fatalf("drafts.yaml: %d %q", res.StatusCode, body)
 	}
 	var list ViewInfo

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/goccy/go-yaml"
+
 	"github.com/banjo/nota/internal/vault"
 )
 
@@ -31,7 +33,7 @@ func TestCreate(t *testing.T) {
 	if vw.ID != "reading-list" || vw.File != ".nota/views/reading-list.yaml" || vw.GroupBy != "shelf" || !vw.IsBoard() {
 		t.Errorf("view %+v", vw)
 	}
-	want := "name: \"Reading list\"\nwhere:\n  owned: true\n  type: \"book\"\n  year: 2026\nsort: \"updated desc\"\nlayout: \"board\"\ngroup_by: \"shelf\"\n"
+	want := "name: Reading list\nwhere:\n  owned: true\n  type: book\n  year: 2026\nsort: updated desc\nlayout: board\ngroup_by: shelf\n"
 	if got := readView(t, v, vw.File); got != want {
 		t.Errorf("file:\n%s\nwant:\n%s", got, want)
 	}
@@ -51,7 +53,7 @@ func TestCreate(t *testing.T) {
 	if err != nil || vw2.ID != "reading-list-2" {
 		t.Fatalf("second: %+v %v", vw2, err)
 	}
-	if got := readView(t, v, vw2.File); got != "name: \"Reading-list!\"\ntag: \"books\"\n" {
+	if got := readView(t, v, vw2.File); got != "name: \"Reading-list!\"\ntag: books\n" {
 		t.Errorf("second file:\n%s", got)
 	}
 	// Names in any script keep their letters.
@@ -87,7 +89,7 @@ func TestSetLayout(t *testing.T) {
 	if !vw.IsBoard() || vw.GroupBy != "status" || vw.ID != "plans" {
 		t.Errorf("board %+v", vw)
 	}
-	board := "# My plans\nname: Plans\nicon: list-check\nlayout: \"board\"\ngroup_by: \"status\"\n# what counts\nwhere: { type: plan }   # inline\nsort: updated desc\n"
+	board := "# My plans\nname: Plans\nicon: list-check\nlayout: board\ngroup_by: status\n# what counts\nwhere: { type: plan }   # inline\nsort: updated desc\n"
 	if got := readView(t, v, ".nota/views/plans.yaml"); got != board {
 		t.Errorf("as board:\n%s\nwant:\n%s", got, board)
 	}
@@ -96,7 +98,7 @@ func TestSetLayout(t *testing.T) {
 	if vw, err = SetLayout(v, "Plans", LayoutList, ""); err != nil || vw.IsBoard() {
 		t.Fatalf("list: %+v %v", vw, err)
 	}
-	list := "# My plans\nname: Plans\nicon: list-check\ngroup_by: \"status\"\n# what counts\nwhere: { type: plan }   # inline\nsort: updated desc\n"
+	list := "# My plans\nname: Plans\nicon: list-check\ngroup_by: status\n# what counts\nwhere: { type: plan }   # inline\nsort: updated desc\n"
 	if got := readView(t, v, ".nota/views/plans.yaml"); got != list {
 		t.Errorf("as list:\n%s\nwant:\n%s", got, list)
 	}
@@ -118,5 +120,32 @@ func TestSetLayout(t *testing.T) {
 	}
 	if _, err := SetLayout(v, "drafts", "table", "status"); !errors.Is(err, vault.ErrInvalidPath) {
 		t.Errorf("unknown layout: %v", err)
+	}
+}
+
+func TestYAMLString(t *testing.T) {
+	for in, want := range map[string]string{
+		"board":         "board",
+		"In progress":   "In progress",
+		"updated desc":  "updated desc",
+		"Läslista":      "Läslista",
+		"tabler:pencil": `"tabler:pencil"`,
+		"🏠":             `"🏠"`,
+		"true":          `"true"`,
+		"No":            `"No"`,
+		"2026":          `"2026"`,
+		"a  b":          `"a  b"`,
+		" lead":         `" lead"`,
+		"x #y":          `"x #y"`,
+		"":              `""`,
+	} {
+		if got := yamlString(in); got != want {
+			t.Errorf("yamlString(%q) = %s, want %s", in, got, want)
+		}
+		// What it writes reads back as the same string.
+		var back map[string]string
+		if err := yaml.Unmarshal([]byte("k: "+yamlString(in)), &back); err != nil || back["k"] != in {
+			t.Errorf("%q reads back as %q (%v)", in, back["k"], err)
+		}
 	}
 }

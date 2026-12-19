@@ -40,6 +40,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -437,6 +438,24 @@ func SetIcon(v *vault.Vault, id, icon, color string) (View, error) {
 	return nv, nil
 }
 
+// plainWord is a string YAML reads back as itself without quotes: words
+// of letters, digits, _ and -, separated by single spaces.
+var plainWord = regexp.MustCompile(`^[\p{L}][\p{L}\p{N}_-]*( [\p{L}\p{N}_-]+)*$`)
+
+// yamlString writes a string value the way a person would: plain when YAML
+// reads it back unchanged (board, In progress, updated desc), quoted
+// otherwise (tabler:pencil, emoji, true, 2026).
+func yamlString(s string) string {
+	switch strings.ToLower(s) {
+	case "true", "false", "yes", "no", "on", "off", "y", "n", "null":
+		return strconv.Quote(s)
+	}
+	if plainWord.MatchString(s) {
+		return s
+	}
+	return strconv.Quote(s)
+}
+
 // setKey sets a top-level "key: value" line, after the name and icon
 // lines when it is new, or removes it for an empty value.
 func setKey(data []byte, key, value string) []byte {
@@ -445,7 +464,7 @@ func setKey(data []byte, key, value string) []byte {
 		nl = "\r\n"
 	}
 	lines := strings.Split(strings.TrimRight(string(data), "\r\n"), "\n")
-	line := key + ": " + strconv.Quote(value)
+	line := key + ": " + yamlString(value)
 	at, after := -1, -1
 	for i, l := range lines {
 		l = strings.TrimRight(l, "\r")

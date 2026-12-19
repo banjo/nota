@@ -19,7 +19,7 @@ func TestCreateViewAndSetLayout(t *testing.T) {
 	if vi.ID != "plans" || vi.Layout != "board" || vi.GroupBy != "status" || vi.Count != 2 || vi.File != ".nota/views/plans.yaml" {
 		t.Fatalf("created %+v", vi)
 	}
-	if got := read(t, dir, ".nota/views/plans.yaml"); got != "name: \"Plans\"\nwhere:\n  type: \"plan\"\nlayout: \"board\"\ngroup_by: \"status\"\n" {
+	if got := read(t, dir, ".nota/views/plans.yaml"); got != "name: Plans\nwhere:\n  type: plan\nlayout: board\ngroup_by: status\n" {
 		t.Fatalf("file:\n%s", got)
 	}
 	if c := changed(); !slices.Contains(c, viewsDir) {

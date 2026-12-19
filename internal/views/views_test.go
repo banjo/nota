@@ -138,7 +138,7 @@ func TestSetIcon(t *testing.T) {
 	if vw.Icon != "tabler:pencil" || vw.Color != "blue" || vw.ID != "drafts" {
 		t.Errorf("view %+v", vw)
 	}
-	if got, want := read(".nota/views/drafts.yaml"), "name: Drafts\nicon: \"tabler:pencil\"\ncolor: \"blue\"\nwhere: { status: draft }\nsort: updated desc\n"; got != want {
+	if got, want := read(".nota/views/drafts.yaml"), "name: Drafts\nicon: \"tabler:pencil\"\ncolor: blue\nwhere: { status: draft }\nsort: updated desc\n"; got != want {
 		t.Errorf("drafts.yaml:\n%s\nwant:\n%s", got, want)
 	}
 	if _, err := SetIcon(v, "Drafts", "", ""); err != nil {

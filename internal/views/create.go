@@ -62,7 +62,7 @@ func specYAML(name string, s Spec) ([]byte, error) {
 	var b strings.Builder
 	line := func(k, v string) {
 		if v = strings.TrimSpace(v); v != "" {
-			b.WriteString(k + ": " + strconv.Quote(v) + "\n")
+			b.WriteString(k + ": " + yamlString(v) + "\n")
 		}
 	}
 	line("name", name)
@@ -82,7 +82,7 @@ func specYAML(name string, s Spec) ([]byte, error) {
 				return nil, fmt.Errorf("where.%s: value must be a string, number or boolean", k)
 			}
 			if _, isStr := s.Where[k].(string); isStr {
-				val = strconv.Quote(val)
+				val = yamlString(val)
 			}
 			b.WriteString("  " + yamlKey(k) + ": " + val + "\n")
 		}
