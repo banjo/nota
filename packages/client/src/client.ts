@@ -32,6 +32,7 @@ import type {
   Tree,
   VaultInfo,
   ViewInfo,
+  ViewSpec,
   WriteResult,
   IconColor,
   IconLook,
@@ -87,6 +88,17 @@ export interface NotesClient {
   setFolderIcon?(path: string, icon?: string, color?: IconColor): Promise<IconLook>;
   /** The same for a saved view: its file's `icon` and `color`. */
   setViewIcon?(id: string, icon?: string, color?: IconColor): Promise<IconLook>;
+  /**
+   * Writes a new saved view and resolves to it. Rejects when a view has
+   * the name (exists) or the spec is not a valid view (a board without
+   * groupBy).
+   */
+  createView?(spec: ViewSpec): Promise<ViewInfo>;
+  /**
+   * Shows a view as a board or a list: its file's `layout` line (removed
+   * for a list), and `group_by` when given. Other lines stay as they are.
+   */
+  setViewLayout?(id: string, layout: "board" | "list", groupBy?: string): Promise<ViewInfo>;
   /**
    * Icons whose name has every word of query, best first, from every set
    * or one. An empty query (and no set) gives a selection of common ones.

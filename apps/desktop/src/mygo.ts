@@ -655,6 +655,20 @@ export interface ShareTheme {
   tokens?: Record<string, string>;
 }
 
+/**
+ * Spec is a new view: what Create writes into .nota/views/<slug>.yaml.
+ * Where values are scalars (strings, numbers, booleans), as in a file.
+ */
+export interface Spec {
+  name: string;
+  where?: Record<string, unknown>;
+  tag?: string;
+  folder?: string;
+  sort?: string;
+  layout?: string;
+  group_by?: string;
+}
+
 /** Status is what happened to one file. */
 export type Status = "imported" | "renamed" | "skipped";
 
@@ -813,6 +827,11 @@ export const Vault = {
    * local until they hold a note (docs/sync.md).
    */
   createFolder: bind<[string], string>("Vault.CreateFolder", (path: string) => [path]),
+  /**
+   * CreateView writes a new saved view (.nota/views/<slug>.yaml), e.g. a
+   * board from ⌘K "New board…".
+   */
+  createView: bind<[Spec], ViewInfo>("Vault.CreateView", (spec: Spec) => [spec]),
   /** Delete moves a note to .trash/ and returns where it went. */
   delete: bind<[string], string>("Vault.Delete", (path: string) => [path]),
   /**
@@ -964,6 +983,11 @@ export const Vault = {
   setPluginData: bind<[string, string], void>("Vault.SetPluginData", (id: string, data: string) => [id, data]),
   /** SetViewIcon writes a saved view's icon and colour into its file. */
   setViewIcon: bind<[string, string, string], IconLook>("Vault.SetViewIcon", (id: string, icon: string, color: string) => [id, icon, color]),
+  /**
+   * SetViewLayout shows a saved view as a board or a list (its layout line,
+   * and group_by when given).
+   */
+  setViewLayout: bind<[string, string, string], ViewInfo>("Vault.SetViewLayout", (id: string, layout: string, groupBy: string) => [id, layout, groupBy]),
   /**
    * Share shares a note as a page of the sync server, or changes its
    * share (protocol.ShareRequest), and returns the link.

@@ -52,6 +52,8 @@ func (s *Server) apiRoutes() {
 	s.route("POST /v1/api/vaults/{vault}/folders/rename", ro, s.apiRenameFolder)
 	s.route("PUT /v1/api/vaults/{vault}/folders/icon", ro, s.apiFolderIcon)
 	s.route("PUT /v1/api/vaults/{vault}/views/{id}/icon", ro, s.apiViewIcon)
+	s.route("PUT /v1/api/vaults/{vault}/views/{id}/layout", ro, s.apiViewLayout)
+	s.route("POST /v1/api/vaults/{vault}/views", ro, s.apiCreateView)
 	s.route("GET /v1/api/vaults/{vault}/icons", ro, s.apiIcons)
 	s.route("GET /v1/api/vaults/{vault}/search", ro, s.apiSearch)
 	s.route("GET /v1/api/vaults/{vault}/tags", ro, s.apiTags)
@@ -570,13 +572,11 @@ func (s *Server) apiViews(w http.ResponseWriter, r *http.Request, p Principal) e
 	}
 	out := []ViewInfo{}
 	for _, vw := range vs {
-		es, err := views.Eval(ws.ix, vw)
+		vi, err := viewInfo(ws, vw)
 		if err != nil {
-			return badRequest("view %s: %v", vw.ID, err)
+			return err
 		}
-		l := icons.LookOf(vw.Icon, vw.Color)
-		vw.Color = l.Color
-		out = append(out, ViewInfo{View: vw, SVG: l.SVG, Count: len(es)})
+		out = append(out, vi)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"views": out})
 	return nil

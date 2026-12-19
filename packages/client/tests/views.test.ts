@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import { createHttpClient } from "../src/http.ts";
 import { createMygoClient, type MygoBindings } from "../src/mygo.ts";
-import { toViewInfo, type RawViewInfo } from "../src/views.ts";
+import { fromViewSpec, toViewInfo, type RawViewInfo } from "../src/views.ts";
 import type { NoteInfo, ViewInfo } from "../src/types.ts";
 
 const raw: RawViewInfo = {
@@ -85,6 +85,77 @@ describe("the web client", () => {
     const [n] = await c.list({ view: "plans" });
     expect(n?.tasks).toEqual({ open: 2, done: 1 });
     expect(n?.parent).toEqual({ path: "Work/Work.md", title: "Work" });
+  });
+});
+
+describe("new views and layouts", () => {
+  test("fromViewSpec maps field by field to snake_case", () => {
+    expect(
+      fromViewSpec({ name: "Plans", where: { type: "plan" }, layout: "board", groupBy: "status" }),
+    ).toEqual({ name: "Plans", where: { type: "plan" }, layout: "board", group_by: "status" });
+    expect(fromViewSpec({ name: "X", where: {}, tag: "" })).toEqual({ name: "X" });
+  });
+
+  test("the web client posts the spec and maps the view back", async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({
+        method: init.method!,
+        path: new URL(url).pathname,
+        body: JSON.parse(init.body as string),
+      });
+      return json(raw);
+    });
+    const c = createHttpClient({
+      baseUrl: "https://nota.example.com",
+      vault: "V",
+      fetch: fetch as unknown as typeof globalThis.fetch,
+    });
+    expect(
+      await c.createView!({
+        name: "Plans",
+        where: { type: "plan" },
+        layout: "board",
+        groupBy: "status",
+      }),
+    ).toEqual(mapped);
+    expect(await c.setViewLayout!("plans", "board", "status")).toEqual(mapped);
+    await c.setViewLayout!("plans", "list");
+    expect(calls).toEqual([
+      {
+        method: "POST",
+        path: "/v1/api/vaults/V/views",
+        body: { name: "Plans", where: { type: "plan" }, layout: "board", group_by: "status" },
+      },
+      {
+        method: "PUT",
+        path: "/v1/api/vaults/V/views/plans/layout",
+        body: { layout: "board", group_by: "status" },
+      },
+      { method: "PUT", path: "/v1/api/vaults/V/views/plans/layout", body: { layout: "list" } },
+    ]);
+  });
+
+  test("the desktop client calls the bindings and maps the view back", async () => {
+    const createView = vi.fn(async () => raw);
+    const setViewLayout = vi.fn(async () => raw);
+    const c = createMygoClient({
+      Vault: { createView, setViewLayout } as unknown as MygoBindings["Vault"],
+      Account: {} as MygoBindings["Account"],
+      Desktop: {} as MygoBindings["Desktop"],
+      events: {
+        changed: { on: () => () => {} },
+        syncStatus: { on: () => () => {} },
+        account: { on: () => () => {} },
+        command: { on: () => () => {} },
+      },
+    });
+    expect(await c.createView!({ name: "Plans", groupBy: "status", layout: "board" })).toEqual(
+      mapped,
+    );
+    expect(createView).toHaveBeenCalledWith({ name: "Plans", layout: "board", group_by: "status" });
+    expect(await c.setViewLayout!("plans", "list")).toEqual(mapped);
+    expect(setViewLayout).toHaveBeenCalledWith("plans", "list", "");
   });
 });
 

@@ -604,16 +604,57 @@ func (s *Vault) Views() ([]ViewInfo, error) {
 	}
 	out := []ViewInfo{}
 	for _, vw := range vs {
-		es, err := views.Eval(s.ix, vw)
+		vi, err := s.viewInfo(vw)
 		if err != nil {
-			return nil, fmt.Errorf("view %s: %w", vw.ID, err)
+			return nil, err
 		}
-		l := icons.LookOf(vw.Icon, vw.Color)
-		out = append(out, ViewInfo{ID: vw.ID, Name: vw.Name, Icon: vw.Icon, Color: l.Color, SVG: l.SVG, Where: vw.Where, Tag: vw.Tag,
-			Folder: vw.Folder, Sort: vw.Sort, Expand: vw.Expand, Layout: vw.Layout, GroupBy: vw.GroupBy, Columns: vw.Columns,
-			Hidden: vw.Hidden, Card: vw.Card, File: vw.File, Count: len(es), Warnings: vw.Warnings})
+		out = append(out, vi)
 	}
 	return out, nil
+}
+
+// viewInfo is a view with its note count and icon drawn. s.mu is held.
+func (s *Vault) viewInfo(vw views.View) (ViewInfo, error) {
+	es, err := views.Eval(s.ix, vw)
+	if err != nil {
+		return ViewInfo{}, fmt.Errorf("view %s: %w", vw.ID, err)
+	}
+	l := icons.LookOf(vw.Icon, vw.Color)
+	return ViewInfo{ID: vw.ID, Name: vw.Name, Icon: vw.Icon, Color: l.Color, SVG: l.SVG, Where: vw.Where, Tag: vw.Tag,
+		Folder: vw.Folder, Sort: vw.Sort, Expand: vw.Expand, Layout: vw.Layout, GroupBy: vw.GroupBy, Columns: vw.Columns,
+		Hidden: vw.Hidden, Card: vw.Card, File: vw.File, Count: len(es), Warnings: vw.Warnings}, nil
+}
+
+// CreateView writes a new saved view (.nota/views/<slug>.yaml), e.g. a
+// board from ⌘K "New board…".
+func (s *Vault) CreateView(spec views.Spec) (ViewInfo, error) {
+	if s.v == nil {
+		return ViewInfo{}, ErrNoVault
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	vw, err := views.Create(s.v, spec)
+	if err != nil {
+		return ViewInfo{}, err
+	}
+	s.changes.add(viewsDir)
+	return s.viewInfo(vw)
+}
+
+// SetViewLayout shows a saved view as a board or a list (its layout line,
+// and group_by when given).
+func (s *Vault) SetViewLayout(id, layout, groupBy string) (ViewInfo, error) {
+	if s.v == nil {
+		return ViewInfo{}, ErrNoVault
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	vw, err := views.SetLayout(s.v, id, layout, groupBy)
+	if err != nil {
+		return ViewInfo{}, err
+	}
+	s.changes.add(viewsDir)
+	return s.viewInfo(vw)
 }
 
 // Plugins returns the plugins of .nota/plugins, broken ones with their

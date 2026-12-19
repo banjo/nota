@@ -73,6 +73,13 @@ card: [parent, progress, tags, updated]   # optional; this is the default
 - A board without `group_by`, an unknown `layout`, a column listed twice or an empty item fails
   the load with the file and key named.
 
+In the app, dragging a card to another column (or ⌘K "Move to column…" on an open note)
+writes `<group_by>: <value>` into the note, or removes the key for No status; only that
+line changes (and `updated`). The `+` on a column makes a note with the view's `where`
+values, the column's value and the view's `tag`. ⌘K "New board…" writes a new view file,
+and "Show as board" / "Show as list" edit the open view's `layout` line, keeping the rest
+of the file and its comments.
+
 ### Unknown keys
 
 A key Nota does not know is ignored, with a warning (`nota views` and `nota ls --view` print it

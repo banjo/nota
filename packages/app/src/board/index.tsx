@@ -2,12 +2,13 @@ import type { Tree, ViewInfo } from "@nota/client";
 import { toast } from "@nota/ui/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { TopBar } from "../components/TopBar.tsx";
 import { useClient } from "../context.ts";
 import { relativeTime } from "../lib/format.ts";
 import { keys, noteWritten, useList } from "../queries.ts";
 import { useUI } from "../state.ts";
+import { rememberBoard } from "./commands.ts";
 import type { BoardKit } from "./kit.ts";
 import { newCard } from "./newCard.ts";
 import { ViewNotice } from "./notice.tsx";
@@ -30,6 +31,9 @@ export function BoardPage(props: { view: ViewInfo; title: string }) {
   const client = useClient();
   const queryClient = useQueryClient();
   const navigate = useUI((s) => s.navigate);
+  // ⌘K "Move to column…" works on the cards of the board opened last.
+  const id = props.view.id;
+  useEffect(() => rememberBoard(id), [id]);
   const kit = useMemo<BoardKit>(
     () => ({
       client,

@@ -33,7 +33,7 @@ import type {
   WriteResult,
 } from "./types.ts";
 import { toPluginCode, toPluginInfo } from "./plugins.ts";
-import { type RawViewInfo, toViewInfo } from "./views.ts";
+import { fromViewSpec, type RawViewInfo, toViewInfo } from "./views.ts";
 
 /** The part of EventSource the client uses, so tests can fake it. */
 export interface EventSourceLike {
@@ -316,6 +316,14 @@ export function createHttpClient(options: HttpClientOptions): NotesClient {
       request<IconLook>("PUT", "/folders/icon", { body: { path, icon, color } }),
     setViewIcon: (id, icon, color) =>
       request<IconLook>("PUT", `/views/${encodeURIComponent(id)}/icon`, { body: { icon, color } }),
+    createView: async (spec) =>
+      toViewInfo(await request<RawViewInfo>("POST", "/views", { body: fromViewSpec(spec) })),
+    setViewLayout: async (id, layout, groupBy) =>
+      toViewInfo(
+        await request<RawViewInfo>("PUT", `/views/${encodeURIComponent(id)}/layout`, {
+          body: groupBy ? { layout, group_by: groupBy } : { layout },
+        }),
+      ),
     searchIcons: async (q, set) =>
       (await request<{ icons: IconMatch[] }>("GET", "/icons", { query: { q, set } })).icons,
     async rename(path: string, to: string): Promise<MoveResult> {

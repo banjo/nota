@@ -256,6 +256,21 @@ export interface ViewInfo extends IconLook {
   warnings?: string[];
 }
 
+/**
+ * A new saved view (createView): written to .nota/views/<slug of name>.yaml.
+ * `where` values are scalars.
+ */
+export interface ViewSpec {
+  name: string;
+  where?: Properties;
+  tag?: string;
+  folder?: string;
+  sort?: string;
+  /** "board" (with groupBy) or "list". */
+  layout?: string;
+  groupBy?: string;
+}
+
 /** One board column: a value of the group_by key, with an optional label. */
 export interface BoardColumn {
   value: string;
