@@ -1,7 +1,14 @@
 import type { Tree, ViewInfo } from "@nota/client";
 import { toast } from "@nota/ui/sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@nota/ui/dropdown-menu";
+import { ArrowRightLeft, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import { TopBar } from "../components/TopBar.tsx";
 import { useClient } from "../context.ts";
@@ -49,7 +56,14 @@ export function BoardPage(props: { view: ViewInfo; title: string }) {
         opts?.error
           ? toast.error(message, { description: opts.description })
           : toast(message, { description: opts?.description }),
-      icons: { Plus },
+      icons: { Plus, Move: ArrowRightLeft, Left: ChevronLeft, Right: ChevronRight },
+      Menu: {
+        Root: DropdownMenu,
+        Trigger: DropdownMenuTrigger,
+        Content: DropdownMenuContent,
+        Item: DropdownMenuItem,
+        Label: DropdownMenuLabel,
+      },
       newCard: (view, column) =>
         newCard(view, column, queryClient.getQueryData<Tree>(keys.tree)?.inbox ?? "Inbox"),
     }),

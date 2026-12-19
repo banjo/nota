@@ -38,7 +38,7 @@ export function Column({
       aria-labelledby={labelId}
       data-column={column.kind === "value" ? column.value : column.kind}
       className={cn(
-        "flex w-[272px] shrink-0 flex-col transition-opacity duration-150 ease-out",
+        "flex w-[272px] shrink-0 flex-col transition-opacity duration-150 ease-out max-[720px]:w-[85vw] max-[720px]:snap-start",
         dimmed && "opacity-55",
       )}
     >

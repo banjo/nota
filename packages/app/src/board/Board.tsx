@@ -16,11 +16,11 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { useMemo, useState } from "react";
-import { Card } from "./Card.tsx";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { Card, type MoveMenu } from "./Card.tsx";
 import { Column } from "./Column.tsx";
 import { type GroupedColumn, groupBoard } from "./group.ts";
-import { type BoardKit, KitContext, useKit } from "./kit.ts";
+import { type BoardKit, cx, KitContext, useKit } from "./kit.ts";
 import { moveCard } from "./move.ts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -40,6 +40,20 @@ export function Board({ view, title, kit }: { view: ViewInfo; title: string; kit
       <BoardView view={view} title={title} kit={kit} />
     </KitContext>
   );
+}
+
+/**
+ * Mouse and pen drag cards; touch scrolls the board (columns snap on a
+ * phone) and moves cards with the card's "Move to…" menu instead.
+ */
+class NoTouchPointerSensor extends PointerSensor {
+  static activators = [
+    {
+      eventName: "onPointerDown" as const,
+      handler: ({ nativeEvent: e }: { nativeEvent: PointerEvent }) =>
+        e.pointerType !== "touch" && e.isPrimary && e.button === 0,
+    },
+  ];
 }
 
 /** Pointer: the column under it. Keyboard (no pointer): the one the card overlaps most. */
@@ -74,7 +88,7 @@ function BoardView({ view, title, kit }: { view: ViewInfo; title: string; kit: B
   const { TopBar, ViewNotice } = kit;
   const [active, setActive] = useState<NoteInfo | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(NoTouchPointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: columnKeys,
       // Enter opens a card; Space picks it up and puts it down.
@@ -97,13 +111,9 @@ function BoardView({ view, title, kit }: { view: ViewInfo; title: string; kit: B
 
   const onDragStart = ({ active: a }: DragStartEvent) =>
     setActive(notes.data?.find((n) => n.path === String(a.id)) ?? null);
-  const onDragEnd = ({ active: a, over }: DragEndEvent) => {
-    setActive(null);
-    const note = notes.data?.find((n) => n.path === String(a.id));
-    const to = over ? byId.get(String(over.id)) : undefined;
-    const from = fromOf(String(a.id));
-    if (!note || !to || !to.droppable || to.kind === "other" || to === from) return;
-    void moveCard(
+  const move = (note: NoteInfo, to: GroupedColumn) => {
+    if (!to.droppable || to.kind === "other") return Promise.resolve("error" as const);
+    return moveCard(
       {
         client: kit.client,
         queryClient: kit.queryClient,
@@ -116,6 +126,31 @@ function BoardView({ view, title, kit }: { view: ViewInfo; title: string; kit: B
       { kind: to.kind, value: to.value },
     );
   };
+  const onDragEnd = ({ active: a, over }: DragEndEvent) => {
+    setActive(null);
+    const note = notes.data?.find((n) => n.path === String(a.id));
+    const to = over ? byId.get(String(over.id)) : undefined;
+    const from = fromOf(String(a.id));
+    if (!note || !to || to === from) return;
+    void move(note, to);
+  };
+  /** "Move to…" on a card: every column that takes it, but its own. */
+  const moveTo = (note: NoteInfo, from: GroupedColumn): MoveMenu | undefined => {
+    if (board.readOnly) return undefined;
+    const targets = board.columns.filter((c) => c.droppable && c !== from);
+    if (!targets.length) return undefined;
+    return {
+      targets: targets.map((c) => ({ id: columnId(c), label: c.label, count: c.notes.length })),
+      onMove: (id) => {
+        const to = byId.get(id);
+        if (!to) return;
+        void move(note, to).then((r) => {
+          if (r === "moved") kit.toast(`Moved to ${to.label}`);
+        });
+      },
+    };
+  };
+  const scroller = useOverflow();
 
   return (
     <div className="h-full overflow-y-auto" data-board={view.id}>
@@ -162,17 +197,33 @@ function BoardView({ view, title, kit }: { view: ViewInfo; title: string; kit: B
               },
             }}
           >
-            <div className="-mx-8 overflow-x-auto px-8 pb-4 max-[720px]:-mx-3 max-[720px]:px-3">
-              <div className="flex w-max items-stretch gap-3">
-                {board.columns.map((c) => (
-                  <DropColumn
-                    key={columnId(c)}
-                    column={c}
-                    view={view}
-                    dragging={active !== null}
-                    readOnly={board.readOnly}
-                  />
-                ))}
+            {/* The padding sits on the row, not the scroller, so the last
+                column ends with the same gap as the first starts with; the
+                edges fade while there is more board to scroll to. On a
+                phone the columns are ~85vw and snap. */}
+            <div className="relative">
+              <ScrollHint side="left" show={scroller.left} onClick={() => scroller.by(-1)} />
+              <ScrollHint side="right" show={scroller.right} onClick={() => scroller.by(1)} />
+              <div
+                ref={scroller.ref}
+                data-board-scroll
+                data-more-left={scroller.left || undefined}
+                data-more-right={scroller.right || undefined}
+                style={scroller.mask}
+                className="-mx-8 [mask-image:var(--board-fade,none)] [-webkit-mask-image:var(--board-fade,none)] overflow-x-auto overscroll-x-contain pb-4 max-[720px]:-mx-3 max-[720px]:snap-x max-[720px]:snap-mandatory max-[720px]:scroll-px-3 max-[720px]:[mask-image:none] max-[720px]:[-webkit-mask-image:none]"
+              >
+                <div className="flex w-max items-stretch gap-3 px-8 max-[720px]:gap-2.5 max-[720px]:px-3">
+                  {board.columns.map((c) => (
+                    <DropColumn
+                      key={columnId(c)}
+                      column={c}
+                      view={view}
+                      dragging={active !== null}
+                      readOnly={board.readOnly}
+                      moveTo={moveTo}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
             <DragOverlay
@@ -187,16 +238,108 @@ function BoardView({ view, title, kit }: { view: ViewInfo; title: string; kit: B
   );
 }
 
+/** How far a fade at a scrollable edge reaches. */
+const FADE = 40;
+
+/**
+ * Whether the board row has more to show left or right of what fits, and
+ * the mask that fades those edges (so a column cut by the window edge reads
+ * as "scroll for more", not as a broken layout).
+ */
+function useOverflow() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    if (!el) return;
+    const measure = () => {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdges((e) => (e.left === left && e.right === right ? e : { left, right }));
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      ro.disconnect();
+    };
+  }, [el]);
+  let mask: CSSProperties | undefined;
+  if (edges.left || edges.right) {
+    const image = `linear-gradient(to right, ${edges.left ? `transparent, #000 ${FADE}px` : "#000"}, ${
+      edges.right ? `#000 calc(100% - ${FADE}px), transparent` : "#000"
+    })`;
+    // A variable, so the phone layout (where the next column's peek is
+    // the hint) can turn the fade off in CSS.
+    mask = { "--board-fade": image } as CSSProperties;
+  }
+  /** Scrolls a column's width (plus the gap) left (-1) or right (1). */
+  const by = (dir: -1 | 1) => {
+    const col = el?.querySelector("[data-column]");
+    if (!el) return;
+    const step = (col?.getBoundingClientRect().width ?? 272) + 12;
+    const max = el.scrollWidth - el.clientWidth;
+    let to = el.scrollLeft + dir * step;
+    // Close to an end: go all the way, so the arrow goes away.
+    if (max - to < FADE * 2) to = max;
+    if (to < FADE * 2) to = 0;
+    el.scrollTo({ left: to, behavior: "smooth" });
+  };
+  return { ref: setEl, ...edges, mask, by };
+}
+
+/**
+ * A round arrow over a faded edge: there are more columns that way, and a
+ * click scrolls one column. Mouse screens only; a phone swipes, and its
+ * next column peeks in.
+ */
+function ScrollHint({
+  side,
+  show,
+  onClick,
+}: {
+  side: "left" | "right";
+  show: boolean;
+  onClick: () => void;
+}) {
+  const { icons } = useKit();
+  const Icon = side === "left" ? icons.Left : icons.Right;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden={!show}
+      aria-label={side === "left" ? "Scroll to earlier columns" : "Scroll to more columns"}
+      title={side === "left" ? "Earlier columns" : "More columns"}
+      data-scroll-hint={side}
+      onClick={onClick}
+      className={cx(
+        "absolute top-1 z-10 grid size-7 place-items-center rounded-full bg-surface text-muted-foreground shadow-pop outline-none",
+        "transition-[opacity,transform,color] duration-150 ease-out hover:text-foreground active:scale-[0.94]",
+        side === "left" ? "-left-6" : "-right-6",
+        show ? "opacity-100" : "pointer-events-none opacity-0",
+        "max-[720px]:hidden",
+      )}
+    >
+      <Icon className="size-4" strokeWidth={1.75} />
+    </button>
+  );
+}
+
 function DropColumn({
   column,
   view,
   dragging,
   readOnly,
+  moveTo,
 }: {
   column: GroupedColumn;
   view: ViewInfo;
   dragging: boolean;
   readOnly: boolean;
+  moveTo: (note: NoteInfo, from: GroupedColumn) => MoveMenu | undefined;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: columnId(column),
@@ -224,12 +367,24 @@ function DropColumn({
       bodyRef={setNodeRef}
       over={isOver && column.droppable}
       dimmed={dragging && !column.droppable}
-      renderCard={(n) => <DragCard key={n.path} note={n} view={view} disabled={readOnly} />}
+      renderCard={(n) => (
+        <DragCard key={n.path} note={n} view={view} disabled={readOnly} menu={moveTo(n, column)} />
+      )}
     />
   );
 }
 
-function DragCard({ note, view, disabled }: { note: NoteInfo; view: ViewInfo; disabled: boolean }) {
+function DragCard({
+  note,
+  view,
+  disabled,
+  menu,
+}: {
+  note: NoteInfo;
+  view: ViewInfo;
+  disabled: boolean;
+  menu?: MoveMenu;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: note.path,
     disabled,
@@ -241,6 +396,7 @@ function DragCard({ note, view, disabled }: { note: NoteInfo; view: ViewInfo; di
       cardRef={setNodeRef}
       dragging={isDragging}
       handle={disabled ? undefined : { ...attributes, ...listeners }}
+      menu={menu}
     />
   );
 }
