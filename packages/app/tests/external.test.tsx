@@ -121,6 +121,26 @@ describe("the preview list", () => {
   });
 });
 
+describe("a full screen HTML page", () => {
+  test("is not kept between runs: the note it came from is", () => {
+    expect(persistedRoute({ kind: "html", path: "a.html", from: "n.md" })).toEqual({
+      kind: "note",
+      path: "n.md",
+    });
+    expect(persistedRoute({ kind: "html", path: "a.html" })).toEqual({ kind: "home" });
+  });
+
+  test("closes to its note without history (desktop)", async () => {
+    const { closeHtml } = await import("../src/components/HtmlViewer.tsx");
+    useUI.setState({ route: { kind: "html", path: "a.html", from: "n.md" } });
+    closeHtml();
+    expect(useUI.getState().route).toEqual({ kind: "note", path: "n.md" });
+    useUI.setState({ route: { kind: "html", path: "a.html" } });
+    closeHtml();
+    expect(useUI.getState().route).toEqual({ kind: "home" });
+  });
+});
+
 describe("opening outside files", () => {
   test("every one goes to the sidebar, the last one gets the page", () => {
     const { client } = setup();

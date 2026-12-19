@@ -29,8 +29,23 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openVaultFile } from "../actions.ts";
 import { useClient } from "../context.ts";
+import { canGoBack } from "../lib/history.ts";
 import { htmlTrustFor } from "../lib/htmlTrust.ts";
 import { useUI } from "../state.ts";
+
+/**
+ * Closes the full screen page: back to the note it was opened from when
+ * there is something to go back to, else straight to that note (or home).
+ * Desktop has no history and a restart can land here first, where Back
+ * would only show the sidebar and leave the page open.
+ */
+export function closeHtml() {
+  const ui = useUI.getState();
+  const r = ui.route;
+  if (r.kind !== "html") return;
+  if (r.from && canGoBack()) ui.back();
+  else ui.navigate(r.from ? { kind: "note", path: r.from } : { kind: "home" }, { replace: true });
+}
 
 /**
  * An HTML file of the vault full screen (route "html"), in the same
@@ -40,14 +55,7 @@ import { useUI } from "../state.ts";
 export function HtmlViewer() {
   const route = useUI((s) => s.route);
   const open = route.kind === "html";
-  const close = () => {
-    const ui = useUI.getState();
-    const r = ui.route;
-    if (r.kind !== "html") return;
-    // Opened from a note here: back to it. From a URL: nothing to go back to.
-    if (r.from) ui.back();
-    else ui.navigate({ kind: "home" }, { replace: true });
-  };
+  const close = closeHtml;
   return (
     <Fullscreen open={open} onOpenChange={(o) => !o && close()}>
       {open ? (
