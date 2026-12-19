@@ -20,7 +20,7 @@ import { useMemo, useState } from "react";
 import { Card } from "./Card.tsx";
 import { Column } from "./Column.tsx";
 import { type GroupedColumn, groupBoard } from "./group.ts";
-import { type BoardKit, KitContext } from "./kit.ts";
+import { type BoardKit, KitContext, useKit } from "./kit.ts";
 import { moveCard } from "./move.ts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -202,10 +202,25 @@ function DropColumn({
     id: columnId(column),
     disabled: !column.droppable,
   });
+  const kit = useKit();
+  const { Plus } = kit.icons;
   return (
     <Column
       column={column}
       view={view}
+      header={
+        column.kind === "other" ? null : (
+          <button
+            type="button"
+            aria-label={`New note in ${column.label}`}
+            title={`New note in ${column.label}`}
+            onClick={() => kit.newCard(view, column)}
+            className="grid size-6 place-items-center rounded-sm text-faint outline-none transition-[background-color,color,transform] duration-150 ease-out hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground active:scale-[0.96] pointer-coarse:size-9"
+          >
+            <Plus className="size-4" strokeWidth={1.75} />
+          </button>
+        )
+      }
       bodyRef={setNodeRef}
       over={isOver && column.droppable}
       dimmed={dragging && !column.droppable}

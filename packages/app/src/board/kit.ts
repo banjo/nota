@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import { type ComponentType, createContext, type ReactNode, useContext } from "react";
 import type { Route } from "../state.ts";
+import type { CardColumn } from "./newCard.ts";
 
 // What the lazy board chunk gets from the main chunk, handed over as one
 // object (board/index.tsx builds it). The chunk imports nothing at run
@@ -27,6 +28,8 @@ export interface BoardKit {
   /** A quiet message, or an error one with a description. */
   toast: (message: string, opts?: { description?: string; error?: boolean }) => void;
   icons: { Plus: LucideIcon };
+  /** "+" on a column: pick a folder in ⌘K, create the note for that column, open it. */
+  newCard: (view: ViewInfo, column: CardColumn) => void;
 }
 
 export const KitContext = createContext<BoardKit | null>(null);

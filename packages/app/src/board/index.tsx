@@ -1,4 +1,4 @@
-import type { ViewInfo } from "@nota/client";
+import type { Tree, ViewInfo } from "@nota/client";
 import { toast } from "@nota/ui/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -9,6 +9,7 @@ import { relativeTime } from "../lib/format.ts";
 import { keys, noteWritten, useList } from "../queries.ts";
 import { useUI } from "../state.ts";
 import type { BoardKit } from "./kit.ts";
+import { newCard } from "./newCard.ts";
 import { ViewNotice } from "./notice.tsx";
 
 // The board's entry in the main chunk: what the list page needs to hand a
@@ -45,6 +46,8 @@ export function BoardPage(props: { view: ViewInfo; title: string }) {
           ? toast.error(message, { description: opts.description })
           : toast(message, { description: opts?.description }),
       icons: { Plus },
+      newCard: (view, column) =>
+        newCard(view, column, queryClient.getQueryData<Tree>(keys.tree)?.inbox ?? "Inbox"),
     }),
     [client, queryClient, navigate],
   );
