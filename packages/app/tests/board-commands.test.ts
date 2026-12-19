@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { parseWhere, propertyStats } from "../src/board/commands.ts";
+import { parseWhere, propertyStats } from "../src/board/run.ts";
 
 describe("board commands", () => {
   test("propertyStats: scalar keys most used first, dates and tags left out", () => {
