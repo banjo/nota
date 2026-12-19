@@ -17,7 +17,14 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 import { CloudOff, LoaderCircle, Plus, RefreshCw } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { connection } from "./connection.ts";
 import { createHistoryAdapter, href, navigate, pageOf, readPath, usePage } from "./router.ts";
 
@@ -43,6 +50,25 @@ export const auth: AuthApi = {
     if (pageOf(readPath()) === "app") navigate("/", true);
   },
 };
+
+// The notes app mounts its own Toaster (top-centre on a phone), so the
+// page's one is for the screens before it (sign-in, vault picker) only;
+// with both, every toast showed twice.
+let appShown = false;
+const appShownSubs = new Set<() => void>();
+function setAppShown(on: boolean) {
+  appShown = on;
+  for (const f of appShownSubs) f();
+}
+function useAppShown() {
+  return useSyncExternalStore(
+    (f) => {
+      appShownSubs.add(f);
+      return () => appShownSubs.delete(f);
+    },
+    () => appShown,
+  );
+}
 
 function makeQueryClient() {
   return new QueryClient({
@@ -283,6 +309,10 @@ function Notes({
     [vault, onOpenVault],
   );
   const [history] = useState(createHistoryAdapter);
+  useEffect(() => {
+    setAppShown(true);
+    return () => setAppShown(false);
+  }, []);
   return (
     <>
       <NotaApp client={client} history={history} />
@@ -312,10 +342,11 @@ export function Root() {
   const page = usePage();
   const [qc] = useState(makeQueryClient);
   const accountPage = page === "connect" || page === "devices";
+  const appOpen = useAppShown();
 
   return (
     <QueryClientProvider client={qc}>
-      {!accountPage ? <Toaster /> : null}
+      {!accountPage && !appOpen ? <Toaster /> : null}
       {page === "connect" ? (
         <AuthPage title="Approve a sign-in · Nota">
           <ConnectRoute />
