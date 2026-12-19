@@ -85,6 +85,10 @@ type NoteInfo struct {
 	Modified   time.Time      `json:"modified"`
 	Size       int64          `json:"size"`
 	Snippet    string         `json:"snippet,omitempty"`
+	// Tasks counts the note's checkboxes; absent when it has none.
+	Tasks *index.TaskCount `json:"tasks,omitempty"`
+	// Parent is the nearest folder note above the note (index.Entry).
+	Parent *index.Parent `json:"parent,omitempty"`
 }
 
 // Note is one note with its content, version and links.
@@ -118,7 +122,8 @@ func noteInfo(e index.Entry) NoteInfo {
 		e.Props = map[string]any{}
 	}
 	return NoteInfo{Path: e.Path, Folder: e.Folder, Title: e.Title, Tags: e.Tags, Properties: e.Props,
-		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet}
+		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet,
+		Tasks: e.Tasks, Parent: e.Parent}
 }
 
 func noteInfos(es []index.Entry) []NoteInfo {

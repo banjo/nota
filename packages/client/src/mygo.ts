@@ -35,10 +35,10 @@ import type {
   Tree,
   VaultInfo,
   VaultResult,
-  ViewInfo,
   WriteResult,
 } from "./types.ts";
 import { toPluginCode, toPluginInfo } from "./plugins.ts";
+import { type RawViewInfo, toViewInfo } from "./views.ts";
 
 /** A MyGo event: `events.name.on(listener)` returns an unsubscribe. */
 export interface MygoEvent<T> {
@@ -91,7 +91,7 @@ export interface MygoBindings {
       stale: string[] | null;
     }>;
     tags(): Promise<TagCount[] | null>;
-    views(): Promise<ViewInfo[] | null>;
+    views(): Promise<RawViewInfo[] | null>;
     // Mapped field by field (plugins.ts).
     plugins(): Promise<unknown[] | null>;
     pluginCode(id: string): Promise<unknown>;
@@ -331,7 +331,7 @@ export function createMygoClient(b: MygoBindings): NotesClient {
       };
     },
     tags: async () => list(await v.tags()),
-    views: async () => list(await v.views()),
+    views: async () => list(await v.views()).map(toViewInfo),
     plugins: async () => list(await v.plugins()).map(toPluginInfo),
     pluginCode: async (id) => toPluginCode(await v.pluginCode(id)),
     pluginData: async (id) => JSON.parse(await v.pluginData(id)) as unknown,

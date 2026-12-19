@@ -30,10 +30,10 @@ import type {
   TagCount,
   Tree,
   VaultInfo,
-  ViewInfo,
   WriteResult,
 } from "./types.ts";
 import { toPluginCode, toPluginInfo } from "./plugins.ts";
+import { type RawViewInfo, toViewInfo } from "./views.ts";
 
 /** The part of EventSource the client uses, so tests can fake it. */
 export interface EventSourceLike {
@@ -358,7 +358,10 @@ export function createHttpClient(options: HttpClientOptions): NotesClient {
       };
     },
     tags: async () => (await request<{ tags: TagCount[] }>("GET", "/tags")).tags,
-    views: async () => (await request<{ views: ViewInfo[] }>("GET", "/views")).views,
+    views: async () =>
+      ((await request<{ views: RawViewInfo[] | null }>("GET", "/views")).views ?? []).map(
+        toViewInfo,
+      ),
     plugins: async () =>
       ((await request<{ plugins: unknown[] | null }>("GET", "/plugins")).plugins ?? []).map(
         toPluginInfo,

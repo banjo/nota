@@ -29,14 +29,19 @@ type Entry struct {
 	// Tasks counts the note's checkboxes (markdown.Tasks); nil when it has
 	// none.
 	Tasks *TaskCount `json:"tasks,omitempty"`
-	// Parent is the path of the nearest folder note above the note (a note
-	// named like its folder, views.IsFolderNote), not the note itself: a
-	// folder note's parent is the next one up. Empty when there is none.
-	Parent string `json:"parent,omitempty"`
-	// ParentTitle is the parent's title.
-	ParentTitle string `json:"parent_title,omitempty"`
+	// Parent is the nearest folder note above the note (a note named like
+	// its folder, views.IsFolderNote), not the note itself: a folder
+	// note's parent is the next one up. Nil when there is none. Query and
+	// Get fill it in; Search does not.
+	Parent *Parent `json:"parent,omitempty"`
 	// Snippet is the matching text, for search results.
 	Snippet string `json:"snippet,omitempty"`
+}
+
+// Parent is a note's nearest folder note.
+type Parent struct {
+	Path  string `json:"path"`
+	Title string `json:"title"`
 }
 
 // TaskCount is the number of open and done checkbox items of a note.

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -279,6 +280,38 @@ func TestWebAPINotes(t *testing.T) {
 	}
 	if st, _ := b.call("GET", api+"/notes?view=nope", nil, nil); st != 404 {
 		t.Fatalf("unknown view: %d", st)
+	}
+	// Board keys, warnings, task counts and parents travel snake_case.
+	for p, c := range map[string]string{
+		".nota/views/board.yaml": "name: Board\nwhere: { type: card }\nlayout: board\ngroup_by: status\n" +
+			"columns: [todo, { value: doing, label: Doing }]\nhidden: [none]\nlanes: parent\n",
+		"Board/Board.md":  "# Board hub\n",
+		"Board/Card A.md": "---\ntype: card\nstatus: todo\n---\n- [ ] one\n- [x] two\n",
+	} {
+		if st, _, _ := e.put(tok, p, 0, c); st != 200 {
+			t.Fatal(p, st)
+		}
+	}
+	raw.Views = nil
+	if st, _ := b.call("GET", api+"/views", nil, &raw); st != 200 {
+		t.Fatal(st)
+	}
+	var board map[string]any
+	for _, v := range raw.Views {
+		if v["id"] == "board" {
+			board = v
+		}
+	}
+	if board["layout"] != "board" || board["group_by"] != "status" ||
+		fmt.Sprint(board["columns"]) != "[map[value:todo] map[label:Doing value:doing]]" ||
+		fmt.Sprint(board["hidden"]) != "[none]" || fmt.Sprint(board["warnings"]) != `[unknown key "lanes" (ignored)]` {
+		t.Fatalf("board view: %+v", board)
+	}
+	var rawNotes struct{ Notes []map[string]any }
+	if st, _ := b.call("GET", api+"/notes?view=board", nil, &rawNotes); st != 200 || len(rawNotes.Notes) != 1 ||
+		fmt.Sprint(rawNotes.Notes[0]["tasks"]) != "map[done:1 open:1]" ||
+		fmt.Sprint(rawNotes.Notes[0]["parent"]) != "map[path:Board/Board.md title:Board hub]" {
+		t.Fatalf("board notes: %+v", rawNotes)
 	}
 	// A plugin synced into .nota/plugins/ brings its themes.
 	var ps struct{ Plugins []plugins.Plugin }

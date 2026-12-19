@@ -45,6 +45,10 @@ type NoteInfo struct {
 	Size       int64          `json:"size"`
 	// Snippet is the matching text, for search results.
 	Snippet string `json:"snippet,omitempty"`
+	// Tasks counts the note's checkboxes; absent when it has none.
+	Tasks *index.TaskCount `json:"tasks,omitempty"`
+	// Parent is the nearest folder note above the note (index.Entry).
+	Parent *index.Parent `json:"parent,omitempty"`
 }
 
 // Link is a link between two notes. To is "" when the target does not
@@ -135,8 +139,16 @@ type ViewInfo struct {
 	Sort   string         `json:"sort,omitempty"`
 	// Expand is "folder" when the view's folder notes unfold (views.View).
 	Expand string `json:"expand,omitempty"`
-	File   string `json:"file"`
-	Count  int    `json:"count"`
+	// Layout, GroupBy, Columns, Hidden and Card are the board keys
+	// (views.View), with the server's JSON names.
+	Layout   string         `json:"layout,omitempty"`
+	GroupBy  string         `json:"group_by,omitempty"`
+	Columns  []views.Column `json:"columns,omitempty"`
+	Hidden   []string       `json:"hidden,omitempty"`
+	Card     []string       `json:"card,omitempty"`
+	File     string         `json:"file"`
+	Count    int            `json:"count"`
+	Warnings []string       `json:"warnings,omitempty"`
 }
 
 // CreateRequest makes a new note. Folder defaults to the inbox; "/" is
@@ -294,7 +306,8 @@ func noteInfo(e index.Entry) NoteInfo {
 		e.Props = map[string]any{}
 	}
 	return NoteInfo{Path: e.Path, Folder: e.Folder, Title: e.Title, Tags: e.Tags, Properties: e.Props,
-		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet}
+		Created: optTime(e.Created), Updated: optTime(e.Updated), Modified: e.Modified.UTC(), Size: e.Size, Snippet: e.Snippet,
+		Tasks: e.Tasks, Parent: e.Parent}
 }
 
 func noteInfos(es []index.Entry) []NoteInfo {
@@ -597,7 +610,8 @@ func (s *Vault) Views() ([]ViewInfo, error) {
 		}
 		l := icons.LookOf(vw.Icon, vw.Color)
 		out = append(out, ViewInfo{ID: vw.ID, Name: vw.Name, Icon: vw.Icon, Color: l.Color, SVG: l.SVG, Where: vw.Where, Tag: vw.Tag,
-			Folder: vw.Folder, Sort: vw.Sort, Expand: vw.Expand, File: vw.File, Count: len(es)})
+			Folder: vw.Folder, Sort: vw.Sort, Expand: vw.Expand, Layout: vw.Layout, GroupBy: vw.GroupBy, Columns: vw.Columns,
+			Hidden: vw.Hidden, Card: vw.Card, File: vw.File, Count: len(es), Warnings: vw.Warnings})
 	}
 	return out, nil
 }

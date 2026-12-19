@@ -153,7 +153,9 @@ Shapes:
 {"path": "Projekt/Plan.md", "folder": "Projekt", "title": "Plan",
  "tags": ["work"], "properties": {"status": "draft"},
  "created": "2026-11-22T10:12:00Z", "updated": "2026-11-22T10:42:00Z",
- "modified": "…", "size": 120, "snippet": "…matching text…"}  // snippet: search only
+ "modified": "…", "size": 120, "snippet": "…matching text…",  // snippet: search only
+ "tasks": {"open": 2, "done": 1},                     // checkboxes; absent when none
+ "parent": {"path": "Projekt/Projekt.md", "title": "Projekt"}}  // nearest folder note; absent when none, not in search
 // Note = NoteInfo plus
 {"version": 7, "hash": "<sha256 hex of content>", "body": "# Plan\n…",
  "content": "---\n…\n---\n# Plan\n…",
@@ -172,7 +174,7 @@ Shapes:
 | `GET …/search?q=&folder=&tag=&limit=` | → `{notes, count}` best match first, with `snippet`; empty `q` is `400` |
 | `GET …/inbox` | → `{notes, count}` the inbox folder, newest first |
 | `GET …/tags` | → `{tags: [{tag, count}]}` |
-| `GET …/views` | → `{views: [{id, name, icon, color, svg, where, tag, folder, sort, limit, expand, file, count}]}` from `.nota/views/*.yaml`; `svg` draws `icon`, as for folders in `…/tree` |
+| `GET …/views` | → `{views: [{id, name, icon, color, svg, where, tag, folder, sort, limit, expand, layout, group_by, columns: [{value, label?}], hidden, card, file, count, warnings}]}` from `.nota/views/*.yaml`; `svg` draws `icon`, as for folders in `…/tree`; the board keys are in [hooks.md](hooks.md#boards); `warnings` lists unknown keys that were ignored |
 | `PUT …/folders/icon` | `{path, icon, color}` → `{icon?, color?, svg?}`: gives a folder an icon and a colour in `.nota/folders.yaml`, as a version of the calling device; both empty take them away. `icon` is `<set>:<name>` (`lucide:briefcase`, `tabler:home`, `simple-icons:github`; a bare name is Lucide's) or an emoji, `color` one of `accent`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `gray` or `""`. `400 invalid_path` for an icon or colour Nota doesn't have, `404 not_found` for a folder that isn't there. |
 | `PUT …/views/{id}/icon` | `{icon, color}` → `{icon?, color?, svg?}`: writes a view's `icon` and `color` lines into its file, keeping the others; `404 not_found` for no such view |
 | `GET …/icons?q=&set=&limit=` | → `{icons: [{id, set, name, svg?}]}`: icons whose name has every word of `q`, best match first, from one set (`lucide`, `tabler`, `emoji`, `simple-icons`) or all; up to `limit` (120, at most 500). An empty `q` and no `set` give a selection of common icons. `400` for another set. |

@@ -53,7 +53,11 @@ func TestTasksAndParents(t *testing.T) {
 	}
 	by := map[string]got{}
 	for _, e := range es {
-		by[e.Path] = got{e.Parent, e.ParentTitle, e.Tasks}
+		g := got{tasks: e.Tasks}
+		if e.Parent != nil {
+			g.parent, g.title = e.Parent.Path, e.Parent.Title
+		}
+		by[e.Path] = g
 	}
 	want := map[string]got{
 		"Work/Work.md":               {},                                // a top folder note has no parent
@@ -78,7 +82,7 @@ func TestTasksAndParents(t *testing.T) {
 		}
 	}
 	e, err := ix.Get("Work/Plans/Board plan.md")
-	if err != nil || e.Parent != "Work/Plans/Plans.md" || e.Tasks == nil || e.Tasks.Open != 2 {
+	if err != nil || e.Parent == nil || e.Parent.Path != "Work/Plans/Plans.md" || e.Tasks == nil || e.Tasks.Open != 2 {
 		t.Fatalf("Get: %+v %v", e, err)
 	}
 }

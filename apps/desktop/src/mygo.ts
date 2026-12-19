@@ -74,6 +74,15 @@ export interface Changes {
 }
 
 /**
+ * Column is one board column: a value of the group_by property and an
+ * optional label. In YAML it is a plain value or {value, label}.
+ */
+export interface Column {
+  value: string;
+  label?: string;
+}
+
+/**
  * Command is a ⌘K command of a plugin. The app lists it without
  * running any code; running it boots the plugin.
  */
@@ -351,6 +360,10 @@ export interface NoteInfo {
   size: number;
   /** Snippet is the matching text, for search results. */
   snippet?: string;
+  /** Tasks counts the note's checkboxes; absent when it has none. */
+  tasks?: TaskCount;
+  /** Parent is the nearest folder note above the note (index.Entry). */
+  parent?: Parent;
 }
 
 /** OpenFileResult says what OpenFile did. */
@@ -381,6 +394,12 @@ export interface Opened {
 /** OpenedNudge says there are opened files to take (Opener.Take). */
 export interface OpenedNudge {
   seq: number;
+}
+
+/** Parent is a note's nearest folder note. */
+export interface Parent {
+  path: string;
+  title: string;
 }
 
 /** PatchRequest edits frontmatter: only the touched lines change. */
@@ -670,6 +689,12 @@ export interface TagEdit {
   remove?: string[];
 }
 
+/** TaskCount is the number of open and done checkbox items of a note. */
+export interface TaskCount {
+  open: number;
+  done: number;
+}
+
 /**
  * Theme is a colour theme. It has a light and a dark variant, or one
  * of them: picking a theme with one variant switches the app to it.
@@ -750,8 +775,18 @@ export interface ViewInfo {
   sort?: string;
   /** Expand is "folder" when the view's folder notes unfold (views.View). */
   expand?: string;
+  /**
+   * Layout, GroupBy, Columns, Hidden and Card are the board keys
+   * (views.View), with the server's JSON names.
+   */
+  layout?: string;
+  group_by?: string;
+  columns?: Column[];
+  hidden?: string[];
+  card?: string[];
   file: string;
   count: number;
+  warnings?: string[];
 }
 
 // ---- Services ----

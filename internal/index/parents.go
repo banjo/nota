@@ -35,7 +35,7 @@ func candidates(path, folder string) []string {
 	return out
 }
 
-// setParents fills Parent and ParentTitle of every entry with the nearest
+// setParents fills Parent of every entry with the nearest
 // folder note above it, with one lookup per chunk of distinct candidate
 // folder notes.
 func (ix *Index) setParents(es []Entry) error {
@@ -52,8 +52,7 @@ func (ix *Index) setParents(es []Entry) error {
 	if len(keys) == 0 {
 		return nil
 	}
-	type note struct{ path, title string }
-	found := map[string]note{}
+	found := map[string]*Parent{}
 	const chunk = 500
 	for start := 0; start < len(keys); start += chunk {
 		part := keys[start:min(len(keys), start+chunk)]
@@ -68,8 +67,8 @@ func (ix *Index) setParents(es []Entry) error {
 		}
 		for rows.Next() {
 			var k string
-			var n note
-			if err := rows.Scan(&k, &n.path, &n.title); err != nil {
+			n := &Parent{}
+			if err := rows.Scan(&k, &n.Path, &n.Title); err != nil {
 				rows.Close()
 				return err
 			}
@@ -85,7 +84,7 @@ func (ix *Index) setParents(es []Entry) error {
 	for i := range es {
 		for _, k := range candidates(es[i].Path, es[i].Folder) {
 			if n, ok := found[k]; ok {
-				es[i].Parent, es[i].ParentTitle = n.path, n.title
+				es[i].Parent = n
 				break
 			}
 		}

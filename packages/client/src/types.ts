@@ -30,6 +30,26 @@ export interface NoteInfo {
   size: number;
   /** The matching text, for search results. */
   snippet?: string;
+  /** The note's checkboxes (`- [ ]`, `- [x]`); absent when it has none. */
+  tasks?: TaskCount;
+  /**
+   * The nearest folder note above the note (a note named like its folder),
+   * never the note itself; absent when there is none. Search results leave
+   * it out.
+   */
+  parent?: ParentNote;
+}
+
+/** Open and done checkbox items: `[x]`/`[X]` done, `[-]` neither, others open. */
+export interface TaskCount {
+  open: number;
+  done: number;
+}
+
+/** A note's nearest folder note. */
+export interface ParentNote {
+  path: string;
+  title: string;
 }
 
 /** A link between two notes; `to` is "" when it does not resolve. */
@@ -220,8 +240,26 @@ export interface ViewInfo extends IconLook {
    * unfolds into the rest of that folder in the sidebar.
    */
   expand?: string;
+  /** "board" shows the view as columns; absent or "list" is a list. */
+  layout?: string;
+  /** The frontmatter key a board's columns come from. */
+  groupBy?: string;
+  /** The board's columns in order; absent = the values found, A–Z. */
+  columns?: BoardColumn[];
+  /** Values never shown as a column or card; "none" hides No status. */
+  hidden?: string[];
+  /** What a card shows: parent, progress, tags, updated, created or a property key. */
+  card?: string[];
   file: string;
   count: number;
+  /** Problems that did not stop the view loading, e.g. `unknown key "x" (ignored)`. */
+  warnings?: string[];
+}
+
+/** One board column: a value of the group_by key, with an optional label. */
+export interface BoardColumn {
+  value: string;
+  label?: string;
 }
 
 /** The colour tokens of one mode of a theme, without the leading "--". */
