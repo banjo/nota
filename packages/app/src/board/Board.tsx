@@ -252,8 +252,13 @@ function useOverflow() {
   useEffect(() => {
     if (!el) return;
     const measure = () => {
-      const left = el.scrollLeft > 1;
-      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      // A column cut by an edge, not the row's padding past the last one.
+      const box = el.getBoundingClientRect();
+      const cols = el.querySelectorAll("[data-column]");
+      const first = cols[0]?.getBoundingClientRect();
+      const last = cols[cols.length - 1]?.getBoundingClientRect();
+      const left = !!first && first.left < box.left - 1;
+      const right = !!last && last.right > box.right + 1;
       setEdges((e) => (e.left === left && e.right === right ? e : { left, right }));
     };
     measure();

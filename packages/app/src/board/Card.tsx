@@ -117,7 +117,7 @@ function MoveButton({ title, menu }: { title: string; menu: MoveMenu }) {
           "absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-sm text-faint outline-none",
           "transition-[background-color,color,opacity,transform] duration-150 ease-out active:scale-[0.94]",
           "hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground",
-          "opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 data-[state=open]:opacity-100",
+          "opacity-0 group-hover/card:opacity-100 group-focus-visible/card:opacity-100 group-has-[:focus-visible]/card:opacity-100 data-[state=open]:opacity-100",
           "max-[720px]:top-1 max-[720px]:right-1 max-[720px]:size-9 max-[720px]:opacity-100 pointer-coarse:top-1 pointer-coarse:right-1 pointer-coarse:size-9 pointer-coarse:opacity-100",
         )}
       >
