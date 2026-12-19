@@ -119,6 +119,11 @@ export function recordNavigation(route: Route, pane: Pane, opts: { replace?: boo
  * The in-app back arrow: the browser's Back when the entry below is
  * ours, else the sidebar in place of the page. False without history.
  */
+/** Whether Back would leave the current screen (false without history, as on desktop). */
+export function canGoBack(): boolean {
+  return !!bound && bound.index > 0;
+}
+
 export function historyBack(): boolean {
   if (!bound) return false;
   if (bound.index > 0) {

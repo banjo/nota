@@ -228,6 +228,8 @@ export function persistedRoute(r: Route): Route {
   if (r.kind === "note" && (r.via || r.anchor || r.find)) return { kind: "note", path: r.path };
   // Preview ids die with the process.
   if (r.kind === "external") return { kind: "home" };
+  // A page opened full screen has no history to close back into after a restart.
+  if (r.kind === "html") return r.from ? { kind: "note", path: r.from } : { kind: "home" };
   return r;
 }
 
