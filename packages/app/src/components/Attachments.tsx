@@ -237,7 +237,7 @@ function Details({
     <>
       <DialogHeader className="pr-12">
         <DialogTitle className="truncate">{file.name}</DialogTitle>
-        <DialogDescription>
+        <DialogDescription className="wrap-anywhere">
           {formatBytes(file.size)} · {relativeTime(file.modified)} · {file.path}
         </DialogDescription>
       </DialogHeader>
@@ -281,7 +281,7 @@ function Details({
               ))}
             </ul>
           ) : (
-            <p className="text-small text-muted-foreground">
+            <p className="text-small wrap-anywhere text-muted-foreground">
               No note {file.image ? "embeds or links to" : "links to"} it.{" "}
               {file.image ? `Embed it with ${embed}.` : "Copy its link into a note."}
             </p>
