@@ -74,6 +74,9 @@ export const notaTheme = EditorView.theme({
     overflow: "visible",
   },
   ".cm-content": {
+    // A flex item: without this, a line that can't wrap (a file chip with a
+    // long name) makes the whole note wider than its column.
+    minWidth: "0",
     padding: "0 0 40vh",
     caretColor: v("ink", "#1e7363"),
   },
