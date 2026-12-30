@@ -2,4 +2,4 @@
 "@nota/desktop": patch
 ---
 
-An attachment with a long name no longer makes the note wider than the screen: the name is cut with an ellipsis.
+Long attachment names stay inside the screen: in a note, for files that are missing or can't be previewed, and in a file's details under Attachments.

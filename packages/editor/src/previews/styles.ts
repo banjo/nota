@@ -63,7 +63,7 @@ ${actionIcons}
 @media (max-width: 720px) { .cm-preview-meta { display: none; } }
 
 .cm-preview-failed {
-  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0.25em 0;
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0.25em 0; max-width: 100%;
   vertical-align: bottom;
 }
 .cm-preview-failed .cm-file.cm-file-block { margin: 0; }
