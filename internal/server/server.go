@@ -522,8 +522,10 @@ func (s *Server) ListenAndServe(ctx context.Context, addr string, grace time.Dur
 	if err != nil {
 		return err
 	}
+	fresh := &freshConns{m: map[net.Conn]struct{}{}}
 	hs := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second,
-		BaseContext: func(net.Listener) context.Context { return context.WithoutCancel(ctx) }}
+		BaseContext: func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
+		ConnState:   fresh.track}
 	errc := make(chan error, 1)
 	go func() { errc <- hs.Serve(ln) }()
 	if ready != nil {
@@ -537,11 +539,55 @@ func (s *Server) ListenAndServe(ctx context.Context, addr string, grace time.Dur
 	s.broker.close() // ends SSE streams so Shutdown does not wait on them
 	sctx, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
-	if err := hs.Shutdown(sctx); err != nil {
-		return err
+	// Shutdown waits for every connection to go idle, and it counts a
+	// connection that has not sent a request yet (a browser's preconnect,
+	// a transport's spare dial) as busy for 5 seconds. Those carry no
+	// request, so they are closed while Shutdown runs.
+	shut := make(chan error, 1)
+	go func() { shut <- hs.Shutdown(sctx) }()
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	var serr error
+wait:
+	for {
+		fresh.closeAll()
+		select {
+		case serr = <-shut:
+			break wait
+		case <-tick.C:
+		}
+	}
+	if serr != nil {
+		return serr
 	}
 	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// freshConns holds the connections that have not started a request yet
+// (http.StateNew), for ListenAndServe's shutdown.
+type freshConns struct {
+	mu gosync.Mutex
+	m  map[net.Conn]struct{}
+}
+
+func (f *freshConns) track(c net.Conn, st http.ConnState) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if st == http.StateNew {
+		f.m[c] = struct{}{}
+	} else {
+		delete(f.m, c)
+	}
+}
+
+func (f *freshConns) closeAll() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for c := range f.m {
+		_ = c.Close()
+		delete(f.m, c)
+	}
 }

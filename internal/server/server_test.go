@@ -528,6 +528,46 @@ func TestWideEventLog(t *testing.T) {
 	}
 }
 
+// A connection that never sends a request (a browser's preconnect) must
+// not hold up the shutdown: net/http counts it as busy for 5 seconds.
+func TestGracefulShutdownUnusedConn(t *testing.T) {
+	srv, err := New(context.Background(), Config{DataDir: t.TempDir(), Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	addr := make(chan string, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- srv.ListenAndServe(ctx, "127.0.0.1:0", 2*time.Second, func(a net.Addr) { addr <- a.String() })
+	}()
+	a := <-addr
+	c, err := net.Dial("tcp", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	res, err := http.Get("http://" + a + "/healthz") // the server has accepted c by now
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	start := time.Now()
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("shutdown hung")
+	}
+	if d := time.Since(start); d > 1500*time.Millisecond {
+		t.Fatalf("shutdown took %v", d)
+	}
+}
+
 func TestGracefulShutdown(t *testing.T) {
 	srv, err := New(context.Background(), Config{DataDir: t.TempDir(), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
