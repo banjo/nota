@@ -1,5 +1,11 @@
 # @nota/desktop
 
+## 0.1.18
+
+### Patch Changes
+
+- [#111](https://github.com/banjo/nota/pull/111) [`bb0e521`](https://github.com/banjo/nota/commit/bb0e521dbff6c68cf53151f2a9f6fede869a135c) - Long attachment names stay inside the screen: in a note, for files that are missing or can't be previewed, and in a file's details under Attachments.
+
 ## 0.1.17
 
 ### Patch Changes
